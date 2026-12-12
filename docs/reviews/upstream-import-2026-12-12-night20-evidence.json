@@ -1,0 +1,245 @@
+{
+  "actualDateRome": "2026-12-12",
+  "baseMain": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+  "path": 1,
+  "night19Wait": {
+    "threadId": "01a26ad6-7b86-7182-b86c-5d1c7dfabd26",
+    "wake": "turnCompleted",
+    "completedAtUtc": "2026-12-12T15:59:54Z"
+  },
+  "upstream": {
+    "before": {
+      "fork": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "newMainCommits": 0,
+    "beforeSha256": "25b5cbb46c725109dc91da1649094635b96f2037515e557b1ed3592ca46b929a",
+    "afterSha256": "25b5cbb46c725109dc91da1649094635b96f2037515e557b1ed3592ca46b929a"
+  },
+  "github": {
+    "observedUtc": "2026-12-12T16:10:19.713Z",
+    "pullRequests": [
+      {
+        "number": 584,
+        "title": "[doc/test] Notte 19: misure Windows, decisioni e ledger upstream",
+        "ref": "codex/night19-report",
+        "sha": "59026b9d977710058bc9c9b02a72db5c02fac9b7",
+        "url": "https://github.com/Edo771977/Atomic-Agent/pull/584",
+        "base": "main",
+        "runs": [
+          {
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994708985"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994709009"
+          }
+        ]
+      },
+      {
+        "number": 583,
+        "title": "[doc/test] Windows LSP: Node installato in AppContainer senza ACE di sistema",
+        "ref": "codex/night19-lsp-study",
+        "sha": "be6bcfd0e251f1f71e2bf2a525500e66dc6eee51",
+        "url": "https://github.com/Edo771977/Atomic-Agent/pull/583",
+        "base": "main",
+        "runs": [
+          {
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994136016"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994136071"
+          }
+        ]
+      },
+      {
+        "number": 582,
+        "title": "[doc/test] Windows: fattibilità del renderer Chromium in AppContainer",
+        "ref": "codex/night19-renderer-study",
+        "sha": "7c9d0fda9f6eef183e92daf7b50c30bef21feabf",
+        "url": "https://github.com/Edo771977/Atomic-Agent/pull/582",
+        "base": "main",
+        "runs": [
+          {
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641916"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641919"
+          }
+        ]
+      },
+      {
+        "number": 437,
+        "title": "Regole sui percorsi e preferiti cloud per il prossimo turno TUI",
+        "ref": "codex/w301-cloud-favorites",
+        "sha": "56ab053911caf3228d407f1551e2fe692279072d",
+        "url": "https://github.com/Edo771977/Atomic-Agent/pull/437",
+        "base": "main",
+        "runs": [
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825"
+          },
+          {
+            "name": "TUI (real terminal)",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862"
+          },
+          {
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886"
+          }
+        ]
+      }
+    ]
+  },
+  "mergeTree": {
+    "command": "git merge-tree --write-tree",
+    "results": [
+      {
+        "left": "HEAD",
+        "right": "origin/main",
+        "exit": 0,
+        "conflicts": [],
+        "tree": "74d6716c24402401bfc303050dba0b68b477e5be"
+      },
+      {
+        "left": "HEAD",
+        "right": "59026b9d977710058bc9c9b02a72db5c02fac9b7",
+        "exit": 0,
+        "conflicts": [],
+        "tree": "4638434f3c57facd210a5e02308bde338cc05e94",
+        "pr": 584,
+        "baselineConflicts": [],
+        "baselineExit": 0,
+        "sameConflictPathsAsMain": true
+      },
+      {
+        "left": "HEAD",
+        "right": "be6bcfd0e251f1f71e2bf2a525500e66dc6eee51",
+        "exit": 0,
+        "conflicts": [],
+        "tree": "700f5c708f3b88c42082bd6747412752463ccb35",
+        "pr": 583,
+        "baselineConflicts": [],
+        "baselineExit": 0,
+        "sameConflictPathsAsMain": true
+      },
+      {
+        "left": "HEAD",
+        "right": "7c9d0fda9f6eef183e92daf7b50c30bef21feabf",
+        "exit": 0,
+        "conflicts": [],
+        "tree": "8ae32fa7163a5924e78b59f7d7c8cbdf66e39d60",
+        "pr": 582,
+        "baselineConflicts": [],
+        "baselineExit": 0,
+        "sameConflictPathsAsMain": true
+      },
+      {
+        "left": "HEAD",
+        "right": "56ab053911caf3228d407f1551e2fe692279072d",
+        "exit": 1,
+        "conflicts": [
+          "docs/user/upstream-2026-11-triage.md",
+          "src/agent/agent-loop.ts",
+          "src/tui/tui-command.ts"
+        ],
+        "tree": "3992df18d66381efb11789c1b8dbf82129296d62",
+        "pr": 437,
+        "baselineConflicts": [
+          "docs/user/upstream-2026-11-triage.md",
+          "src/agent/agent-loop.ts",
+          "src/tui/tui-command.ts"
+        ],
+        "baselineExit": 1,
+        "sameConflictPathsAsMain": true
+      }
+    ],
+    "ownPrPairs": 0
+  },
+  "checks": {
+    "kind": "eseguita: commands; simulata: assertions of the prompt suite",
+    "lint": 0,
+    "importsCheck": 0,
+    "testTypecheck": 0,
+    "typeDebtUnchanged": 659,
+    "docsCheck": 0,
+    "prompt": {
+      "filesPassed": 47,
+      "passed": 467,
+      "failed": 0,
+      "skipped": 0
+    },
+    "fullVitest": "non eseguita: direct main base; no production changes",
+    "mutationsIntroduced": 0,
+    "newTests": 0
+  },
+  "localLogHashes": {
+    "lint.log": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69",
+    "imports.log": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1",
+    "typecheck-tests.log": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c",
+    "prompt.log": "11460b8a57ce7d3a3064ae7401054196709fd1b5c94480d9bf6624c6058cd467"
+  },
+  "nativeProofs": {
+    "newWindows": "non eseguita: missing stable A2 production prerequisite",
+    "newMacOS": "non eseguita: Windows host",
+    "crashRecovery": "non eseguita: no journal or production Windows backend",
+    "priorNativeResults": "eseguite nella notte 19; inherited, not repeated; missing results never counted as isolation",
+    "sourceReport": "https://github.com/Edo771977/Atomic-Agent/blob/59026b9d977710058bc9c9b02a72db5c02fac9b7/docs/reviews/upstream-import-2026-12-23.md"
+  },
+  "unchanged": {
+    "production": true,
+    "userDataAndAcls": true,
+    "personaConsumersOff": true,
+    "brokerAbsent": true,
+    "openPrBranches": true,
+    "mergedByThisChat": false
+  }
+}
