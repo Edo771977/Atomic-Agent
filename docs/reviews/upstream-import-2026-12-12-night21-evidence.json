@@ -1,0 +1,233 @@
+{
+  "type": "executed",
+  "actualDateRome": "2026-12-12",
+  "baseMain": "823973e352155ecc3a8daf729d0fbe39923a97f5",
+  "phase1": "not-stable",
+  "phase2": "not-started",
+  "nativeEvidence": {
+    "path": "docs/plans/windows-lsp-a2-2026-12-12.json",
+    "sha256": "628675d2f7fa7eec4b7c1eaa0ca0292e795de45a225385e097f825a8f32edf24",
+    "finalAttempts": 420,
+    "validReadProbes": 320
+  },
+  "simulatedTests": {
+    "focused": {
+      "passed": 56,
+      "failed": 0,
+      "skipped": 0,
+      "jsonSha256": "b8fbd867fef62bf8b937eadb7f8f4d4a43f6f04411204d682e220de74bc3580d"
+    },
+    "newRepeated": {
+      "rounds": 20,
+      "passedPerRound": 43,
+      "failed": 0,
+      "skipped": 0,
+      "reportsSha256": [
+        "31ae6e24229d6b87a6ac8d19dff75326c53308cbc36540261ec4fb8e9fc860d7",
+        "ad76ca3f4b4e57bd8ba81bfa590cc776c197c15cd64aabb6d8ad01f920c42c10",
+        "5774aeff2b89ff440561ded7768714a0343dbd0d83fda108475b4a259cbaca18",
+        "7654aa848ec41a20e25b6df1716dc6cc5724fca258e2a3b0866ea3011bd3fdd6",
+        "11594335f9ca1363d2f1d3128506776d0f76e1d0a49708e1896993797a8d0a69",
+        "294ad9dcc5acd57cd485c01e20082d4dce80706b4d375dfcaaceb951d5b01715",
+        "1e75a74aef357a27a55701ccfb130ca38a77c7c7a63b7054583f6b06a25e684e",
+        "e6d89be9d367d541235d8073e7f1d89a3a85b975011905d5202e896005343c31",
+        "768b2fcdd18db9206a4184368aa5410a9ba82922af3f33db2472128482281d63",
+        "0c73fd8bbc1544e2b59760ab3859e6a90fdd275d51d9dbd06da9b7eed73dc9a9",
+        "a1402c201e3d1954f5260b4cf9e821a4771ee2884987d10a17a746e4ee51b29f",
+        "97bbb44e5327023f47699bd1dec0c5aabba9985f14dfbcf868371b7e9213fff1",
+        "5ad84c74b37182658abfd99e90aa9ccf916ebfc2c34ef61632ee09ad47ff63ae",
+        "d732a6cc21ef3d82f63bc879f66a00a0ec42da6e541c3e2ec6597a1d321a78a0",
+        "63c7b1a571fde98ffb78318ddbef6764b2705b508eaa75dc5ec83069cf487183",
+        "0f04b4dfbffc54f9ae7e109f28dd507ed0ca0c32d983e8af760dcf66ee5ab44e",
+        "f9207dcedb5e167b52044c78a4990ada66019f3eb0485072b0c861cfbef0fab0",
+        "afa2d77346d98d1c886be363a602806b1c36b1bb0142fccdf4c3985337ce9c1f",
+        "6577f1776e3e6ae880020a82bc0b74b6475161b79f9cfcfd58472953dfbc6244",
+        "29e48343dc6e280110376444b18b1fd62ace1dde5b4d8dac9d1befaef0b723f6"
+      ]
+    },
+    "prompt": {
+      "passed": 467,
+      "failed": 0,
+      "skipped": 0,
+      "jsonSha256": "c1e34fda15e02de092177ff5aa03264f14e84a692ec1377006c8bfb3d38c92a8"
+    },
+    "assessorRed": {
+      "passed": 30,
+      "failed": 11,
+      "skipped": 0
+    },
+    "nullEvidenceRed": {
+      "passed": 41,
+      "failed": 2,
+      "skipped": 0
+    },
+    "firstSandboxVitestStart": "EPERM on .vite-temp before test evaluation; rerun outside file sandbox succeeded"
+  },
+  "checks": [
+    {
+      "startUtc": "2026-12-12T20:15:30.6543413Z",
+      "endUtc": "2026-12-12T20:15:58.7858612Z",
+      "name": "lint",
+      "exitCode": 0
+    },
+    {
+      "startUtc": "2026-12-12T20:15:58.8048279Z",
+      "endUtc": "2026-12-12T20:16:04.7229638Z",
+      "name": "imports",
+      "exitCode": 0
+    },
+    {
+      "startUtc": "2026-12-12T20:16:04.7261542Z",
+      "endUtc": "2026-12-12T20:17:01.2196952Z",
+      "name": "types",
+      "exitCode": 0
+    },
+    {
+      "startUtc": "2026-12-12T20:17:01.2211606Z",
+      "endUtc": "2026-12-12T20:17:03.0679359Z",
+      "name": "docs",
+      "exitCode": 0
+    },
+    {
+      "startUtc": "2026-12-12T20:17:03.0696254Z",
+      "endUtc": "2026-12-12T20:17:12.6774347Z",
+      "name": "scripts-types",
+      "exitCode": 0
+    }
+  ],
+  "testTypeDebt": {
+    "diagnostics": 659,
+    "newErrors": 0
+  },
+  "nativeAudit": {
+    "profiles": 0,
+    "matchingNodes": 0,
+    "profileFolders": 0,
+    "atUtc": "2026-12-12T20:10:01.5621091Z",
+    "homeSentinelFiles": 0,
+    "type": "executed",
+    "temporaryFolders": 0
+  },
+  "upstream": {
+    "before": {
+      "fork": "823973e352155ecc3a8daf729d0fbe39923a97f5",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "base": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "823973e352155ecc3a8daf729d0fbe39923a97f5",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "base": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "beforeSha256": "27bdf7ad091071c924b61d0a892407b18511e24e75184987a8074e417133e1d4",
+    "afterSha256": "27bdf7ad091071c924b61d0a892407b18511e24e75184987a8074e417133e1d4",
+    "newCommits": []
+  },
+  "ledger": {
+    "changedOwnerDecisionRows": [
+      "#1905 Windows"
+    ],
+    "otherOwnerDecisionsIdentical": true,
+    "rendererEstimateIdentical": true,
+    "previousSha256": "024efa96b222e8f7725ae84f9c011edd7484cec64024c256365b984850bbb823"
+  },
+  "openPrSnapshot": {
+    "number": 437,
+    "head": "56ab053911caf3228d407f1551e2fe692279072d",
+    "base": "main",
+    "level": "historical title; sicurezza suggested",
+    "workflows": [
+      {
+        "id": 47037708825,
+        "name": "Test",
+        "conclusion": "failure"
+      },
+      {
+        "id": 47037708862,
+        "name": "TUI",
+        "conclusion": "success"
+      },
+      {
+        "id": 47037708964,
+        "name": "Self-host image",
+        "conclusion": "success"
+      },
+      {
+        "id": 47037708886,
+        "name": "Bubblewrap isolation",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "ciAfterPush": "not-executed before publication; final read belongs to PR body",
+  "fullLocalVitestSuite": "not-executed; direct main base, no stacked PR",
+  "mutations": {
+    "introduced": 0,
+    "reason": "doc/test study; no production backend"
+  },
+  "mergedByThisChat": false,
+  "productionChanged": false,
+  "defaultChanged": false,
+  "gateLogSha256": {
+    "lint": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69",
+    "imports": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1",
+    "types": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c",
+    "docs": "33981fe00b6d88378bdb193436229fe6eec2db90488eb72ce945d62ca9abce6c",
+    "scripts-types": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "publicationFormatting": "Initial staged diff check flagged CRLF in generated JSON; normalized LF without data changes, then repeated before push.",
+  "mergeTree": [
+    {
+      "name": "main-open437",
+      "left": "823973e352155ecc3a8daf729d0fbe39923a97f5",
+      "right": "56ab053911caf3228d407f1551e2fe692279072d",
+      "exitCode": 1,
+      "conflicts": [
+        "docs/user/upstream-2026-11-triage.md",
+        "src/agent/agent-loop.ts",
+        "src/tui/tui-command.ts"
+      ]
+    },
+    {
+      "name": "candidate-main",
+      "left": "4cea9946bd6c467cbb6e956475acd217e24bfff1",
+      "right": "823973e352155ecc3a8daf729d0fbe39923a97f5",
+      "exitCode": 0,
+      "conflicts": []
+    },
+    {
+      "name": "candidate-open437",
+      "left": "4cea9946bd6c467cbb6e956475acd217e24bfff1",
+      "right": "56ab053911caf3228d407f1551e2fe692279072d",
+      "exitCode": 1,
+      "conflicts": [
+        "docs/user/upstream-2026-11-triage.md",
+        "src/agent/agent-loop.ts",
+        "src/tui/tui-command.ts"
+      ]
+    }
+  ],
+  "mergeTreeScope": "Local source/doc snapshot before final audit metadata; same pre-existing #437 conflicts. Rechecked at final head before push; final head read belongs to PR body.",
+  "sentinelScan": {
+    "type": "executed",
+    "files": 106,
+    "bytes": 4363044,
+    "concreteSentinelMatches": 0,
+    "scope": "only night21 generated artifacts, not personal history or unexercised production sinks"
+  },
+  "finalDocsCheckLogSha256": "33981fe00b6d88378bdb193436229fe6eec2db90488eb72ce945d62ca9abce6c"
+}

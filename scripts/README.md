@@ -3,6 +3,16 @@
 Status: current
 Owner: scripts/
 
+The test-only [Windows A2 runner](prove-windows-lsp-a2.ps1) requires
+ATOMIC_AGENT_REQUIRE_WINDOWS_APPCONTAINER=1, an unelevated Windows host, the
+installed system Node and exact existing TypeScript/server package roots. It
+keeps the protocol client on the host, uses inherited native pipes, records only
+safe protocol metadata and applies the same 10-second ceiling to both modes.
+Run the ladder one series at a time; stop at its first failure. Probe/Unconfined
+is an explicit hypothesis positive control, never a production fallback.
+[Study and complete measurements](../docs/plans/windows-lsp-a2-2026-12-13.md).
+The default windows-lsp-a2.test.ts checks are simulated and launch no processes.
+
 `npm run --silent upstream:status` prints a JSON inventory relative to `origin/main`. Use `-- --format markdown` for the summary, or `-- --fork-ref <ref> --upstream-ref <ref>` for another pair of commits. An explicit upstream ref is resolved locally, including offline. Without that option the script fetches the configured upstream into its remote-tracking ref. Each simulation compares one source commit against the same fork tree. A clean merge is evidence of textual compatibility only. Review the triage decision and path restrictions before picking. Counts by area include every area touched.
 
 The native Windows core gate includes the registered-runner, process-probe, local consent and real CLI boundary regressions as whole-file critical checks. Linux's real subreaper/double-fork test runs in the Linux suite. [Runtime boundary contract](../src/cli/docs/tool-runtime-boundary.md).
