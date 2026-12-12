@@ -1,0 +1,124 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-12",
+    "requestedReportFilename": "upstream-import-2026-12-24.md",
+    "baseMain": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "path": 1,
+    "reason": "A1 praticabile nel rapporto notte 19; A2 non stabile, prerequisito di 1A assente; 1B senza rendering positivo.",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-12-night19-ledger.json",
+    "previousLedgerGitRef": "59026b9d977710058bc9c9b02a72db5c02fac9b7",
+    "previousLedgerSha256": "fb88fa9dd0d9091446ff1a37850f603655dd9255ec6653db8e3e7cf75190eac5",
+    "identitySource": "docs/reviews/upstream-import-2026-12-12-ledger.json",
+    "identitySourceGitRef": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "identitySourceSha256": "c3b1b8973ec725da02bd0b6dc58b0929f94281e192fd19b0d073c625d210eb07",
+    "inheritedEntries": 355,
+    "excluded475": 15,
+    "identityCountsMeasuredAtSource": {
+      "già-nel-fork": 184,
+      "esclusa-475": 15,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 7
+    },
+    "previousMetadataCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "countDiscrepancy": "Full identity source: 184/149/7; inherited delta metadata: 186/149/5. Historical metadata is preserved, not certified or silently normalized.",
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "defaultChanged": false,
+    "productionChanged": false
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "in corso",
+      "limit": "A1 praticabile; A2 non stabile e assente da main: 1A ferma sul prerequisito, senza opzione, journal ACE o backend Windows."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "in corso",
+      "limit": "1B non avviata: la prova confinata B non produce JPEG (0/20), pur con 0 TCP e 0 HTTP; app_open resta rifiutato."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "API host e fix #579 presenti; consumer, testo, tasti e recorder rinviati; correzione CJK appartiene al Percorso 2 non selezionato."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    }
+  ],
+  "estimatesOnlyInProgress": {
+    "1905 Windows": "continue; 2–3 nights estimated, full protocol and ACL recovery still unproved",
+    "2047 renderer Windows": "continue feasibility; 2–4 nights after the child-launch investigation"
+  },
+  "prerequisites": {
+    "1A": "requires stable production A2, not merely merging doc/test #583",
+    "1B": "requires rendering plus spy positive; B failed JPEG 20/20"
+  }
+}
