@@ -18,8 +18,10 @@ import { pickAvailableLoopbackPort, spawnChrome, type RunningChrome } from "./sp
 
 // Diagnostic only. Every fixture origin is PERMITTED. No user browser, blocked
 // navigation, secret, interception delay, disabled guard or alternate flag is used.
+// Opt-in native measurement: real Chromium timing is not a CI regression gate.
+const observe = process.env.ATOMIC_AGENT_BROWSER_OBSERVATION === "1" ? it : it.skip;
 const listen = (server: Server) => new Promise<number>(resolve => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
-for (const mode of ["plain", "iframe", "preconnect"] as const) it(`observes permitted ${mode} with owned launch flags, local spy and NetLog`, async () => {
+for (const mode of ["plain", "iframe", "preconnect"] as const) observe(`observes permitted ${mode} with owned launch flags, local spy and NetLog`, async () => {
   const root = mkdtempSync(join(tmpdir(), "browser observation città "));
   const netlog = join(root, "netlog.json");
   const profile = join(root, "profile");
