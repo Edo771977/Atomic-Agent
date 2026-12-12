@@ -1,0 +1,113 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-12",
+    "baseMain": "179e99ea02c44ed2588160a3d512fda2e44d570a",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-12-night17-ledger.json",
+    "previousLedgerGitRef": "179e99ea02c44ed2588160a3d512fda2e44d570a",
+    "previousLedgerSha256": "98d60a4d084f746527d7e4c1b7007a25e171c286f7f25cda802494e6cb4463a4",
+    "inheritedEntries": 355,
+    "identityCategoriesUnchanged": true,
+    "identityCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "in corso",
+      "limit": "AppContainer language service positivo nello studio, ma il runtime risolto nega le ACE senza elevazione; lifecycle completo non certificato."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "in corso",
+      "limit": "Backend Windows assente; segue #1905 riusandone AppContainer e non viene implementato in questa notte."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "API host #572 presente su main e fix #579 proposto; esposizione a un consumer resta una decisione futura."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    }
+  ],
+  "estimatesOnlyInProgress": {
+    "1905 Windows": "2–3 nights",
+    "2047 renderer Windows": "2–4 nights after 1905"
+  },
+  "proposedPrs": {
+    "A": 578,
+    "C": 579,
+    "B": 580
+  },
+  "unmodified437": true,
+  "closureAuthority": "Owner decisions in night18 task; 1680 Windows last attempt below 60/60"
+}

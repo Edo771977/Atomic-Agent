@@ -1,0 +1,343 @@
+{
+  "dateRome": "2026-12-12",
+  "baseMain": "179e99ea02c44ed2588160a3d512fda2e44d570a",
+  "upstream": {
+    "before": {
+      "fork": "179e99ea02c44ed2588160a3d512fda2e44d570a",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "179e99ea02c44ed2588160a3d512fda2e44d570a",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "fullLocalSha256": {
+      "upstream-before.json": "886e22b780485aee91009c909221c6f5104758cbe7a5a984c4d26658f4c27617",
+      "upstream-after.json": "886e22b780485aee91009c909221c6f5104758cbe7a5a984c4d26658f4c27617"
+    },
+    "newCommits": []
+  },
+  "localGates": {
+    "lsp": [
+      {
+        "exit": 0,
+        "type": "executed",
+        "gate": "lint",
+        "log": "lsp-lint.log"
+      },
+      {
+        "exit": 0,
+        "type": "executed",
+        "gate": "imports:check",
+        "log": "lsp-imports-check.log"
+      },
+      {
+        "exit": 0,
+        "type": "executed",
+        "gate": "typecheck:tests",
+        "log": "lsp-typecheck-tests.log"
+      },
+      {
+        "exit": 0,
+        "type": "executed",
+        "gate": "docs:check",
+        "log": "lsp-docs-check.log"
+      },
+      {
+        "exit": 0,
+        "type": "simulated",
+        "gate": "prompt"
+      }
+    ],
+    "click": [
+      {
+        "gate": "lint",
+        "exit": 0,
+        "type": "executed",
+        "log": "click-lint.log"
+      },
+      {
+        "gate": "imports:check",
+        "exit": 0,
+        "type": "executed",
+        "log": "click-imports-check.log"
+      },
+      {
+        "gate": "typecheck:tests",
+        "exit": 0,
+        "type": "executed",
+        "log": "click-typecheck-tests.log"
+      },
+      {
+        "gate": "docs:check",
+        "exit": 0,
+        "type": "executed",
+        "log": "click-docs-check.log"
+      },
+      {
+        "gate": "prompt",
+        "exit": 0,
+        "type": "simulated"
+      }
+    ],
+    "uia": [
+      {
+        "log": "uia-lint.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "lint"
+      },
+      {
+        "log": "uia-imports-check.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "imports:check"
+      },
+      {
+        "log": "uia-typecheck-tests.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "typecheck:tests"
+      },
+      {
+        "log": "uia-docs-check.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "docs:check"
+      },
+      {
+        "type": "simulated",
+        "exit": 0,
+        "gate": "prompt"
+      }
+    ],
+    "report": [
+      {
+        "log": "report-lint.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "lint"
+      },
+      {
+        "log": "report-imports-check.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "imports:check"
+      },
+      {
+        "log": "report-typecheck-tests.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "typecheck:tests"
+      },
+      {
+        "log": "report-docs-check.log",
+        "type": "executed",
+        "exit": 0,
+        "gate": "docs:check"
+      },
+      {
+        "type": "simulated",
+        "exit": 0,
+        "gate": "prompt"
+      }
+    ]
+  },
+  "suiteTotals": {
+    "lsp-prompt": {
+      "numPassedTests": 467,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "c-screen-prompt": {
+      "numPassedTests": 694,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "uia-prompt": {
+      "numPassedTests": 467,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    }
+  },
+  "clickMutations": [
+    {
+      "mutation": "postcheck-throws",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "force-complete",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-nfkc",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-format",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-confusable",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "language-words",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "helper-nfkc",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "helper-format",
+      "killed": true,
+      "type": "simulated"
+    },
+    {
+      "mutation": "helper-confusable",
+      "killed": true,
+      "type": "simulated"
+    }
+  ],
+  "clickRepetitions": [
+    {
+      "iteration": 1,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 2,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 3,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 4,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 5,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 6,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 7,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 8,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 9,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 10,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 11,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 12,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 13,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 14,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 15,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 16,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 17,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 18,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 19,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    },
+    {
+      "iteration": 20,
+      "exit": 0,
+      "type": "simulated, executed Python with fake GI"
+    }
+  ],
+  "uiaRepetitions": {
+    "files": 20,
+    "testsPerRun": 11,
+    "failures": 0
+  },
+  "uiaFinalAudit": {
+    "type": "executed",
+    "dateRome": "2026-12-12",
+    "exactSourceLineEndingVariants": 2,
+    "matchingReaders": 0
+  },
+  "sentinelScan": {
+    "type": "executed",
+    "artifacts": 138,
+    "bytes": 4392310,
+    "occurrences": 0,
+    "limits": "local generated JSON/log artifacts only; sources, RED, mutation and debug artifacts excluded; no personal history or unexercised production UI route"
+  }
+}

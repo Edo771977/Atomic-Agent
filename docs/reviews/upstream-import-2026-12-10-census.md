@@ -8,6 +8,38 @@ Owner: docs/reviews/
 
 Main aggiornato b0e84115a4: #560–#565 unite esternamente prima dell'incarico; solo #437 aperta all'inizio. Nessuna unione da questa chat. Proposte indipendenti da main: #566 [sicurezza] screen-only, #567 [normale] ordine app, #568 [doc/test] misure browser consentite, #570 [doc/test] solo contratto e fixture UIA Windows, #569 [doc/test] contratto input/recorder. Il [rapporto richiesto notte 16](upstream-import-2026-12-20.md) distingue prove eseguite, simulate e non eseguite; [ledger ereditato con digest](upstream-import-2026-12-11-night16-ledger.json). UIA: ultimo gate nativo 19/20, backend ritirato dalla proposta; restano contratto e test simulati, nessuna lettura Windows abilitata; macOS #1827 non eseguita. Causa dei TCP #555 ancora non attribuita, nessuna correzione speculativa. Upstream prima/dopo 898d119caf: 1034 commit, 119 identical/21 presente/66 pulito/828 conflitto; zero nuovi sorgenti e nessuna nuova sotto-wave. Conservate 355 identità, categorie 186/149/5 e 15 esclusioni #475; persona/broker/consumer congelati. Lo snapshot notte 15 sotto rimane storico, non è lo stato attuale.
 
+## Decisioni del proprietario — notte 18
+
+Attività reale **12 dicembre 2026**, base main `179e99ea02`. Questi stati operativi
+sostituiscono le proposte della notte 17 e i residui storici riportati più sotto.
+Le categorie del censimento per identità restano storiche: non certificano la
+completezza di un backend o la disponibilità di un consumer. Le nuove PR sono
+proposte da revisionare, nessuna viene unita da questa attività.
+
+| Voce | Stato | Limite / motivo |
+|---|---|---|
+| #2001 | chiusa | Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY. |
+| #1756 | chiusa | I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso. |
+| #2047 sw1–sw5 | chiusa | Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime. |
+| #555 TCP iframe | chiusa | 0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario. |
+| #1680 Windows | chiusa | Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure. |
+| #1680 macOS | rinviata a macOS | Serve un host macOS reale con accessibility e fixture propria. |
+| #1827 | rinviata a macOS | Le venti prove native del cache mount su macOS non sono eseguite. |
+| #1905 Windows | in corso | AppContainer language service positivo nello studio, ma il runtime risolto nega le ACE senza elevazione; lifecycle completo non certificato. |
+| #1905 macOS | rinviata a macOS | Confine letture legacy non provato su un host macOS reale. |
+| #2047 renderer Windows | in corso | Backend Windows assente; segue #1905 riusandone AppContainer e non viene implementato in questa notte. |
+| #2047 renderer macOS | rinviata a macOS | Isolamento renderer da verificare su un host macOS reale. |
+| #1691 click Linux | rinviata | API host #572 presente su main e fix #579 proposto; esposizione a un consumer resta una decisione futura. |
+| #1691 testo/tasti/recorder | rinviata | Nessun consumer del click deciso; nessuna implementazione aggiunta. |
+| #1855 / #1867 | rinviata | Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato. |
+
+Stime residue solo per le voci in corso: #1905 Windows **2–3 notti** per contratto
+del runtime risolto, lifecycle e matrice nativa; renderer #2047 Windows **2–4 notti**
+dopo #1905. Sono stime, non promesse. Nessuna stima per voci chiuse o rinviate.
+Persona #1624/#1671/#1576/#1642/#1661/#1670/#1708/#1877/#2072: consumer spenti e
+broker non costruito. Le 15 esclusioni #475 restano definitive; #437,
+project-path-rules e preferiti cloud non sono modificati.
+
 ## Stato verificato notte 15
 
 Attività reale 10–11 dicembre 2026; [rapporto richiesto notte 15](upstream-import-2026-12-19.md), [prove/CI](upstream-import-2026-12-11-night15-evidence.json) e [ledger ereditato con digest](upstream-import-2026-12-11-night15-ledger.json). Main a7252b93a7: #554/#557/#558 unite esternamente, nessuna unione da questa chat. Replay screen #560 e sw5 app #564 (dipende da #563) restano proposte, inventario #561 e guida main #562 separati. Upstream invariato 898d119caf: 1034 commit, 119 identical/21 presente/66 pulito/828 conflitto; zero nuovi sorgenti da classificare. Conservate 355 identità, categorie storiche 186/149/5 e 15 esclusioni #475; persona congelata. Piano di chiusura cloud/host reale e limiti misurati nel rapporto.
