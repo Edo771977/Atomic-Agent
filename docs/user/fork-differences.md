@@ -7,25 +7,60 @@ This fork (Edo771977/atomic-agent) starts from [AtomicBot-ai/atomic-agent](https
 
 For the merged state, switches, approvals and platform limits of LSP, Linux accessibility, scenario replay and local apps, see [local opt-in tools and host APIs](local-opt-in-tools.md). These APIs do not imply a model tool, recorder or app opening UI. The guide distinguishes the Linux-only isolated LSP lifecycle from legacy diagnostic read limits and does not describe open proposals as shipped.
 
+## Decisioni del proprietario — notte 18
+
+Attività reale **12 dicembre 2026**, base main `179e99ea02`. Questi stati operativi
+sostituiscono le proposte della notte 17 e i residui storici riportati più sotto.
+Le categorie del censimento per identità restano storiche: non certificano la
+completezza di un backend o la disponibilità di un consumer. Le nuove PR sono
+proposte da revisionare, nessuna viene unita da questa attività.
+
+| Voce | Stato | Limite / motivo |
+|---|---|---|
+| #2001 | chiusa | Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY. |
+| #1756 | chiusa | I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso. |
+| #2047 sw1–sw5 | chiusa | Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime. |
+| #555 TCP iframe | chiusa | 0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario. |
+| #1680 Windows | chiusa | Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure. |
+| #1680 macOS | rinviata a macOS | Serve un host macOS reale con accessibility e fixture propria. |
+| #1827 | rinviata a macOS | Le venti prove native del cache mount su macOS non sono eseguite. |
+| #1905 Windows | in corso | AppContainer language service positivo nello studio, ma il runtime risolto nega le ACE senza elevazione; lifecycle completo non certificato. |
+| #1905 macOS | rinviata a macOS | Confine letture legacy non provato su un host macOS reale. |
+| #2047 renderer Windows | in corso | Backend Windows assente; segue #1905 riusandone AppContainer e non viene implementato in questa notte. |
+| #2047 renderer macOS | rinviata a macOS | Isolamento renderer da verificare su un host macOS reale. |
+| #1691 click Linux | rinviata | API host #572 presente su main e fix #579 proposto; esposizione a un consumer resta una decisione futura. |
+| #1691 testo/tasti/recorder | rinviata | Nessun consumer del click deciso; nessuna implementazione aggiunta. |
+| #1855 / #1867 | rinviata | Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato. |
+
+Stime residue solo per le voci in corso: #1905 Windows **2–3 notti** per contratto
+del runtime risolto, lifecycle e matrice nativa; renderer #2047 Windows **2–4 notti**
+dopo #1905. Sono stime, non promesse. Nessuna stima per voci chiuse o rinviate.
+Persona #1624/#1671/#1576/#1642/#1661/#1670/#1708/#1877/#2072: consumer spenti e
+broker non costruito. Le 15 esclusioni #475 restano definitive; #437,
+project-path-rules e preferiti cloud non sono modificati.
+
+See [imported APIs without a production consumer](imported-without-consumers.md)
+for the separate future exposure decisions; no feature is enabled by that list.
+
 Shell and verification executions now have registered runtime process identities. The CLI checks ancestry/start time or the runner's Windows Job Object independently of environment variables, retains hard child refusals, and routes sensitive operations to the existing agent ApprovalGate for one-shot consent. A textual guard's decision is reused once for that execution. An unavailable/headless consent channel refuses with exit 77. Linux subreaper adoption, the fallback/macOS double-fork limits, Windows helper/WMI limits and the same-account/namespace boundary are detailed in the [CLI runtime contract](../../src/cli/docs/tool-runtime-boundary.md). The merged #307/#320 textual rules are unchanged. The 64-bit Windows helper emits its Win32 bindings in memory without an external compiler, DLL cache or shared broker, preserving separate jobs and owner ACLs.
 
 Shell `until` (#1792) watches the next matching output line after the existing command guard and approval. It preserves session job ownership, kept-job cleanup and the attested process-tree runner, with no TTY. Patterns are case-insensitive, limited to 128 characters and 16 alternatives, and exclude groups, quantifiers and backreferences; unread output is capped at 200 lines of 512 UTF-16 units, with oversized lines discarded. No idle wake, TTY input or new grant is introduced. [Shell contract](../../src/tools/os/shell/README.md)
 
-## Deliberate exclusions (owner decision, 7 December 2026)
+## Deliberate exclusions (owner decision, 8 December 2026)
 
 The nine surfaces below remain absent by [owner decision #475](https://github.com/Edo771977/Atomic-Agent/issues/475). Their existing absence tests stay in place. Mentions and logbook are open for staged imports. See the [scope and import criterion](fork-scope.md).
 
 | Surface (alphabetical) | State and prerequisite |
 |---|---|
-| Browser take-over (#1679) | Excluded for now; #475. Human hand-back, restart/cancel and retained profile/tab/read scope need a separate design. |
-| File index (C4a; #1697 and the document-index part of #2080) | Excluded for now; #475. Protected inputs, secret admission and canonical chat scope remain prerequisites. |
-| Guest channels (#1863) | Excluded for now; #475. Attested guest identity and isolated sessions without owner memory, secrets or grants remain prerequisites. |
+| Browser take-over (#1679) | Excluded by owner decision #475; no automatic reopening. Human hand-back, restart/cancel and retained profile/tab/read scope need a separate design. |
+| File index (C4a; #1697 and the document-index part of #2080) | Excluded by owner decision #475; no automatic reopening. Protected inputs, secret admission and canonical chat scope remain prerequisites. |
+| Guest channels (#1863) | Excluded by owner decision #475; no automatic reopening. Attested guest identity and isolated sessions without owner memory, secrets or grants remain prerequisites. |
 | IMAP/SMTP mail | Mailbox monitoring is outside the fork’s project scope (#475). |
-| Install-page attribution (#2259) | Excluded for now; #475. Analytics consent, opt-out, offline and incognito handling remain prerequisites. |
-| Llama external servers (B7b3; #1562, #1563, external part of #1745, #1834) | Excluded for now; #475. Authenticated probes, egress/offline and peer/budget admission remain prerequisites. |
-| MCP sandbox (B6b; #1630 and MCP part of #1827) | Excluded for now; #475. Native sandbox evidence and protected process inventories remain prerequisites. |
-| Subagent.run (C1e; #1733 and subagent parts of #1766/#1819) | Excluded for now; #475. Unknown cloud prices and active-child accounting remain prerequisites. Fusion adaptations remain present. |
-| Telephony (B5c; #1704 and follow-ups) | Excluded for now; #475. Call approval, offline/child limits, credential scrubbing and costs remain prerequisites. |
+| Install-page attribution (#2259) | Excluded by owner decision #475; no automatic reopening. Analytics consent, opt-out, offline and incognito handling remain prerequisites. |
+| Llama external servers (B7b3; #1562, #1563, external part of #1745, #1834) | Excluded by owner decision #475; no automatic reopening. Authenticated probes, egress/offline and peer/budget admission remain prerequisites. |
+| MCP sandbox (B6b; #1630 and MCP part of #1827) | Excluded by owner decision #475; no automatic reopening. Native sandbox evidence and protected process inventories remain prerequisites. |
+| Subagent.run (C1e; #1733 and subagent parts of #1766/#1819) | Excluded by owner decision #475; no automatic reopening. Unknown cloud prices and active-child accounting remain prerequisites. Fusion adaptations remain present. |
+| Telephony (B5c; #1704 and follow-ups) | Excluded by owner decision #475; no automatic reopening. Call approval, offline/child limits, credential scrubbing and costs remain prerequisites. |
 
 ## Last sync with upstream
 

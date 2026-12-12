@@ -351,8 +351,14 @@ traffic, but does not attribute the previously measured 40 blocked-iframe socket
 NetLog includes background/CDP traffic; its clocks differ from performance.now.
 Aggregate preconnect-job counts are not destination-specific evidence.
 
-The inherited blocked-iframe limit remains open. No speculative flag/preference is
-changed without a destination-specific causal chain and native before/after proof.
+The inherited #555 blocked-iframe limit is **definitive by owner decision, night
+18 (12 December 2026)**: closed with the measured limit, no further attribution
+work. Night 17's twenty repetitions per platform measured blocked TCP/HTTP/bytes
+of Windows **25/0/0** (prediction features off: **23/0/0**) and Linux **20/0/0**
+(features off: **20/0/0**). Thus HTTP and response bytes are zero in these fixtures,
+while TCP remains possible and its cause is not attributed. This is inherited
+executed evidence, not a new experiment or a universal zero-network guarantee.
+No speculative flag/preference is changed.
 External CDP/user-Chrome launches remain under the user's control: request guards
 cannot promise zero TCP or SNI concealment there. Dedicated-worker WebSocket limits
 also remain unchanged. See the [experiment and hypotheses](../../../docs/reviews/upstream-import-2026-12-11-night16-browser-observation.md).
