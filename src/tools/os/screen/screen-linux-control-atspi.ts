@@ -2,8 +2,17 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { linuxScreenEnvironment } from "./screen-linux-atspi.js";
+// Only matching uses this projection; original names/hashes remain identity inputs.
+const labelTerms = "password|passphrase|secret|token|(?:api|access|private)[ _-]?key|one.?time|card.?number|cvc|cvv|pin|passwort|mot[ _-]+de[ _-]+passe|пароль|contraseña|contrasena|senha|chiave[ _-]+api";
+const confusables: Readonly<Record<string, string>> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ԝ": "w" };
+const sensitiveLabel = new RegExp("(?:^|[^\\p{L}\\p{N}_])(?:" + labelTerms + ")(?=$|[^\\p{L}\\p{N}_])", "iu");
+export function linuxControlSensitiveLabel(name: string): boolean {
+  const normalized = name.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase();
+  const skeleton = Array.from(normalized, c => confusables[c] ?? c).join("");
+  return sensitiveLabel.test(normalized) || sensitiveLabel.test(skeleton);
+}
 export const ATSPI_CONTROL_SCRIPT = String.raw`
-import json,sys,re,hashlib,os
+import json,sys,re,hashlib,os,unicodedata
 import gi
 gi.require_version("Atspi","2.0")
 from gi.repository import Atspi
@@ -16,10 +25,15 @@ def process_key():
     if fields[0] in ("Z","X"): refused()
     return hashlib.sha256(str((info.st_dev,info.st_ino,fields[19],os.readlink(root+"/exe"))).encode("utf-8")).hexdigest()
 birth=process_key()
+sensitive=re.compile(${JSON.stringify("(?:^|[^\\w])(?:" + labelTerms + ")(?=$|[^\\w])")},re.I)
+confusables=str.maketrans(${JSON.stringify(confusables)})
+def sensitive_name(name):
+    normalized="".join(c for c in unicodedata.normalize("NFKC",name) if unicodedata.category(c)!="Cf").lower()
+    return bool(sensitive.search(normalized) or sensitive.search(normalized.translate(confusables)))
 def ordinary(obj):
     if obj is None or obj.get_process_id()!=t["pid"] or obj.get_role()==Atspi.Role.PASSWORD_TEXT: refused()
     name=obj.get_name() or ""
-    if re.search(r"\b(?:password|passphrase|secret|token|(?:api|access|private)[ _-]?key|one.?time|card.?number|cvc|cvv|pin)\b",name,re.I): refused()
+    if sensitive_name(name): refused()
     return name
 d=Atspi.get_desktop(0); app=None
 for i in range(min(d.get_child_count(),1024)):

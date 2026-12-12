@@ -102,3 +102,28 @@ it("retains the captured secret mask if environment credentials change while con
     expect(JSON.stringify(payloads)).not.toContain("InertControlSentinel71");
   } finally { vi.unstubAllEnvs(); }
 });
+
+it.each(["identity throws", "selection throws", "invocation false", "identity changed"])("keeps completion uncertain when the post-click %s", async failure => {
+  let identities = 0, selections = 0;
+  deps.identity = async () => {
+    if (++identities === 3) { if (failure === "identity throws") throw Error("Own process exited"); if (failure === "identity changed") return "changed"; }
+    return "native-birth-owner-exe";
+  };
+  deps.target = () => { if (++selections === 3 && failure === "selection throws") throw Error("Own selection disappeared"); return { ...target }; };
+  deps.invoke = vi.fn(async () => failure !== "invocation false");
+  expect((await createLinuxScreenControl(deps).click(element, ctx)).completion).toBe("uncertain");
+  expect(deps.invoke).toHaveBeenCalledTimes(1);
+  deps.identity = async () => "ordinary"; deps.target = () => ({ ...target }); deps.invoke = vi.fn(async () => true);
+  expect((await createLinuxScreenControl(deps).click(element, ctx)).completion).toBe("completed");
+});
+it.each(["Pass\u200bword", "P\u0430ssword", "Ｐａｓｓｗｏｒｄ", "Passwort", "mot de passe", "пароль", "contraseña", "senha", "chiave API"])("refuses sensitive Unicode/multilingual label %s and accepts Salva", async name => {
+  deps.inspect = async () => ({ ...observation, name });
+  await expect(createLinuxScreenControl(deps).click({ ...element, name }, ctx)).rejects.toThrow(/human/i);
+  expect(requests).toEqual([]); expect(deps.invoke).not.toHaveBeenCalled();
+  deps.inspect = async () => ({ ...observation, name: "Salva" });
+  expect((await createLinuxScreenControl(deps).click({ ...element, name: "Salva" }, ctx)).completion).toBe("completed");
+});
+it.each(["Salva", "Сохранить", "Guardar", "Passwortliste", "Tokenization", "Secretary city"])("keeps ordinary Unicode label %s accepted", async name => {
+  deps.inspect = async () => ({ ...observation, name });
+  expect((await createLinuxScreenControl(deps).click({ ...element, name }, ctx)).completion).toBe("completed");
+});
