@@ -20,8 +20,10 @@ import { findChromeExecutable } from "./find-chrome-executable.js";
 import { pickAvailableLoopbackPort, spawnChrome, type RunningChrome } from "./spawn-chrome.js";
 
 // Diagnostic only: owned inert loopback fixtures, real guard, no personal Chrome.
+// Opt-in native measurement, like browser-network-observation: not a CI gate.
+const observe = process.env.ATOMIC_AGENT_BROWSER_OBSERVATION === "1" ? it : it.skip;
 const listen = (server: Server) => new Promise<number>(resolve => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
-for (const mode of ["positive", "blocked-no-hint", "blocked-prediction-off"] as const) it(`follows destination dependencies for ${mode} with owned launch flags, local spy and NetLog`, async () => {
+for (const mode of ["positive", "blocked-no-hint", "blocked-prediction-off"] as const) observe(`follows destination dependencies for ${mode} with owned launch flags, local spy and NetLog`, async () => {
   const root = mkdtempSync(join(tmpdir(), "browser observation città "));
   const netlog = join(root, "netlog.json");
   const profile = join(root, "profile");

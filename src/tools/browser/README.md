@@ -9,6 +9,8 @@ platform. Blocked iframe TCP persists with and without targeted prediction flags
 the socket-to-connect-job edge is recorded, the originating preconnect chain is
 incomplete. This is diagnostic/test work only; production flags and the documented
 network limit remain unchanged.
+Like the observation test, `browser-network-causality.test.ts` runs only with
+`ATOMIC_AGENT_BROWSER_OBSERVATION=1`.
 
 `browser.*` drives a Chromium-family browser through Playwright (`playwright-backend.ts`) behind the `BrowserBackend` interface, so tests run on a fake backend. The host-only [Linux screen replay](scenario-replay-screen.md) has a separate opt-in contract.
 
