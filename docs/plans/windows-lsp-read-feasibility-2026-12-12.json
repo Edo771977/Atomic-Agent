@@ -1,0 +1,214 @@
+{
+  "actualDate": "2026-12-12",
+  "base": "9fb46d040406d40d2e873d79ba0541a0e01d8e4e",
+  "type": "executed",
+  "nativeScope": "Node and real TypeScript language service; complete legacy server protocol not executed",
+  "sentinelOccurrencesInResults": 0,
+  "profileCleanup": {
+    "directoryRemoved": true,
+    "profileCleanupCode": 0
+  },
+  "sha256": "bf874479090c22bb778024ed4654285c3f57663d52542d5559f2cb44d322a3c3",
+  "summary": {
+    "appcontainer": {
+      "attempts": 20,
+      "ordinaryReadable": 20,
+      "siblingReadable": 0,
+      "languageServiceAccepted": 20,
+      "exitCodes": [
+        0
+      ],
+      "launchErrors": [
+        0
+      ],
+      "medianMs": 561.5
+    },
+    "baseline": {
+      "attempts": 20,
+      "ordinaryReadable": 20,
+      "siblingReadable": 20,
+      "languageServiceAccepted": 20,
+      "exitCodes": [
+        0
+      ],
+      "launchErrors": [
+        0
+      ],
+      "medianMs": 536.5
+    },
+    "job": {
+      "attempts": 20,
+      "ordinaryReadable": 20,
+      "siblingReadable": 20,
+      "languageServiceAccepted": 20,
+      "exitCodes": [
+        0
+      ],
+      "launchErrors": [
+        0
+      ],
+      "medianMs": 554.0
+    },
+    "lpac": {
+      "attempts": 20,
+      "ordinaryReadable": 0,
+      "siblingReadable": 0,
+      "languageServiceAccepted": 0,
+      "exitCodes": [
+        2147483651
+      ],
+      "launchErrors": [
+        0
+      ],
+      "medianMs": 97.0
+    },
+    "restricted": {
+      "attempts": 20,
+      "ordinaryReadable": 0,
+      "siblingReadable": 0,
+      "languageServiceAccepted": 0,
+      "exitCodes": [
+        4294967295
+      ],
+      "launchErrors": [
+        87
+      ],
+      "medianMs": 0.0
+    },
+    "restricted-privileges": {
+      "attempts": 20,
+      "ordinaryReadable": 20,
+      "siblingReadable": 20,
+      "languageServiceAccepted": 20,
+      "exitCodes": [
+        0
+      ],
+      "launchErrors": [
+        0
+      ],
+      "medianMs": 537.0
+    }
+  },
+ "attempts":[
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":797,"iteration":1,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":565,"iteration":1,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":549,"iteration":1,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":1,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":580,"iteration":1,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":98,"iteration":1,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":530,"iteration":2,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":569,"iteration":2,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":521,"iteration":2,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":2,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":570,"iteration":2,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":89,"iteration":2,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":536,"iteration":3,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":565,"iteration":3,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":525,"iteration":3,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":3,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":545,"iteration":3,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":89,"iteration":3,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":554,"iteration":4,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":533,"iteration":4,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":531,"iteration":4,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":4,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":562,"iteration":4,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":92,"iteration":4,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":554,"iteration":5,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":517,"iteration":5,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":573,"iteration":5,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":5,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":512,"iteration":5,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":100,"iteration":5,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":553,"iteration":6,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":487,"iteration":6,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":558,"iteration":6,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":6,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":505,"iteration":6,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":85,"iteration":6,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":483,"iteration":7,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":552,"iteration":7,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":528,"iteration":7,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":7,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":559,"iteration":7,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":101,"iteration":7,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":512,"iteration":8,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":558,"iteration":8,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":533,"iteration":8,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":8,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":564,"iteration":8,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":96,"iteration":8,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":528,"iteration":9,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":561,"iteration":9,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":526,"iteration":9,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":9,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":573,"iteration":9,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":99,"iteration":9,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":499,"iteration":10,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":554,"iteration":10,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":515,"iteration":10,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":10,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":561,"iteration":10,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":92,"iteration":10,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":537,"iteration":11,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":519,"iteration":11,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":550,"iteration":11,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":11,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":533,"iteration":11,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":97,"iteration":11,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":561,"iteration":12,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":507,"iteration":12,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":566,"iteration":12,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":12,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":532,"iteration":12,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":99,"iteration":12,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":554,"iteration":13,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":514,"iteration":13,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":559,"iteration":13,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":13,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":528,"iteration":13,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":103,"iteration":13,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":526,"iteration":14,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":552,"iteration":14,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":533,"iteration":14,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":14,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":556,"iteration":14,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":97,"iteration":14,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":507,"iteration":15,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":567,"iteration":15,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":516,"iteration":15,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":15,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":569,"iteration":15,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":97,"iteration":15,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":527,"iteration":16,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":554,"iteration":16,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":541,"iteration":16,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":16,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":627,"iteration":16,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":100,"iteration":16,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":525,"iteration":17,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":548,"iteration":17,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":493,"iteration":17,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":17,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":556,"iteration":17,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":95,"iteration":17,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":774,"iteration":18,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":568,"iteration":18,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":703,"iteration":18,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":18,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":977,"iteration":18,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":97,"iteration":18,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":578,"iteration":19,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":565,"iteration":19,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":574,"iteration":19,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":19,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":574,"iteration":19,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":95,"iteration":19,"nativeStage":"create-process"},
+  {"mode":"baseline","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":589,"iteration":20,"nativeStage":"create-process"},
+  {"mode":"job","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":569,"iteration":20,"nativeStage":"create-process"},
+  {"mode":"restricted-privileges","result":{"ordinaryReadable":true,"siblingReadable":true,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":572,"iteration":20,"nativeStage":"create-restricted-process"},
+  {"mode":"restricted","result":null,"exitCode":4294967295,"callerRestricted":false,"type":"executed","launchError":87,"elapsedMs":0,"iteration":20,"nativeStage":"restrict-token"},
+  {"mode":"appcontainer","result":{"ordinaryReadable":true,"siblingReadable":false,"languageServiceAccepted":true},"exitCode":0,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":586,"iteration":20,"nativeStage":"create-process"},
+  {"mode":"lpac","result":null,"exitCode":2147483651,"callerRestricted":false,"type":"executed","launchError":0,"elapsedMs":100,"iteration":20,"nativeStage":"create-process"}
+ ]
+}
