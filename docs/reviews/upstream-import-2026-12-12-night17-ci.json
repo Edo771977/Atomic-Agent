@@ -1,0 +1,223 @@
+{
+  "observedAt": "2026-12-11 23:44:26 UTC",
+  "pullRequests": [
+    {
+      "pr": 572,
+      "sha": "b86dd2b8f756164d0c2ca8fe4f2828d1931a102e",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "Test",
+          "id": 48898985186,
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898985186"
+        },
+        {
+          "name": "LSP read isolation",
+          "id": 48898985137,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898985137"
+        },
+        {
+          "name": "Self-host image",
+          "id": 48898985247,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898985247"
+        },
+        {
+          "name": "Bubblewrap isolation",
+          "id": 48898985212,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898985212"
+        }
+      ]
+    },
+    {
+      "pr": 573,
+      "sha": "d14e4f98b9c0a449f0e740c46054b01289c4c043",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "Test",
+          "id": 48898993572,
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898993572"
+        },
+        {
+          "name": "LSP read isolation",
+          "id": 48898993498,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898993498"
+        },
+        {
+          "name": "Self-host image",
+          "id": 48898993502,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898993502"
+        },
+        {
+          "name": "Bubblewrap isolation",
+          "id": 48898993523,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48898993523"
+        }
+      ]
+    },
+    {
+      "pr": 574,
+      "sha": "32d01aabb1184241a3c830ecd801ec22d6c7f800",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "Test",
+          "id": 48899862675,
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899862675"
+        },
+        {
+          "name": "Self-host image",
+          "id": 48899862571,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899862571"
+        },
+        {
+          "name": "Bubblewrap isolation",
+          "id": 48899862583,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899862583"
+        },
+        {
+          "name": "LSP read isolation",
+          "id": 48899862554,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899862554"
+        }
+      ]
+    },
+    {
+      "pr": 575,
+      "sha": "ddd1ec1bf11113a8d1b791202303eabaa5e2dafd",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "Test",
+          "id": 48899871800,
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899871800"
+        },
+        {
+          "name": "LSP read isolation",
+          "id": 48899871861,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48899871861"
+        }
+      ]
+    },
+    {
+      "pr": 566,
+      "sha": "171917492890dbf35bd80f1ee474b93ec010eb51",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "Prompt regression",
+          "id": 48891290869,
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290869"
+        },
+        {
+          "name": "LSP read isolation",
+          "id": 48891290820,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290820"
+        },
+        {
+          "name": "Self-host image",
+          "id": 48891290859,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290859"
+        },
+        {
+          "name": "Test",
+          "id": 48891290917,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290917"
+        },
+        {
+          "name": "Bubblewrap isolation",
+          "id": 48891290816,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290816"
+        }
+      ]
+    },
+    {
+      "pr": 571,
+      "sha": "0f91e0b2ec4ec27763812f6acf39689e9b2be8a7",
+      "observedAt": "2026-12-11 23:44:26 UTC",
+      "runs": [
+        {
+          "name": "LSP read isolation",
+          "id": 48891415339,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891415339"
+        },
+        {
+          "name": "Prompt regression",
+          "id": 48891415417,
+          "status": "completed",
+          "conclusion": "skipped",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891415417"
+        },
+        {
+          "name": "Test",
+          "id": 48891415326,
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48891415326"
+        }
+      ]
+    }
+  ],
+  "rendererFailure": {
+    "pr": 572,
+    "firstJob": 150384809913,
+    "firstRun": 48898985212,
+    "passed": 27,
+    "failed": 1,
+    "timeoutMs": 15000,
+    "test": "accepts a native executable alias with spaces without exposing its parent fixture",
+    "mainReproduction": {
+      "passed": 1,
+      "failed": 0,
+      "filtered": 27
+    },
+    "candidateReproduction": {
+      "passed": 1,
+      "failed": 0,
+      "filtered": 27
+    },
+    "retryCount": 1,
+    "finalObserved": "success",
+    "matchingFailureOnMain": false
+  }
+}

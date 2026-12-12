@@ -1,0 +1,183 @@
+{
+  "metadata": {
+    "actualDatesRome": [
+      "2026-12-11",
+      "2026-12-12"
+    ],
+    "requestedReportFilename": "upstream-import-2026-12-21.md",
+    "main": "9fb46d040406d40d2e873d79ba0541a0e01d8e4e",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-11-night16-ledger.json",
+    "previousLedgerGitRef": "0f91e0b2ec4ec27763812f6acf39689e9b2be8a7",
+    "previousLedgerSha256": "3bd301e62698a37cdfe7b49d00a4720c5468473dc9bc832b567317c56e0d5487",
+    "inheritedEntries": 355,
+    "updatedEntries": 4,
+    "unchangedEntries": 351,
+    "identityCategoriesUnchanged": true,
+    "identityCounts": {
+      "già-nel-fork": 186,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 5
+    },
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "deferred": [
+      1855,
+      1867
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "reservedBranchesUntouched": [
+      566,
+      571
+    ]
+  },
+  "updates": [
+    {
+      "pr": 1680,
+      "main": "Linux read and Windows contract only",
+      "proposed": [
+        573
+      ],
+      "state": "Windows diagnostic native complete series 20/20,20/20,19/20; original repetition20 cause not found; no production backend",
+      "remaining": "60/60 gate, attributed failures, native Windows replay/macOS separate"
+    },
+    {
+      "pr": 1691,
+      "main": "Read-only contracts and store/replay; #569 input design",
+      "proposed": [
+        572
+      ],
+      "state": "Draft host-only Linux click with separate default-off opt-in; GTK native20, simulated human decisions; no model tool/recorder/text/key/replay action",
+      "remaining": "True Windows file symlink gate, review and any separately approved future runtime consumer/recorder"
+    },
+    {
+      "pr": 1905,
+      "main": "Linux read confinement complete; Windows/macOS legacy limits",
+      "proposed": [
+        575
+      ],
+      "state": "AppContainer native TypeScript language service20/20, sibling read0/20; complete legacy server protocol untested",
+      "remaining": "Actual legacy server lifecycle, runtime asset/project ACL layout and path matrix; restricting SID/LPAC unproved"
+    },
+    {
+      "pr": 2047,
+      "main": "sw1-sw5 and #567 descriptor order complete",
+      "proposed": [],
+      "state": "Windows/macOS renderer still refused",
+      "remaining": "Separate native renderer isolation on those hosts"
+    }
+  ],
+  "carriedForward": [
+    1756,
+    1827,
+    2001
+  ],
+  "forkFollowups": {
+    "555": {
+      "proposed": 574,
+      "cause": "partial socket-to-connect-job only; missing initiating preconnect dependency edges",
+      "native": {
+        "windows": {
+          "blockedTcp": 25,
+          "predictionOffTcp": 23,
+          "http": 0
+        },
+        "linux": {
+          "blockedTcp": 20,
+          "predictionOffTcp": 20,
+          "http": 0
+        }
+      },
+      "remaining": "Full causal chain, then correction with20/host zeroTCP positive/cache/timing gate"
+    },
+    "437": "Untouched; same3 conflict paths already present against main"
+  },
+  "closureProposals": [
+    {
+      "item": "#2001/#1756",
+      "route": "chiudere con limiti documentati",
+      "reason": "Implementation complete; #1867 stays deferred"
+    },
+    {
+      "item": "#2047 sw1-sw5",
+      "route": "chiudere con limiti documentati",
+      "reason": "Complete main behavior; platform renderers tracked separately"
+    },
+    {
+      "item": "#566/#571 coordination",
+      "route": "continuare, con stima",
+      "estimate": "0–1 night review",
+      "reason": "Reserved branches and review remain with coordination"
+    },
+    {
+      "item": "#1680 Windows",
+      "route": "continuare, con stima",
+      "estimate": "2–3 nights",
+      "reason": "59/60 and original cause unknown; retain default-off contract only"
+    },
+    {
+      "item": "#1680 macOS",
+      "route": "rinviare a un host specifico",
+      "host": "real macOS accessibility host",
+      "reason": "No host available"
+    },
+    {
+      "item": "#1691 Linux first click",
+      "route": "continuare, con stima",
+      "estimate": "0–1 night review plus Windows symlink-capable host",
+      "reason": "Draft #572 native proof good; true symlink gate unavailable"
+    },
+    {
+      "item": "#1691 recorder/text/key",
+      "route": "continuare, con stima",
+      "estimate": "2–3 nights for separately reviewed Linux waves",
+      "reason": "Contract exists; these actions remain unimplemented"
+    },
+    {
+      "item": "#555 TCP",
+      "route": "continuare, con stima",
+      "estimate": "1–2 nights attribution, uncertain result",
+      "reason": "Connect job identified, initiating dependency incomplete; targeted flags leave TCP"
+    },
+    {
+      "item": "#1905 Windows",
+      "route": "continuare, con stima",
+      "estimate": "2–3 nights",
+      "reason": "AppContainer engine feasibility positive, actual server lifecycle not proved"
+    },
+    {
+      "item": "#1905 macOS",
+      "route": "rinviare a un host specifico",
+      "host": "real macOS LSP sandbox host",
+      "reason": "Legacy confinement not proved"
+    },
+    {
+      "item": "#1827",
+      "route": "rinviare a un host specifico",
+      "host": "real macOS sandbox host",
+      "reason": "20 native cache mount tests not executed"
+    },
+    {
+      "item": "#2047 Windows renderer",
+      "route": "continuare, con stima",
+      "estimate": "2–4 nights feasibility/native isolation",
+      "reason": "Windows host exists, renderer isolation backend absent"
+    },
+    {
+      "item": "#2047 macOS renderer",
+      "route": "rinviare a un host specifico",
+      "host": "real macOS renderer isolation host",
+      "reason": "No host available"
+    }
+  ]
+}
