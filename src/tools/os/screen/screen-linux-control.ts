@@ -6,7 +6,7 @@ import { currentApprovalPresentation, withApprovalPresentation } from "../../../
 import { knownSecretsFromEnv, maskSecrets } from "../../../error-reporting/secret-detector.js";
 import type { ToolContext } from "../../tool-registry.js";
 import { linuxScreenExecutableAllowed, type LinuxScreenTarget } from "./screen-linux-adapter.js";
-import { inspectLinuxControl, invokeLinuxControl, type LinuxControlObservation } from "./screen-linux-control-atspi.js";
+import { inspectLinuxControl, invokeLinuxControl, linuxControlSensitiveLabel, type LinuxControlObservation } from "./screen-linux-control-atspi.js";
 export interface LinuxControlSelector { readonly path: readonly number[]; readonly role: string; readonly name: string }
 export interface LinuxScreenControlDependencies {
   enabled?: boolean;
@@ -18,7 +18,6 @@ export interface LinuxScreenControlDependencies {
   invoke?: (target: LinuxScreenTarget, path: readonly number[], expected: LinuxControlObservation, signal: AbortSignal) => Promise<boolean>;
 }
 const refused = () => Error("Chosen window or button unavailable, sensitive or changed; ask the human for a fresh ordinary selection and approval.");
-const sensitive = /\b(?:password|passphrase|secret|token|(?:api|access|private)[ _-]?key|one.?time|card.?number|cvc|cvv|pin)\b/i;
 const text = (value: unknown, limit: number): value is string => typeof value === "string" && value.length > 0 && value.length <= limit && !/[\x00-\x1f\x7f]/.test(value);
 async function identity(target: LinuxScreenTarget): Promise<string> {
   const directory = `/proc/${target.pid}`;
@@ -32,7 +31,7 @@ function admitted(target: LinuxScreenTarget, ctx: ToolContext): LinuxScreenTarge
   return Object.freeze({ sessionId: target.sessionId, appId: target.appId, generation: target.generation, pid: target.pid, window: target.window });
 }
 function observed(row: LinuxControlObservation): LinuxControlObservation {
-  if (!row || Object.keys(row).sort().join() !== "elementKey,enabled,name,nameHash,processKey,role,sensitive,windowKey" || !text(row.windowKey, 512) || !text(row.elementKey, 512) || row.role !== "push button" || row.sensitive !== false || row.enabled !== true || !text(row.name, 120) || sensitive.test(row.name) || !/^[a-f0-9]{64}$/.test(row.nameHash) || !/^[a-f0-9]{64}$/.test(row.processKey)) throw refused();
+  if (!row || Object.keys(row).sort().join() !== "elementKey,enabled,name,nameHash,processKey,role,sensitive,windowKey" || !text(row.windowKey, 512) || !text(row.elementKey, 512) || row.role !== "push button" || row.sensitive !== false || row.enabled !== true || !text(row.name, 120) || linuxControlSensitiveLabel(row.name) || !/^[a-f0-9]{64}$/.test(row.nameHash) || !/^[a-f0-9]{64}$/.test(row.processKey)) throw refused();
   return Object.freeze({ processKey: row.processKey, windowKey: row.windowKey, elementKey: row.elementKey, role: row.role, name: row.name, nameHash: row.nameHash, sensitive: row.sensitive, enabled: row.enabled });
 }
 export function createLinuxScreenControl(deps: LinuxScreenControlDependencies) {
@@ -67,8 +66,8 @@ export function createLinuxScreenControl(deps: LinuxScreenControlDependencies) {
       ctx.signal.throwIfAborted();
       let completed = false;
       try {
-        completed = await invoke(target, element.path, current, ctx.signal);
-        if (ctx.signal.aborted || await readIdentity(target) !== before || JSON.stringify(admitted(deps.target(ctx), ctx)) !== JSON.stringify(target)) completed = false;
+        const invoked = await invoke(target, element.path, current, ctx.signal);
+        if (!ctx.signal.aborted && await readIdentity(target) === before && JSON.stringify(admitted(deps.target(ctx), ctx)) === JSON.stringify(target)) completed = invoked;
       } catch { /* OS completion is uncertain; never retry the action. */ }
       return Object.freeze({ kind: "click" as const, element, completion: completed ? "completed" as const : "uncertain" as const, untrusted: true as const });
     } finally { busy = false; }

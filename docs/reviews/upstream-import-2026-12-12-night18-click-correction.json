@@ -1,0 +1,120 @@
+{
+  "dateRome": "2026-12-12",
+  "previousHead": "f8bec86c8aef03dc4997476976a57a120b1f9ad7",
+  "proofType": "simulated; executed isolated Python with fake GI/process tree",
+  "cases": {
+    "refused": 57,
+    "ordinary": 24
+  },
+  "before": {
+    "numPassedTests": 102,
+    "numFailedTests": 94,
+    "numPendingTests": 0
+  },
+  "after": {
+    "numPassedTests": 196,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "requiredSuite": {
+    "numPassedTests": 1301,
+    "numFailedTests": 0,
+    "numPendingTests": 1
+  },
+  "pendingCases": [
+    {
+      "file": "src/approval/persona-consent-native.test.ts",
+      "title": "denies a real hook on a pseudo-terminal before presentation"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "host-decomposition",
+      "killed": true,
+      "failedTests": 16,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-marks",
+      "killed": true,
+      "failedTests": 16,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-format",
+      "killed": true,
+      "failedTests": 2,
+      "type": "simulated"
+    },
+    {
+      "mutation": "host-default-ignorable",
+      "killed": true,
+      "failedTests": 8,
+      "type": "simulated"
+    },
+    {
+      "mutation": "greek-mapping",
+      "killed": true,
+      "failedTests": 36,
+      "type": "simulated"
+    },
+    {
+      "mutation": "smallcap-mapping",
+      "killed": true,
+      "failedTests": 4,
+      "type": "simulated"
+    },
+    {
+      "mutation": "dotless-i",
+      "killed": true,
+      "failedTests": 2,
+      "type": "simulated"
+    },
+    {
+      "mutation": "language-terms",
+      "killed": true,
+      "failedTests": 20,
+      "type": "simulated"
+    },
+    {
+      "mutation": "python-decomposition",
+      "killed": true,
+      "failedTests": 8,
+      "type": "simulated"
+    },
+    {
+      "mutation": "python-marks",
+      "killed": true,
+      "failedTests": 8,
+      "type": "simulated"
+    },
+    {
+      "mutation": "python-format",
+      "killed": true,
+      "failedTests": 2,
+      "type": "simulated"
+    },
+    {
+      "mutation": "python-default-ignorable",
+      "killed": true,
+      "failedTests": 4,
+      "type": "simulated"
+    }
+  ],
+  "repetitions": {
+    "rounds": 20,
+    "passedTestsEach": 196,
+    "failures": 0
+  },
+  "priorCi": {
+    "head": "f8bec86c8a",
+    "workflow": "Test",
+    "conclusion": "failure",
+    "job": "W10.2 complete-step cost (skipped)",
+    "case": "64 KiB skipped: data arrays",
+    "ratio": 1.290225373674155,
+    "limit": 1.2,
+    "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48976178713/job/150638060165",
+    "mainReproduction": "not executed"
+  }
+}
