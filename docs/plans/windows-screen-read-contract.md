@@ -39,6 +39,29 @@ The local preserved prototype patch has SHA-256
 The original prototype is also retained in the PR's earlier commit history. It is
 not part of the final production diff. No user's window or files were selected.
 
+## Second diagnostic attempt, 11–12 December 2026
+
+The [night 17 measurements](../reviews/upstream-import-2026-12-12-night17-uia.md)
+retain three complete twenty-attempt series: **20/20, 20/20, 19/20**. The stricter
+60/60 gate fails. No backend returns to production. The original repetition-20
+cause is **not found**: its phase and exit telemetry were not preserved.
+
+A new exploratory refusal occurred before the first script diagnostic (exit 1,
+840 ms). The complete matrix separately observed a watchdog refusal even though
+the identity helper emitted a successful exit phase: script time 1623 ms, parent
+first diagnostic 3227 ms, parent close 12408 ms, code 0. This distinguishes a
+parent deadline/close observation from a proved five-second .NET cold-start cause.
+No timeout, assertion or antivirus setting changes. Host exit/stdout-end/close
+timestamps are added for follow-up, not used to reinterpret a failed run as green.
+
+The new criterion is three consecutive series of twenty successful acquisitions,
+60 explicit one-shot consents, ordinary readability, no sentinel in actual sinks,
+no residual helper, cancellation and Windows paths/aliases. A logical subst drive
+is identified separately from a physical non-C volume. Actual HWND recycling,
+attributed antivirus activity, physical non-C and a true file symlink remain
+unproved. The diagnostic scripts are test-only, with no registration or runtime
+consumer; default configuration and prefix bytes stay unchanged.
+
 ## Proposed host boundary
 
 A future reader must remain host-only, default off and inert before all native

@@ -98,4 +98,8 @@ The last native series ended 19/20; no Windows production adapter/helper is ship
 screen-windows-contract.test.ts is simulated, has no native defaults and changes
 no runtime/config/catalog/grammar/prefix. macOS UIA is not enabled. The recorded
 fixture contains only our disposable application; passing its replay is not native
-accessibility proof. Reopening requires the documented twenty-round native gate.
+accessibility proof. The [night 17 measurements](../../../../docs/reviews/upstream-import-2026-12-12-night17-uia.md)
+record the second diagnostic attempt: three complete series yielded 20/20,
+20/20 and 19/20, failing the new 60/60 gate. Only explicit test scripts and inert
+own-window fixtures are added; no Windows reader is enabled. The original
+repetition-20 cause remains unattributed.
