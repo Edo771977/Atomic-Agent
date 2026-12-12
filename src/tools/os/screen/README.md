@@ -106,9 +106,14 @@ repetition-20 cause remains unattributed.
 
 Post-click identity/selection failures leave completion uncertain even if the native
 action returned true. Completion becomes completed only after those checks pass;
-no automatic retry occurs. Sensitive-label matching uses NFKC, removes Unicode
-format characters and folds a finite set of common Cyrillic Latin lookalikes.
-German, French, Russian, Spanish, Portuguese and Italian key labels are included.
-This is a finite label heuristic, not general confusable detection; the original
-name and hash still bind identity. The same matching data feeds the host and the
-Python helper. Ordinary Unicode names and complete-word boundaries remain usable.
+no automatic retry occurs. Sensitivity matching first applies NFKD, removes
+Unicode marks and format characters plus default-ignorables, then applies NFKC,
+lowercase and a finite Cyrillic/Greek/small-cap/dotless-i confusable map. JavaScript
+uses Default_Ignorable_Code_Point; Python supplements mark/format removal with
+explicit ranges for grapheme joiners, Hangul fillers, variation selectors and the
+other documented default-ignorables. Language terms use that same normalized form
+(including contrasena, losenord and the mark-stripped Japanese password label).
+The language list is **not exhaustive** and this is not general confusable detection.
+Original names/hashes still bind identity; shared terms and mapping feed both
+sides. A shared refused/ordinary case table checks TypeScript against executed
+Python with simulated GI. Ordinary buttons and word boundaries remain usable.

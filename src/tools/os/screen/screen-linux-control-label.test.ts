@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "vitest";
-import { ATSPI_CONTROL_SCRIPT } from "./screen-linux-control-atspi.js";
+import labelCases from "./fixtures/linux-control-label-cases.json";
+import { ATSPI_CONTROL_SCRIPT, linuxControlSensitiveLabel } from "./screen-linux-control-atspi.js";
 // Executed Python, simulated GI/process tree. No desktop or native input calls.
 const setup = String.raw`
 import sys,types,json,os,builtins,io
@@ -31,10 +32,16 @@ sys.modules['gi.repository']=types.SimpleNamespace(Atspi=atspi)
 function inspect(name: string) {
   return spawnSync(process.platform === "win32" ? "python" : "/usr/bin/python3", ["-I", "-X", "utf8", "-c", setup + "\nexec(" + JSON.stringify(ATSPI_CONTROL_SCRIPT) + ")", JSON.stringify({ pid: 12345, window: 0, path: [], mode: "inspect" })], { input: JSON.stringify({ name }), encoding: "utf8", timeout: 5000, windowsHide: true });
 }
-it.each(["Pass\u200bword", "P\u0430ssword", "Ｐａｓｓｗｏｒｄ", "Passwort", "mot de passe", "пароль", "contraseña", "senha", "chiave API"])("keeps both host and real Python helper refusing %s, with ordinary recovery", name => {
-  const refused = inspect(name); expect(refused.error).toBeUndefined(); expect(refused.status).not.toBe(0); expect(refused.stdout).toBe(""); expect(refused.stderr).toContain("Ask the human to select an ordinary button");
-  for (const ordinary of ["Salva", "Сохранить", "Start tokenization"]) {
-    const accepted = inspect(ordinary); expect(accepted.error).toBeUndefined(); expect(accepted.status, accepted.stderr).toBe(0);
-    expect(JSON.parse(accepted.stdout).name).toBe(ordinary);
+const cases = [...labelCases.refused.map(name => [name, true] as const), ...labelCases.ordinary.map(name => [name, false] as const)];
+it.each(cases)("matches host/Python policy for %s (sensitive=%s)", (name, expected) => {
+  const result = inspect(name); expect(result.error).toBeUndefined();
+  const hostRefused = linuxControlSensitiveLabel(name), pythonRefused = result.status !== 0;
+  expect.soft(hostRefused).toBe(expected); expect.soft(pythonRefused).toBe(expected);
+  expect.soft(hostRefused).toBe(pythonRefused);
+  if (expected) {
+    expect.soft(result.stdout).toBe("");
+    expect(result.stderr).toContain("Ask the human to select an ordinary button");
+  } else {
+    expect(result.status, result.stderr).toBe(0); expect(JSON.parse(result.stdout).name).toBe(name);
   }
 });

@@ -3,11 +3,16 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { linuxScreenEnvironment } from "./screen-linux-atspi.js";
 // Only matching uses this projection; original names/hashes remain identity inputs.
-const labelTerms = "password|passphrase|secret|token|(?:api|access|private)[ _-]?key|one.?time|card.?number|cvc|cvv|pin|passwort|mot[ _-]+de[ _-]+passe|пароль|contraseña|contrasena|senha|chiave[ _-]+api";
-const confusables: Readonly<Record<string, string>> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ԝ": "w" };
+const labelTerms = "password|passphrase|secret|token|(?:api|access|private)[ _-]?key|one.?time|card.?number|cvc|cvv|pin|passwort|mot[ _-]+de[ _-]+passe|пароль|contrasena|senha|chiave[ _-]+api|kennwort|hasło|wachtwoord|losenord|密码|ハスワート|codice[ _-]+segreto|parola[ _-]+d['’]ordine";
+const confusables: Readonly<Record<string, string>> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ԝ": "w",
+  "α": "a", "ο": "o", "ρ": "p", "ε": "e", "ι": "i", "κ": "k", "ν": "v", "τ": "t", "υ": "y", "χ": "x", "ı": "i",
+  "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f", "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l", "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ʀ": "r", "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y", "ᴢ": "z" };
+// Python lacks the JS Default_Ignorable_Code_Point property; these explicit
+// ranges complement the general mark/format category removal on that side.
+const pythonDefaultIgnorableRanges = [[0x034f, 0x034f], [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x3164, 0x3164], [0xfe00, 0xfe0f], [0xffa0, 0xffa0], [0xe0100, 0xe01ef]];
 const sensitiveLabel = new RegExp("(?:^|[^\\p{L}\\p{N}_])(?:" + labelTerms + ")(?=$|[^\\p{L}\\p{N}_])", "iu");
 export function linuxControlSensitiveLabel(name: string): boolean {
-  const normalized = name.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase();
+  const normalized = name.normalize("NFKD").replace(/[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "").normalize("NFKC").toLowerCase();
   const skeleton = Array.from(normalized, c => confusables[c] ?? c).join("");
   return sensitiveLabel.test(normalized) || sensitiveLabel.test(skeleton);
 }
@@ -27,8 +32,11 @@ def process_key():
 birth=process_key()
 sensitive=re.compile(${JSON.stringify("(?:^|[^\\w])(?:" + labelTerms + ")(?=$|[^\\w])")},re.I)
 confusables=str.maketrans(${JSON.stringify(confusables)})
+default_ignorable_ranges=${JSON.stringify(pythonDefaultIgnorableRanges)}
 def sensitive_name(name):
-    normalized="".join(c for c in unicodedata.normalize("NFKC",name) if unicodedata.category(c)!="Cf").lower()
+    decomposed=unicodedata.normalize("NFKD",name)
+    visible="".join(c for c in decomposed if not (unicodedata.category(c).startswith("M") or unicodedata.category(c)=="Cf" or any(lo<=ord(c)<=hi for lo,hi in default_ignorable_ranges)))
+    normalized=unicodedata.normalize("NFKC",visible).lower()
     return bool(sensitive.search(normalized) or sensitive.search(normalized.translate(confusables)))
 def ordinary(obj):
     if obj is None or obj.get_process_id()!=t["pid"] or obj.get_role()==Atspi.Role.PASSWORD_TEXT: refused()
