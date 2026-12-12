@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDiagnostic, executable, diagnosticEnvironment } from './windows-uia-diagnostics.mjs';
+if (process.env.ATOMIC_AGENT_REQUIRE_WINDOWS_UIA !== '1') throw Error('Set ATOMIC_AGENT_REQUIRE_WINDOWS_UIA=1 for the own-window native experiment.');
 if (process.platform !== 'win32') throw Error('A real Windows host is required.');
 const [output] = process.argv.slice(2); if (!output) throw Error('Provide an evidence path.');
 const original = readFileSync(new URL('./test-fixtures/windows-uia/ordinary-form.ps1', import.meta.url), 'utf8');
