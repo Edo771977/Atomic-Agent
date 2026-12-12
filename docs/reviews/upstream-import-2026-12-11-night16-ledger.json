@@ -1,0 +1,133 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-11",
+    "requestedReportFilename": "upstream-import-2026-12-20.md",
+    "main": "b0e84115a48c128752878ceda1b5cdc47be14035",
+    "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-11-night15-ledger.json",
+    "previousLedgerGitRef": "b0e84115a48c128752878ceda1b5cdc47be14035",
+    "previousLedgerSha256": "bae33e4072eb2699121a114cdf082f7fb0f26c7dc323ab7ffe8aba3a97758d1a",
+    "inheritedEntries": 355,
+    "updatedEntries": 7,
+    "unchangedEntries": 348,
+    "identityCategoriesUnchanged": true,
+    "identityCounts": {
+      "già-nel-fork": 186,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 5
+    },
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "deferred": [
+      1855,
+      1867
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "externallyMergedNight15": [
+      560,
+      561,
+      562,
+      563,
+      564,
+      565
+    ]
+  },
+  "upstreamStatus": {
+    "before": {
+      "fork": "b0e84115a48c128752878ceda1b5cdc47be14035",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "b0e84115a48c128752878ceda1b5cdc47be14035",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "newSourceCommits": 0,
+    "newSubwaves": []
+  },
+  "updates": [
+    {
+      "pr": 1680,
+      "state": "Linux AT-SPI e replay screen read-only su main; Windows UIA solo contratto/test nella #570 dopo ultimo gate nativo 19/20",
+      "proposed": [
+        566,
+        570
+      ],
+      "remaining": "Attribuire il rifiuto helper e implementare un backend Windows stabile prima di venti prove native; replay Windows/macOS e input/recorder assenti"
+    },
+    {
+      "pr": 1691,
+      "state": "Store/replay browser e screen Linux su main; seguito screen-only #566 e solo progetto input/recorder #569 proposti",
+      "proposed": [
+        566,
+        569
+      ],
+      "remaining": "Input e recorder ancora assenti; test nativi del contratto da scrivere prima del codice"
+    },
+    {
+      "pr": 1756,
+      "state": "Completa su main",
+      "proposed": [],
+      "remaining": "#1867 resta rinviata"
+    },
+    {
+      "pr": 1827,
+      "state": "Implementazione completa su main senza MCP",
+      "proposed": [],
+      "remaining": "20 prove native macOS non eseguite: nessun host macOS disponibile"
+    },
+    {
+      "pr": 1905,
+      "state": "Linux TypeScript confine letture e shim risolti #556 su main",
+      "proposed": [],
+      "remaining": "Confine letture legacy Windows/macOS e limiti Python/provenienza dichiarati; nessun nuovo port"
+    },
+    {
+      "pr": 2001,
+      "state": "Completa su main",
+      "proposed": [],
+      "remaining": "Nessun nuovo port"
+    },
+    {
+      "pr": 2047,
+      "state": "sw1–sw5 su main, catalogo app opt-in e JPEG Linux; minore ordine catalogo #567 proposto",
+      "proposed": [
+        567
+      ],
+      "remaining": "Renderer Windows/macOS ancora rifiutati; anteprima non interattiva"
+    }
+  ],
+  "forkFollowups": {
+    "555": {
+      "proposed": 568,
+      "cause": "non attribuita",
+      "action": "Solo strumentazione su pagine consentite, nessuna correzione casuale",
+      "remaining": "Attribuzione causale e matrice blocked iframe/OOPIF/preconnect + worker WebSocket"
+    },
+    "437": "Nessuna modifica a project-path-rules o preferiti cloud"
+  }
+}
