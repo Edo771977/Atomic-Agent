@@ -1,0 +1,249 @@
+{
+  "observed": "2026-12-12 15:41:38 UTC",
+  "openPrs": [
+    {
+      "number": 581,
+      "title": "[doc/test] Notte 18: rapporto, decisioni di chiusura e funzioni senza consumer",
+      "head": "2e9b8659a476a742b6f81a697c76d6e814d80bff",
+      "ref": "codex/night18-report",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/581"
+    },
+    {
+      "number": 437,
+      "title": "Regole sui percorsi e preferiti cloud per il prossimo turno TUI",
+      "head": "56ab053911caf3228d407f1551e2fe692279072d",
+      "ref": "codex/w301-cloud-favorites",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/437"
+    }
+  ],
+  "ci581": [
+    {
+      "name": "LSP read isolation",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48977759823"
+    },
+    {
+      "name": "Self-host image",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48977759839"
+    },
+    {
+      "name": "Bubblewrap isolation",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48977759827"
+    },
+    {
+      "name": "Test",
+      "status": "in_progress",
+      "conclusion": null,
+      "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48977759829"
+    }
+  ],
+  "renderer": {
+    "observed": "2026-12-12 15:49:09 UTC",
+    "runs": [
+      {
+        "name": "LSP read isolation",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641919"
+      },
+      {
+        "name": "Test",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641916"
+      }
+    ]
+  },
+  "nativeFinalAudit": {
+    "observedUtc": "2026-12-12T15:50:28.8783820Z",
+    "type": "executed",
+    "ownedMatchingProcesses": 0,
+    "ownedMatchingProfiles": 0
+  },
+  "ciAfterABPush": {
+    "observed": "2026-12-12 15:54:00 UTC",
+    "prs": {
+      "582": [
+        {
+          "name": "Test",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641916"
+        },
+        {
+          "name": "LSP read isolation",
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48993641919"
+        }
+      ],
+      "583": [
+        {
+          "name": "LSP read isolation",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994136071"
+        },
+        {
+          "name": "Test",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48994136016"
+        }
+      ]
+    }
+  },
+  "sentinelScan": {
+    "type": "executed",
+    "files": 53,
+    "bytes": 3286956,
+    "concreteSentinelMatches": 0
+  },
+  "upstreamStatus": [
+    {
+      "artifact": "upstream-before.json",
+      "sha256": "4d4075120ab42fa9e05564427cb000f83c2cdf28f806f3e1401e028a4f218871",
+      "fork": "31e4c9322edb5963c7a9a2701d0064e15e2a3a5f",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    {
+      "artifact": "upstream-after.json",
+      "sha256": "4d4075120ab42fa9e05564427cb000f83c2cdf28f806f3e1401e028a4f218871",
+      "fork": "31e4c9322edb5963c7a9a2701d0064e15e2a3a5f",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    {
+      "artifact": "upstream-final-main.json",
+      "sha256": "25b5cbb46c725109dc91da1649094635b96f2037515e557b1ed3592ca46b929a",
+      "fork": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    }
+  ],
+  "sourcePayloads": {
+    "A": "be6bcfd0e251f1f71e2bf2a525500e66dc6eee51",
+    "B": "7c9d0fda9f6eef183e92daf7b50c30bef21feabf"
+  },
+  "localChecks": {
+    "A": {
+      "gates": [
+        {
+          "exit": 0,
+          "gate": "lint"
+        },
+        {
+          "exit": 0,
+          "gate": "imports:check"
+        },
+        {
+          "exit": 0,
+          "gate": "typecheck:tests"
+        },
+        {
+          "exit": 0,
+          "gate": "docs:check"
+        },
+        {
+          "exit": 0,
+          "gate": "focused+prompt"
+        },
+        {
+          "exit": 0,
+          "gate": "script types"
+        }
+      ],
+      "passed": 480,
+      "failed": 0,
+      "skipped": 0
+    },
+    "B": {
+      "gates": [
+        {
+          "exit": 0,
+          "gate": "lint",
+          "successfulRecheck": "b-lint-recheck.log",
+          "initialFailureRetained": true
+        },
+        {
+          "exit": 0,
+          "gate": "imports:check"
+        },
+        {
+          "exit": 0,
+          "gate": "typecheck:tests"
+        },
+        {
+          "exit": 0,
+          "gate": "docs:check"
+        },
+        {
+          "exit": 0,
+          "gate": "focused+prompt"
+        },
+        {
+          "exit": 0,
+          "gate": "script types"
+        }
+      ],
+      "passed": 478,
+      "failed": 0,
+      "skipped": 0
+    },
+    "C": {
+      "gates": [
+        {
+          "exit": 0,
+          "gate": "lint"
+        },
+        {
+          "exit": 0,
+          "gate": "imports:check"
+        },
+        {
+          "exit": 0,
+          "gate": "typecheck:tests"
+        },
+        {
+          "exit": 0,
+          "gate": "docs:check"
+        },
+        {
+          "exit": 0,
+          "gate": "focused+prompt"
+        },
+        {
+          "exit": 0,
+          "gate": "script types"
+        }
+      ],
+      "passed": 467,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}

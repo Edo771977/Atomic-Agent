@@ -1,0 +1,124 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-12",
+    "baseMain": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-12-night18-ledger.json",
+    "previousLedgerGitRef": "2e9b8659a476a742b6f81a697c76d6e814d80bff",
+    "previousLedgerSha256": "1187ceb8149bd863fbefad42b9936c1d5e993e20dfd487deb03608831777167a",
+    "inheritedEntries": 355,
+    "identityCategoriesUnchanged": true,
+    "identityCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "in corso",
+      "limit": "A1 practicable: installed Node 20/20, ordinary/server/TypeScript reads 20/20, sibling/home 0/20; complete native LSP cycles 0/20 in both exploratory series. No production backend."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "in corso",
+      "limit": "Direct Chromium AppContainer spawn 20/20, JPEG 0/20, exit 0x80000003 20/20; unconfined JPEG and spy positive 20/20. Not a successful network isolation result."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "Fix #579 externally merged in main before this checkout; consumer, text, keys and recorder remain deferred."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    }
+  ],
+  "estimatesOnlyInProgress": {
+    "1905 Windows": "continue; 2–3 nights estimated, full protocol and ACL recovery still unproved",
+    "2047 renderer Windows": "continue feasibility; 2–4 nights after the child-launch investigation"
+  },
+  "proposals": {
+    "A": {
+      "level": "doc/test",
+      "branch": "codex/night19-lsp-study",
+      "state": "open; not merged; system descriptor publication explicitly authorized",
+      "pr": 583
+    },
+    "B": {
+      "level": "doc/test",
+      "pr": 582,
+      "state": "open; not merged"
+    },
+    "C": {
+      "level": "doc/test",
+      "branch": "codex/night19-report",
+      "state": "report proposal on main; own PR number and post-push CI recorded in its description"
+    }
+  }
+}
