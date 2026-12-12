@@ -61,6 +61,35 @@ Its closed `{kind: "screen"}` step reads elements only, with fresh one-shot cons
 and content-trust checks before every acquisition. It adds no input or screenshot
 authority. See the [replay contract](../../browser/scenario-replay-screen.md).
 
+## Host-only Linux default action
+
+`createLinuxScreenControl` has a separate `enabled: true` host opt-in, independent
+of read access. Default-off is inert; no model tool, runtime consumer, recorder,
+replay action, configuration/catalog/grammar/prefix or capability constant changes.
+It supports only one visible, enabled ordinary AT-SPI push button whose sole
+default action is exactly `click`. The host selects the process/window; a bounded
+semantic path, role and already masked name select the element.
+
+Each action requires explicit one-shot `screen_control` at every level. Category
+grants and smart-low cannot answer it; Deny remains binding. The host rechecks
+process birth/owner/executable, selected window, element object identity, role,
+label, sensitivity and enabled state after consent. The fixed isolated Python
+helper repeats native process/object checks just before its sole `do_action(0)`.
+It reads no field values. Password roles and sensitive labels require the human;
+unsupported controls, browsers and terminal executables have the same manual
+recovery path. No text, key, coordinates or automatic retry is supported.
+
+Results contain only semantic selector metadata and completed/uncertain status;
+no native IDs, process fingerprints, raw names, snapshots or automatic store write.
+Cancellation/provider failure after invocation yields uncertain completion, never
+a retry. Same-account providers can lie or change during an OS call: there is no
+atomic cross-provider transaction or authentication of arbitrary provider code.
+
+Native proof: `node --import tsx scripts/prove-linux-screen-control.mjs <evidence.json> 20`
+in a dedicated GTK3/Xvfb/AT-SPI session. Explicit decisions are simulated through
+the real gate; OS clicks, counters, Deny/cancel/replaced window/password/stale IDs
+are executed against only the owned inert fixture.
+
 ## Windows UIA remains a contract, not a backend
 
 The [Windows read contract](../../../../docs/plans/windows-screen-read-contract.md)

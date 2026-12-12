@@ -1,0 +1,178 @@
+{
+  "actualDates": [
+    "2026-12-11",
+    "2026-12-12"
+  ],
+  "base": "9fb46d040406d40d2e873d79ba0541a0e01d8e4e",
+  "nativeType": "executed own GTK3/Xvfb/AT-SPI; explicit decisions simulated via real gate",
+  "mutations": [
+    {
+      "name": "enabled",
+      "killed": true,
+      "passed": 28,
+      "failed": 2
+    },
+    {
+      "name": "platform",
+      "killed": true,
+      "passed": 28,
+      "failed": 2
+    },
+    {
+      "name": "every-level",
+      "killed": true,
+      "passed": 25,
+      "failed": 5
+    },
+    {
+      "name": "one-shot",
+      "killed": false,
+      "passed": 30,
+      "failed": 0
+    },
+    {
+      "name": "process-recheck",
+      "killed": true,
+      "passed": 29,
+      "failed": 1
+    },
+    {
+      "name": "element-recheck",
+      "killed": true,
+      "passed": 27,
+      "failed": 3
+    },
+    {
+      "name": "sensitivity",
+      "killed": true,
+      "passed": 29,
+      "failed": 1
+    },
+    {
+      "name": "disabled-element",
+      "killed": true,
+      "passed": 29,
+      "failed": 1
+    },
+    {
+      "name": "semantic-selection",
+      "killed": true,
+      "passed": 29,
+      "failed": 1
+    },
+    {
+      "name": "cancel",
+      "killed": true,
+      "passed": 29,
+      "failed": 1
+    },
+    {
+      "name": "duplicate-action",
+      "killed": true,
+      "passed": 7,
+      "failed": 23
+    },
+    {
+      "name": "native-id-result",
+      "killed": true,
+      "passed": 27,
+      "failed": 3
+    }
+  ],
+  "mutationsIntroduced": 12,
+  "mutationsKilled": 11,
+  "survivor": "forceOneShot removal: askEveryLevel independently forces one-shot; no second action is granted",
+  "windowsPaths": {
+    "type": "executed",
+    "iterations": 20,
+    "files": [
+      "scripts/prove-linux-screen-control.mjs",
+      "src/tools/os/screen/screen-linux-control-atspi.ts",
+      "src/tools/os/screen/screen-linux-control.test.ts",
+      "src/tools/os/screen/screen-linux-control.ts",
+      "src/tools/os/screen/README.md"
+    ],
+    "comparisons": 300,
+    "differences": 0,
+    "aliases": [
+      "junction-spaces-unicode",
+      "8.3",
+      "non-C-subst"
+    ],
+    "fileSymlink": "EPERM",
+    "physicalNonC": "not executed"
+  },
+  "gates": [
+    {
+      "check": "lint",
+      "exit": 0
+    },
+    {
+      "check": "imports:check",
+      "exit": 0
+    },
+    {
+      "check": "typecheck:tests",
+      "exit": 0
+    },
+    {
+      "check": "docs:check",
+      "exit": 0
+    }
+  ],
+  "tests": {
+    "linux-control-red": {
+      "numPassedTests": 0,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numFailedTestSuites": 1
+    },
+    "linux-control-additional-red": {
+      "numPassedTests": 28,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "numFailedTestSuites": 1
+    },
+    "linux-control-ordinary-red": {
+      "numPassedTests": 29,
+      "numFailedTests": 1,
+      "numPendingTests": 0,
+      "numFailedTestSuites": 1
+    },
+    "linux-screen-prompt-release": {
+      "numPassedTests": 666,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numFailedTestSuites": 0
+    },
+    "linux-screen-prompt-linux-release": {
+      "numPassedTests": 666,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numFailedTestSuites": 0
+    }
+  },
+  "nativeEvidenceSha256": "dcb40269ea9abd19105daf3c85745a05b3b821edd292311017739341a403345a",
+  "nativeRounds":[
+    {"iteration":1,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":2,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":3,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":4,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":5,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":6,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":7,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":8,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":9,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":10,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":11,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":12,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":13,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":14,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":15,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":16,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":17,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":18,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":19,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0},
+    {"iteration":20,"type":"executed","fixture":"own GTK3/Xvfb/AT-SPI","approvals":"simulated explicit decisions through real gate","increments":1,"successfulClickConsents":1,"denyUnchanged":true,"cancelUnchanged":true,"windowChangedUnchanged":true,"passwordRefused":true,"sentinelOccurrences":0}
+  ]
+}
