@@ -1,0 +1,228 @@
+{
+  "type": "executed",
+  "date": "2026-12-12",
+  "base": "179e99ea02",
+  "runtime": "C:\\Program Files\\nodejs\\node.exe",
+  "rows": [
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 1,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 2,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 3,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 4,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 5,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 6,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 7,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 8,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 9,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 10,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 11,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 12,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 13,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 14,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 15,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 16,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 17,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 18,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 19,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    },
+    {
+      "refusal": "runtime-acl-access-denied",
+      "profileCleanupCode": 0,
+      "iteration": 20,
+      "originalByteIdenticalAfter": true,
+      "processesStarted": 0,
+      "aceAdded": false,
+      "profileCreated": true,
+      "originalByteIdenticalBefore": true,
+      "type": "executed"
+    }
+  ]
+}
