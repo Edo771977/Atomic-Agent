@@ -53,3 +53,5 @@ prove-windows-uia-cancellation.mjs separately executes twenty cancellations and
 matching-helper audits. The [final measurements](../docs/reviews/upstream-import-2026-12-12-night18-uia.md)
 record the failed 60/60 gate and owner closure with limit. These scripts supply no
 production backend, setting or consent surface.
+
+[Resolved Node AppContainer study](../docs/plans/windows-appcontainer-runtime-2026-12-12.md) is test-only and gated by ATOMIC_AGENT_REQUIRE_WINDOWS_APPCONTAINER=1. It measures the installed runtime without system ACL writes; the default assessor uses simulated rows. No production backend is installed.

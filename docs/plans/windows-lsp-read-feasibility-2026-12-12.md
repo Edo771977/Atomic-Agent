@@ -115,3 +115,7 @@ Windows behavior remains. This sub-wave therefore takes the owner's **doc/test**
 fallback; #1905 Windows remains **in progress**, estimated 2–3 further nights for
 a user-owned resolved-runtime contract, the complete lifecycle and the native
 matrix. Renderer #2047 Windows follows it and is not attempted here.
+
+## Night 19: execution without a runtime ACE
+
+The [12 December follow-up](windows-appcontainer-runtime-2026-12-12.md) executes the installed Node unchanged in 20/20 no-capability AppContainers, with package/project read controls and denied inert sibling/home reads. A1 is practicable on this host; this supersedes the earlier untested runtime-execution question, not the failed ACL-add measurement or the incomplete production lifecycle.
