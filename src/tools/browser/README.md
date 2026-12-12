@@ -330,6 +330,9 @@ and permitted loopback pages only. It never attaches to personal Chrome or chang
 production flags. It records spy TCP/HTTP/byte counts, launch/CDP/target timestamps,
 HTTP cache hits and aggregate NetLog source dependencies. Raw NetLog is deleted with
 the disposable fixture; logs retain event types/IDs, not request payloads or URLs.
+It is an opt-in measurement, not a CI gate: run it with
+`ATOMIC_AGENT_BROWSER_OBSERVATION=1 npx vitest run src/tools/browser/browser-network-observation.test.ts`.
+Without that variable the three cases are reported as skipped.
 
 Twenty Windows and twenty Linux repetitions each pass three modes. A permitted
 iframe is the positive browser reachability control. Ordinary cached JavaScript is

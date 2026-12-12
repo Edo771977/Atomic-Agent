@@ -1,0 +1,255 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "testKinds": {
+    "screen": "simulata, fixture AT-SPI e consensi simulati; filesystem Windows reale",
+    "browser": "eseguita con Chromium reale, consensi simulati"
+  },
+  "artifacts": {
+    "screen-red.json": {
+      "sha256": "ef161388bf167de9883329426ca9c14e0e4dda5e26faba3c58bed54d959f7866",
+      "counts": {
+        "numPassedTests": 19,
+        "numFailedTests": 4,
+        "numPendingTests": 0
+      }
+    },
+    "screen-green.json": {
+      "sha256": "4a78ea839475b41d28e92ba66e672dbd08ad5a24d31fb67a1b5ad4aa30b5d099",
+      "counts": {
+        "numPassedTests": 625,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    "screen-browser-windows.json": {
+      "sha256": "c4556b4600251abb73a33366042be3c6612b5871450d6ee492d8c0b3b67d0d20",
+      "counts": {
+        "numPassedTests": 90,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    "screen-repeat/repeat-summary.json": {
+      "sha256": "fc54c636334d989840d01547183cae3e07295c90381394ac6b7a7142723ab290",
+      "counts": [
+        {
+          "label": "repeat-1",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-2",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-3",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-4",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-5",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-6",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-7",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-8",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-9",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-10",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-11",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-12",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-13",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-14",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-15",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-16",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-17",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-18",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-19",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "repeat-20",
+          "exit": 0,
+          "passed": 49,
+          "failed": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "screen-mutations/mutations-summary.json": {
+      "sha256": "29d98a3fc693664889bc348cc217cba1e7a80449549829ef75100cdd34f64e18",
+      "counts": [
+        {
+          "label": "mutation-browser-gate-all",
+          "exit": 1,
+          "passed": 19,
+          "failed": 4,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-browser-gate-none",
+          "exit": 1,
+          "passed": 20,
+          "failed": 3,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-browser-owned-check",
+          "exit": 1,
+          "passed": 22,
+          "failed": 1,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-user-profile-check",
+          "exit": 1,
+          "passed": 22,
+          "failed": 1,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-screen-gate",
+          "exit": 0,
+          "passed": 23,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-platform-gate",
+          "exit": 0,
+          "passed": 23,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-trust-gate",
+          "exit": 0,
+          "passed": 23,
+          "failed": 0,
+          "skipped": 0
+        },
+        {
+          "label": "mutation-chromium-start",
+          "exit": 1,
+          "passed": 4,
+          "failed": 19,
+          "skipped": 0
+        }
+      ]
+    }
+  },
+  "mutations": {
+    "introduced": 8,
+    "killed": 5,
+    "survived": [
+      "screen-gate: replica nel Linux adapter",
+      "platform-gate: replica nel Linux adapter",
+      "trust-gate: verify() prima del dispatch; rifiuto invariato"
+    ]
+  },
+  "checks": {
+    "lint": true,
+    "imports:check": true,
+    "typecheck:tests": "659 debiti invariati; nessun errore nuovo",
+    "docs:check": true
+  }
+}
