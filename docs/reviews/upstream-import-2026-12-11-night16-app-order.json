@@ -1,0 +1,40 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "type": "simulata, catalogo/grammatica/provider fixture",
+  "artifacts": {
+    "app-order-red.json": {
+      "sha256": "be5edd4bfbe96d5320175874da191572648c326677a2d6d4c50fa3e9374faea4",
+      "counts": {
+        "numPassedTests": 4,
+        "numFailedTests": 1,
+        "numPendingTests": 0
+      }
+    },
+    "app-order-final.json": {
+      "sha256": "eae90940772bfcb35cbc7d1d6cf3383307f18c1bc0fff88fecc8f83f6c60523b",
+      "counts": {
+        "numPassedTests": 1099,
+        "numFailedTests": 0,
+        "numPendingTests": 63
+      }
+    }
+  },
+  "notExecuted": [
+    "63 W10.2 opt-in cost cases; gate esistente invariato"
+  ],
+  "descriptorFirstAudit": [
+    "tool-contract-conformance: selezione esplicita browser.navigate per mutazioni",
+    "fs-hash-contract: primo dopo filtro os.fs.hash, corretto e invariato"
+  ],
+  "appOffHashes": {
+    "catalog": "28140b49a09accba2260b6640b9dea3e22840e963c90745e7608cc6ca5bb78a4",
+    "prefix": "ae16f570a1c1e7662e236412322f92388b82d721079014aea7b884f2df919760",
+    "grammar": "4986270ca3580ed9e82a5b51d297b816cab5a7585524c392d870292debcbaad6"
+  },
+  "appOnHashes": {
+    "catalog": "d6471bb20677612d143c3d5623e2c3d35c9281d5ed0ab685e290fa5829cb4e53",
+    "prefix": "58a37bccba4717c5ca65ca9f205616c0e0b8823cc879475ff98b124100f8f253",
+    "grammar": "acf6aadcf793cc44c113bd538cda925161b3d18e6b771f8881a18194426cd777"
+  }
+}
