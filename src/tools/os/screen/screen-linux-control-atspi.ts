@@ -10,11 +10,14 @@ const confusables: Readonly<Record<string, string>> = { "а": "a", "е": "e", "�
 // Python lacks the JS Default_Ignorable_Code_Point property; these explicit
 // ranges complement the general mark/format category removal on that side.
 const pythonDefaultIgnorableRanges = [[0x034f, 0x034f], [0x115f, 0x1160], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x3164, 0x3164], [0xfe00, 0xfe0f], [0xffa0, 0xffa0], [0xe0100, 0xe01ef]];
-const cjkLabelTerms = "密码|密碼|ハスワート";
+const cjkLabelTerms = "密码|密碼|ハスワート|口令|暗証番号";
+// Exact ordinary label for cryptography. A credential term within any longer label still matches.
+const ordinaryCryptographyLabel = "密码学";
 const sensitiveCjkLabel = new RegExp(cjkLabelTerms, "u");
 const sensitiveLabel = new RegExp("(?:^|[^\\p{L}\\p{N}_])(?:" + labelTerms + ")(?=$|[^\\p{L}\\p{N}_])", "iu");
 export function linuxControlSensitiveLabel(name: string): boolean {
   const normalized = name.normalize("NFKD").replace(/[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "").normalize("NFKC").toLowerCase();
+  if (normalized === ordinaryCryptographyLabel) return false;
   const skeleton = Array.from(normalized, c => confusables[c] ?? c).join("");
   return sensitiveCjkLabel.test(normalized) || sensitiveLabel.test(normalized) || sensitiveLabel.test(skeleton);
 }
@@ -40,6 +43,7 @@ def sensitive_name(name):
     decomposed=unicodedata.normalize("NFKD",name)
     visible="".join(c for c in decomposed if not (unicodedata.category(c).startswith("M") or unicodedata.category(c)=="Cf" or any(lo<=ord(c)<=hi for lo,hi in default_ignorable_ranges)))
     normalized=unicodedata.normalize("NFKC",visible).lower()
+    if normalized==${JSON.stringify(ordinaryCryptographyLabel)}: return False
     return bool(sensitive_cjk.search(normalized) or sensitive.search(normalized) or sensitive.search(normalized.translate(confusables)))
 def ordinary(obj):
     if obj is None or obj.get_process_id()!=t["pid"] or obj.get_role()==Atspi.Role.PASSWORD_TEXT: refused()

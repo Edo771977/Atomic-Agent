@@ -19,3 +19,12 @@ it("off scenario does not shadow a skill or a plugin alias named scenario", () =
  const plugins = pluginSlashCommands([{ name: "fixture:scenario", command: "scenario", description: "user plugin" }] as never);
  expect(dispatchSlashCommand("/scenario ordinary", plugins)).toHaveProperty("pluginCommandInvocation", { name: "fixture:scenario", args: "ordinary" });
 });
+
+it("off scenario uses the ordinary unknown-command feedback without a setting hint", () => {
+  vi.spyOn(configs, "getConfig").mockReturnValue({ browser: { scenarios: { enabled: false } } } as configs.AtomicAgentConfig);
+  const unknown = dispatchSlashCommand("/night24-unknown replay ordinary");
+  expect(dispatchSlashCommand("/scenario replay ordinary")).toEqual({
+    ...unknown,
+    systemMessage: unknown.systemMessage?.replace("/night24-unknown", "/scenario"),
+  });
+});
