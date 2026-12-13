@@ -11,8 +11,9 @@ modificato o unito da questa attività. Durante le verifiche il proprietario le
 ha unite: entrambi i branch della notte 23 sono ora su main `0173afad59444fc926568efb3ab95a5e6e40d0ad`.
 La sezione 2 della proposta è stata consultata sul ramo
 `codex/night22-proposal-report`, commit `a60ad1816d`, senza importarla. Scelta del
-proprietario: candidata 2. Il consumer proposto è `ab90e9022f`; questa PR
-documentale lo descrive come proposta separata e non ne importa il codice.
+proprietario: candidata 2. Il consumer iniziale è `b9c07f2c06`, corretto dopo
+la revisione in `509511f532`; questa PR documentale descrive la proposta
+separata e non ne importa il codice.
 Entrambe le PR hanno base main diretta, senza dipendenza impilata.
 
 ## Collegamento proposto
@@ -26,15 +27,19 @@ include attivazione, approvazioni e un JSON ordinario senza segreti.
 bootstrap: read/input, egress per cartella, read-taint, untrusted output,
 approvazioni, masking centrale e Playwright dell'agente. `runScenario` appartiene
 al servizio turni esistente: acquisisce una sola volta il FIFO, rilegge nascita e
-cartella della sessione, registra/rilascia il turno nativo e propaga cancel. Non
+cartella della sessione, registra/rilascia il turno nativo delle chat salvate e
+propaga cancel. Le chat differite autentiche restano senza riga. Non
 chiama inferenza, `runTurn` o `executeTurn` dentro un lock già acquisito. I grant
-browser sono puliti al confine del turno; il trust del contenuto resta separato.
+della sessione sono isolati per l’operazione e ripristinati salvo una revoca
+esplicita; le decisioni locali non escono. Il trust resta separato.
 
 Il salvataggio controlla file regolare e identità prima/dopo ammissione e lettura
 da descriptor, con tetto 256 KiB e target canonico nel progetto. `store.save`
 mantiene la propria approvazione di scrittura; l'import revoca il trust di quel
 nome anche per dati identici. Parametri senza default in una schermata Ink
-privata, fuori da composer, reducer e bus. Nessun valore è mostrato o salvato.
+privata, fuori da composer, reducer e bus. I valori segreti sono mascherati
+anche nei sink dopo dispatch; quelli ordinari possono comparire in pagina,
+trace e anteprime. Nessun default viene salvato dal consumer.
 I risultati sono mascherati, bounded e marcati non fidati; i rifiuti conservano
 una via di recupero umano senza ripetere automaticamente un'azione incerta.
 
@@ -112,7 +117,7 @@ dopo il guard aggiuntivo della nascita di sessione ha avuto un timeout al giro 6
 non è provata. Non si aumenta il timeout. Le verifiche di stabilità sul sorgente
 finale e i conteggi sono riportati nell'evidenza, senza cancellare questi fallimenti.
 
-**Serie conclusiva sul sorgente definitivo #591 (`b9c07f2c06`), eseguita:**
+**Serie conclusiva della prima proposta #591 (`b9c07f2c06`), eseguita:**
 20/20 ripetizioni complete, 40/40 verifiche native passate, zero fallimenti.
 Per giro: 2 HTTP alla pagina propria, 0 HTTP bloccati alla spia e 1 controllo
 positivo; aggregato 40 / 0 / 20. Zero identità di processo proprie residue,
@@ -139,7 +144,8 @@ main con le chiusure Windows della #587 e la riga CJK della #589; aggiunge
 soltanto `#1691 replay browser` al ledger operativo della notte 22.
 Le altre decisioni e i conteggi storici sono conservati, senza ricensirli.
 
-Stato PR osservato (il proprietario ha unito #588/#589, questa attività nessuna PR):
+Fotografia storica delle PR alla prima consegna (stato corrente nella
+correzione in fondo; il proprietario ha unito #588/#589, questa attività nessuna PR):
 
 | PR | Livello / base | Ordine e CI GitHub reale |
 |---|---|---|
@@ -176,3 +182,160 @@ questa è la prima sotto-wave. Media-text non viene collegato.
 Tutte le esclusioni #475, consumer persona congelati, broker assente, #1855/#1867,
 recorder/testo/tasti, macOS e le chiusure Windows restano invariati. Nessun lavoro
 su project-path-rules o preferiti cloud della #437.
+
+## Correzione della revisione — 13 dicembre 2026
+
+La correzione sul ramo esistente di #591 è `509511f5329080f6007b8acbfdc1ee1746b9769c`. Nessun ramo media-text
+è modificato. La prima revisione `b9c07f2c06` e le sue prove sopra sono storiche;
+l'evidenza corrente è [separata](upstream-import-2026-12-13-night23-correction.json).
+
+Lo store dell'agente salta soltanto la domanda di scope del progetto per il
+percorso fisico esatto `stateDir/scenarios/store.json`: non concede una radice
+di lettura. Restano controllo dei segreti di stato, input protetti e identità.
+I permessi precedenti della sessione sono sospesi sotto il FIFO e ripristinati
+come le stesse entry, anche dopo errore/cancel; le decisioni locali non escono.
+Una revoca esplicita durante l’operazione invalida invece lo snapshot: cambiare
+chat non può ripristinare i permessi appena revocati.
+Solo il consumer rende le richieste browser sensibili `askEveryLevel/oneShot`:
+nessun livello, allow salvato, grant o revisore automatico le approva. Le letture
+e navigazioni già ammesse non aggiungono domande. Il replay standalone è invariato.
+
+La chat `persist:false` resta realmente in memoria. Il factory riconosce solo
+l'oggetto originale e i suoi ID/nascita; il guard esistente dello store rifiuta
+una nascita cancellata. FIFO, signal, policy, privacy, taint e approvazioni usano
+la sessione effettiva. Le chat salvate mantengono il mark nativo; una chat che
+non ha mai avuto una riga non viene salvata solo per poterla marcare. Non si
+cancella una riga vuota: la tombstone avrebbe impedito il comando successivo.
+Non viene creato un contesto fittizio né un secondo loop.
+
+Per i parametri si adotta la scelta **4(b)**: l'input privato non entra in
+composer/history/bus; solo i valori segreti hanno la garanzia di mascheratura
+anche dopo il dispatch, in trace, risultato e approvazioni. Un valore ordinario
+può apparire in pagina, trace e anteprima utile alla decisione umana. Guide e
+contratto ora lo dicono esplicitamente; il motore standalone non cambia.
+
+### Vincolo → test della correzione
+
+Le righe seguenti sono **simulate**; la serie nativa è indicata separatamente.
+
+| Vincolo | Test |
+|---|---|
+| Archivio senza domanda inutile, altri path e segreti invariati | `scenario-store-admission.test.ts`: `lists the exact agent store…`, `keeps every other state path…`, `never exempts a state secret…`, `admits only the physical archive…`. |
+| Grant shell/scrittura/lettura ripristinati; grant browser locale eliminato | `scenario-turn.test.ts`: `preserves pre-existing session permissions exactly across %s` (list/replay/throw/abort). La fixture concede davvero un sito e ne verifica la presenza interna prima della rimozione. |
+| Dinieghi, altra sessione, revoche esplicite e ricevute del turno | `restores prior denials, scoped grants and write-turn receipts without touching another session`; ricevuta con identità/generazione originale e cancel dell'operazione; `does not resurrect permissions explicitly revoked…` (session/all). |
+| Decisione umana anche a livello 5 e smart review acceso | `scenario-consumer.test.ts`: `requires human browser decisions at level %i without smart-review inference` (5 e 1), commit/offsite one-shot, tentativo di grant ignorato e zero review; `does not add approval questions…or change unrelated callers`. |
+| Valori non segreti: contratto 4(b) | `scenario-replay-consumer.test.ts`: `ordinary non-secret parameters may appear in approval previews and the returned page`; test segreti e sentinel esistenti conservati. |
+| Palette/menu off uguali a main; nome non riservato | `scenario-menu.test.ts`: confronto completo palette/statica, menu e abilitazione; skill `scenario` e alias plugin `scenario` risolvono normalmente quando off. Snapshot storico del menu riportato a main. |
+| Chat nuova senza recenti né scritture/cancellazioni | `scenario-orchestrator.test.ts`: `scenario-only deferred chat…` (list/throw/abort/changed); `scenario-turn.test.ts`: operazioni ripetute con stesso oggetto/nascita, zero save/beginTurn/releaseTurn sul database, copie e nascite ritirate rifiutate. |
+| Autorità differita non copiabile | `deferred ownership pins the actual object and original birth…`: copia, ID/nascita cambiati e chat già usata; uso ordinario dello stesso oggetto accettato. |
+| Mock fs/promises | `scenario-consumer.test.ts` ripetuto 20/20 sul sorgente finale; mock originale invariato, assert non ridotti. |
+
+### Verifiche della correzione
+
+Test-first **simulati** sul branch revisionato: 10 fallimenti comportamentali,
+più un'asserzione di fixture non segreta incompleta (`inForm`), corretta senza
+cambiare il replay standalone. Ulteriori rossi/verdi coprono percorso fisico,
+parità completa della palette e conservazione dei dati. Il nuovo percorso
+differito ha prima 39 passati / 6 falliti (quattro scritture TUI indesiderate e
+due API non ancora presenti), poi 98/0. Il giro nativo 14 della serie intermedia
+è un test-first **eseguito**, dopo 13 giri precedenti superati: il nuovo test
+`persist:false` rifiutava la sessione senza riga, prima dell'implementazione.
+Non è contato come misura finale né come fallimento Chromium attribuito al carico.
+
+Gate **eseguiti**: lint, imports:check (3100 moduli, 12953 archi, zero cicli o
+eccezioni), typecheck:tests (6311 roots, 137 TSX, 659 debiti invariati, nessun
+errore nuovo), docs:check, whitespace e UTF-8. Suite richieste `src/runtime`,
+`src/tui`, `src/tools/browser`, `src/approval`, `src/prompt`, più contratti store,
+nascita e turni: **9172 passati / 6 falliti / 25 saltati**. Le prove con mock sono simulate; le fixture
+native preesistenti filesystem/Git/Chromium sono eseguite. I 467 test prompt
+restano verdi; catalogo, schemi, hash e mirror SDK non cambiano.
+
+Dopo la suite larga e la serie nativa, quattro test della chat nuova sono stati
+spostati in `scenario-orchestrator.test.ts` conservando gli stessi assert per
+non aggiungere un conflitto nel test dell'orchestratore rispetto a #437.
+Il blocco identico è verificato tramite SHA-256 nell'evidenza. Nessun byte di
+produzione o test nativo cambia: non si attribuisce alla serie nativa un nuovo
+percorso. Rerun dopo lo spostamento: **498/0**, inclusi i **467/0** prompt,
+tutti i gate sopra e la campagna finale di mutazioni sotto.
+
+Quattro dei sei fallimenti locali preesistenti sono riprodotti su main `0173afad59`
+con `npx vitest run src/runtime/project-instructions.test.ts
+src/runtime/project-trust.test.ts src/runtime/composition/runtime-egress-guard.test.ts
+-t 'expands relative imports|loads a rule file once|keys the answer by the real folder|adds the write-out rule'`:
+0 passati / 4 falliti / 43 non selezionati. Tre sono `EPERM` sui symlink Windows,
+uno è l'asserzione egress. La prova completa dei tre file su main registra
+40/6/1, con due ulteriori fallimenti nelle fixture Git. Nessun test relativo è
+modificato o escluso dalla suite.
+
+Gli altri due sono riprodotti su main: `npx vitest run
+src/tui/tui-command.mouse.test.ts` (**simulata**) registra 14/2; il caso comune
+`hands Ink the render options…` fallisce per timeout anche sul main, e nel file
+main fallisce anche `hands TuiApp a mouse source…`. La prova isolata del branch
+registra 15/1. `npx vitest run src/tools/browser/stop-launched-browser.test.ts`
+(**eseguita**, processo Node proprio e connessione browser simulata) registra
+2/1 con la stessa asserzione `exitCode/signalCode` falsa dopo lo stop. Non è
+una prova Chromium nativa; backend e test non sono modificati. Nessun timeout
+è stato allargato. La prima suite larga registra 9105/6/24 prima
+degli ultimi fix; quella finale sopra è la verifica sul sorgente fermo.
+
+Mutazioni finali **simulate** della correzione: **17 introdotte / 17 uccise /
+0 sopravvissute**, baseline **84 passati / 0 falliti**. Store esatto/fisico, grant
+isolati/ripristinati, decisione umana, radici e ricevute del turno, menu/nome off,
+zero scritture della chat, oggetto/ID/nascita del factory, riga già presente,
+nascita cancellata e revoca esplicita.
+Solo fallimenti di test; nessun errore compile/import o timeout contato come
+uccisione. Le 15/15 della prima PR sono una misura storica separata, non sommate.
+[Script finale](upstream-import-2026-12-13-night23-correction-mutations.py), con
+byte ripristinati in finally dopo ogni caso e gate nativi assenti.
+
+Serie finale **eseguita su Windows** con `ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1` e
+`ATOMIC_AGENT_SCENARIO_REPLAY_FS=1`: **20/20 giri, 40/40 verifiche native**.
+Comandi ripetuti sulla stessa chat differita senza riga, trust conservato,
+diniego dopo cancellazione reale della nascita, sentinel assente anche quando
+la sessione viene salvata come controllo. Chromium dell'agente e soli progetti,
+stato e server propri. Contatori reali aggregati: **40 HTTP pagina / 0 HTTP spia bloccati / 20 controlli positivi**; zero identità
+proprie residue. Nessun timeout/assert allargato. Nessuna garanzia zero TCP/SNI.
+Il mock fs originale ha anche una serie finale distinta **20/20**, senza fragilità
+osservata; non è stato necessario cambiare il mock o ridurre gli assert.
+
+Intera suite locale e consumer nativi Linux/macOS **non eseguiti**. Le stime delle
+sotto-wave, esclusioni, persona congelata e limite #555 restano quelli sopra.
+Il ledger non cambia: la riga #1691 resta consumer opt-in proposto, default off.
+L'upstream sopra è la fotografia originale, nessuna nuova importazione in questa
+correzione. Il proprietario ha unito #590 durante il lavoro: main ora è
+`0f591819fb4542cec24ce74a9a84f7df4ec09cb8`. Il branch media-text non è stato
+modificato o unito da questa attività; la base resta main diretta.
+
+Compatibilità **eseguita**: merge-tree pulito con main, #590 a `cfaa69a38a7a374ed8cbdee9980bad03f57cf8b4` e #592
+prima dell'aggiornamento; controllo reciproco ripetuto dopo il commit documentale.
+Nessun merge eseguito. CI GitHub dopo il push della correzione: **13 dicembre 2026 13:57 Europe/Rome, head `509511f532`: Test in corso; LSP, Self-host, TUI e Bubblewrap success; Prompt regression skipped**.
+Con #437 restano esattamente i tre percorsi già in conflitto con main:
+`docs/user/upstream-2026-11-triage.md`, `src/agent/agent-loop.ts`,
+`src/tui/tui-command.ts`. Compatibilità globale non dichiarata.
+La CI dell'ultimo commit del rapporto viene riletta nella descrizione della PR,
+senza far certificare il nuovo head da uno snapshot precedente.
+
+
+### PR e CI prima del commit documentale della correzione
+
+Fotografia GitHub del **13 dicembre 2026 14:00 Europe/Rome**; le due descrizioni
+PR riportano poi la rilettura degli head effettivamente pubblicati.
+
+| PR | Livello / base / stato | CI osservata e ordine |
+|---|---|---|
+| #437 | titolo storico / main / aperta, `56ab053911` | Test failure; TUI, Self-host e Bubblewrap success. Fuori perimetro. |
+| #590 | [sicurezza] / main / unita dal proprietario, `cfaa69a38a` | Test, LSP, Self-host e Bubblewrap success; Prompt skipped. Ramo non modificato. |
+| #591 | [sicurezza] / main diretta / aperta pronta, `509511f532` | Test in corso; LSP, Self-host, TUI e Bubblewrap success; Prompt skipped. Revisione prima del rapporto. |
+| #592 | [doc/test] / main diretta / aperta pronta, `2ec776b993` prima di questo commit | Test e LSP success; Prompt skipped. Questo risultato non certifica il commit documentale che segue. Revisione dopo #591. |
+
+Nessuna PR impilata o unita da questa attività. Sul branch del rapporto la
+correzione contiene soltanto questo documento, l'evidenza separata e lo script
+delle mutazioni. Il ledger e le prove storiche restano invariati.
+
+
+Gate del solo branch documentale della correzione, **eseguiti** prima del commit:
+lint, imports:check (3097 moduli, 12932 archi, zero cicli/eccezioni),
+typecheck:tests (6296 roots, 136 TSX, 659 debiti invariati, nessun errore nuovo),
+docs:check (519 documenti attivi), whitespace e UTF-8. Prompt **simulati**:
+467 passati / 0 falliti / 0 saltati. I conteggi diversi dal consumer riflettono
+la base main diretta del rapporto, che non importa i sorgenti di #591.
