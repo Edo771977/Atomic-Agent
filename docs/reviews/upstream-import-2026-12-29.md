@@ -47,6 +47,13 @@ stessa procedura che usa per lo staging.
 | **Eseguite su Windows** | Lint, imports:check, typecheck:tests, docs:check e confronto degli inventari. Smoke test host opt-in per la cartella della richiesta, 20/20 creazioni e verifiche ACL, senza cartelle residue. |
 | **Non eseguite** | Trascrizione con i binari ffmpeg e whisper.cpp, interazione manuale con il TUI, prova con token Windows realmente elevato. I test su W10.2, sandbox-git-integration, engine-owned-child su Windows e scenario-replay con Chromium reale mantengono le condizioni preesistenti. |
 
+La selezione aggiuntiva delle aree adiacenti, **simulata** su Windows,
+ha prodotto 249 successi e 9 fallimenti sia su #596 sia sui sorgenti identici
+a main. Titoli e messaggi dei nove fallimenti coincidono. La riproduzione
+minima, verificata su entrambi, è
+`npx vitest run src/tools/read-scope/state-secrets.test.ts`. I casi riguardano
+il riconoscimento di procfs e percorsi sintetici POSIX nelle fixture Windows.
+
 ## B. Immagini
 
 La [proposta immagini](../plans/media-text-images-proposal-2026-12-13.md)
