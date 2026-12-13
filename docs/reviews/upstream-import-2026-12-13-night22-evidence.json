@@ -1,0 +1,1895 @@
+{
+  "actualDateRome": "2026-12-13",
+  "baseMain": "09b2941de7deb34aa59ad7f0fc020e177eafd298",
+  "proofKinds": {
+    "tests": "simulata: fixture/mocks; Python subprocess reale, GI e /proc simulati",
+    "gitAndGates": "eseguita su host Windows reale",
+    "nativeLinuxDesktop": "non eseguita",
+    "futureConsumers": "non eseguita"
+  },
+  "securityPullRequest": 588,
+  "securityHead": "05b01db956a8674709f94244f094653ccac9b8cb",
+  "upstream": {
+    "before": {
+      "fork": "09b2941de7deb34aa59ad7f0fc020e177eafd298",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "09b2941de7deb34aa59ad7f0fc020e177eafd298",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "newCommits": [],
+    "realFetch": true
+  },
+  "tests": {
+    "red": {
+      "numTotalTests": 262,
+      "numPassedTests": 220,
+      "numFailedTests": 42,
+      "numPendingTests": 0,
+      "files": [
+        {
+          "file": "src/tools/os/screen/screen-linux-control-label.test.ts",
+          "status": "failed",
+          "tests": 125
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-control.test.ts",
+          "status": "failed",
+          "tests": 137
+        }
+      ]
+    },
+    "green": {
+      "numTotalTests": 898,
+      "numPassedTests": 898,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "files": [
+        {
+          "file": "src/prompt/answer-style.test.ts",
+          "status": "passed",
+          "tests": 13
+        },
+        {
+          "file": "src/prompt/app-prefix-parity.test.ts",
+          "status": "passed",
+          "tests": 6
+        },
+        {
+          "file": "src/prompt/build-prompt-crowded-window.test.ts",
+          "status": "passed",
+          "tests": 5
+        },
+        {
+          "file": "src/prompt/build-prompt-tool-schema-budget.test.ts",
+          "status": "passed",
+          "tests": 4
+        },
+        {
+          "file": "src/prompt/build-prompt-world-conversation.test.ts",
+          "status": "passed",
+          "tests": 8
+        },
+        {
+          "file": "src/prompt/build-prompt.test.ts",
+          "status": "passed",
+          "tests": 99
+        },
+        {
+          "file": "src/prompt/capabilities.test.ts",
+          "status": "passed",
+          "tests": 8
+        },
+        {
+          "file": "src/prompt/clip-profile-section.test.ts",
+          "status": "passed",
+          "tests": 12
+        },
+        {
+          "file": "src/prompt/cloud-after-local-turns.test.ts",
+          "status": "passed",
+          "tests": 6
+        },
+        {
+          "file": "src/prompt/cloud-after-progress-note.test.ts",
+          "status": "passed",
+          "tests": 5
+        },
+        {
+          "file": "src/prompt/cloud-context.test.ts",
+          "status": "passed",
+          "tests": 8
+        },
+        {
+          "file": "src/prompt/compact-prompt.test.ts",
+          "status": "passed",
+          "tests": 24
+        },
+        {
+          "file": "src/prompt/composio-accounts-deferred.test.ts",
+          "status": "passed",
+          "tests": 2
+        },
+        {
+          "file": "src/prompt/composio-guidance.test.ts",
+          "status": "passed",
+          "tests": 9
+        },
+        {
+          "file": "src/prompt/conversation-cap-auto.test.ts",
+          "status": "passed",
+          "tests": 11
+        },
+        {
+          "file": "src/prompt/crowded-window.test.ts",
+          "status": "passed",
+          "tests": 9
+        },
+        {
+          "file": "src/prompt/current-date.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/default-tool-args-schemas.test.ts",
+          "status": "passed",
+          "tests": 17
+        },
+        {
+          "file": "src/prompt/fit-pinned-conversation.test.ts",
+          "status": "passed",
+          "tests": 4
+        },
+        {
+          "file": "src/prompt/fusion-guidance.test.ts",
+          "status": "passed",
+          "tests": 35
+        },
+        {
+          "file": "src/prompt/fusion-machine-facts.test.ts",
+          "status": "passed",
+          "tests": 17
+        },
+        {
+          "file": "src/prompt/fusion-past-runs-guidance.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/fusion-role-models-facts.test.ts",
+          "status": "passed",
+          "tests": 1
+        },
+        {
+          "file": "src/prompt/fusion-roles-guidance.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/gated-tools-inventory.test.ts",
+          "status": "passed",
+          "tests": 10
+        },
+        {
+          "file": "src/prompt/gemini-local-projection.test.ts",
+          "status": "passed",
+          "tests": 1
+        },
+        {
+          "file": "src/prompt/gemini-thought-signature-round-trip.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/github-guidance.test.ts",
+          "status": "passed",
+          "tests": 5
+        },
+        {
+          "file": "src/prompt/lsp-prefix-parity.test.ts",
+          "status": "passed",
+          "tests": 1
+        },
+        {
+          "file": "src/prompt/model-mode-baseline.test.ts",
+          "status": "passed",
+          "tests": 2
+        },
+        {
+          "file": "src/prompt/persona-block.test.ts",
+          "status": "passed",
+          "tests": 4
+        },
+        {
+          "file": "src/prompt/persona-latch.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/plan-compaction.test.ts",
+          "status": "passed",
+          "tests": 8
+        },
+        {
+          "file": "src/prompt/pptx-catalog-stability.test.ts",
+          "status": "passed",
+          "tests": 5
+        },
+        {
+          "file": "src/prompt/project-digest.test.ts",
+          "status": "passed",
+          "tests": 10
+        },
+        {
+          "file": "src/prompt/project-instruction-counts.test.ts",
+          "status": "passed",
+          "tests": 6
+        },
+        {
+          "file": "src/prompt/prompt-breakdown.test.ts",
+          "status": "passed",
+          "tests": 9
+        },
+        {
+          "file": "src/prompt/prompt-part-shares.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/prompt/request-section.test.ts",
+          "status": "passed",
+          "tests": 5
+        },
+        {
+          "file": "src/prompt/route-change-note.test.ts",
+          "status": "passed",
+          "tests": 9
+        },
+        {
+          "file": "src/prompt/sandbox-prefix-parity.test.ts",
+          "status": "passed",
+          "tests": 2
+        },
+        {
+          "file": "src/prompt/stable-prefix-sections.test.ts",
+          "status": "passed",
+          "tests": 9
+        },
+        {
+          "file": "src/prompt/stable-prefix.test.ts",
+          "status": "passed",
+          "tests": 10
+        },
+        {
+          "file": "src/prompt/token-budget.test.ts",
+          "status": "passed",
+          "tests": 40
+        },
+        {
+          "file": "src/prompt/tool-descriptors.test.ts",
+          "status": "passed",
+          "tests": 4
+        },
+        {
+          "file": "src/prompt/tool-schema-parts.test.ts",
+          "status": "passed",
+          "tests": 4
+        },
+        {
+          "file": "src/prompt/tool-schema-privacy.test.ts",
+          "status": "passed",
+          "tests": 2
+        },
+        {
+          "file": "src/tools/os/screen/screen-capture.test.ts",
+          "status": "passed",
+          "tests": 20
+        },
+        {
+          "file": "src/tools/os/screen/screen-element-contract.test.ts",
+          "status": "passed",
+          "tests": 38
+        },
+        {
+          "file": "src/tools/os/screen/screen-geometry.test.ts",
+          "status": "passed",
+          "tests": 7
+        },
+        {
+          "file": "src/tools/os/screen/screen-input.test.ts",
+          "status": "passed",
+          "tests": 28
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-adapter.test.ts",
+          "status": "passed",
+          "tests": 16
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-control-label.test.ts",
+          "status": "passed",
+          "tests": 125
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-control.test.ts",
+          "status": "passed",
+          "tests": 137
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-helper.test.ts",
+          "status": "passed",
+          "tests": 3
+        },
+        {
+          "file": "src/tools/os/screen/screen-point.test.ts",
+          "status": "passed",
+          "tests": 15
+        },
+        {
+          "file": "src/tools/os/screen/screen-window.test.ts",
+          "status": "passed",
+          "tests": 11
+        },
+        {
+          "file": "src/tools/os/screen/screen-windows-contract.test.ts",
+          "status": "passed",
+          "tests": 31
+        }
+      ]
+    },
+    "default": {
+      "numTotalTests": 262,
+      "numPassedTests": 240,
+      "numFailedTests": 0,
+      "numPendingTests": 22,
+      "files": [
+        {
+          "file": "src/tools/os/screen/screen-linux-control-label.test.ts",
+          "status": "passed",
+          "tests": 125
+        },
+        {
+          "file": "src/tools/os/screen/screen-linux-control.test.ts",
+          "status": "passed",
+          "tests": 137
+        }
+      ]
+    },
+    "reportPrompt": {
+      "numTotalTests": 467,
+      "numPassedTests": 467,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    }
+  },
+  "mutations": [
+    {
+      "name": "mutant-host-no-cjk",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 94,
+      "numFailedTests": 31,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-python-no-cjk",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 108,
+      "numFailedTests": 17,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-no-traditional",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 119,
+      "numFailedTests": 6,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-no-japanese",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 115,
+      "numFailedTests": 10,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-host-raw-cjk",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 107,
+      "numFailedTests": 18,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-python-raw-cjk",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 115,
+      "numFailedTests": 10,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-host-cjk-only-prefix",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 107,
+      "numFailedTests": 18,
+      "numPendingTests": 0
+    },
+    {
+      "name": "mutant-latin-substrings",
+      "exitCode": 1,
+      "numTotalTests": 125,
+      "numPassedTests": 118,
+      "numFailedTests": 7,
+      "numPendingTests": 0
+    }
+  ],
+  "repetitions": [
+    {
+      "name": "repeat-1",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-2",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-3",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-4",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-5",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-6",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-7",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-8",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-9",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-10",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-11",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-12",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-13",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-14",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-15",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-16",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-17",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-18",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-19",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    },
+    {
+      "name": "repeat-20",
+      "exitCode": 0,
+      "numTotalTests": 125,
+      "numPassedTests": 44,
+      "numFailedTests": 0,
+      "numPendingTests": 81
+    }
+  ],
+  "ci": {
+    "observedAt": "2026-12-13T07:34:37.894668+00:00",
+    "pullRequests": [
+      {
+        "baseRefName": "main",
+        "headRefName": "codex/w301-cloud-favorites",
+        "headRefOid": "56ab053911caf3228d407f1551e2fe692279072d",
+        "number": 437,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:15Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971500",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:57Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964/job/144017972421",
+            "name": "image-smoke",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:52Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017971511",
+            "name": "tui pty (ubuntu-latest)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "TUI (real terminal)"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:07:32Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973614",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:31Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017972071",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:59Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017972179",
+            "name": "tui pty (macos-latest)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "TUI (real terminal)"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:17:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973532",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:13Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971918",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-03T04:46:34Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:22:04Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973692",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:10:33Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973466",
+            "name": "test (default install)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:58Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973452",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:49Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973622",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:19Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973612",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:33Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973183",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:23:29Z",
+            "conclusion": "FAILURE",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "Regole sui percorsi e preferiti cloud per il prossimo turno TUI"
+      },
+      {
+        "baseRefName": "main",
+        "headRefName": "claude/busy-clarke-mll0kt",
+        "headRefOid": "d4aace56cf740f74ce3e65ddbdf5e66ac2d0b835",
+        "number": 587,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:03Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799625",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373959/job/150973799406",
+            "name": "native-linux",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "LSP read isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:56Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373962/job/150973799262",
+            "name": "image-smoke",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:27:27Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799549",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799730",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:02Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799789",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799595",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:00Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799885",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-13T07:10:10Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799725",
+            "name": "test (default install)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:10:57Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799379",
+            "name": "Renderer network namespace",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799635",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:24Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799656",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:07Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799584",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:14Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799675",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799685",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-13T07:10:09Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "[doc/test] Chiusura con limite di #1905 Windows e del renderer #2047 Windows"
+      },
+      {
+        "baseRefName": "main",
+        "headRefName": "codex/night22-linux-cjk",
+        "headRefOid": "05b01db956a8674709f94244f094653ccac9b8cb",
+        "number": 588,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219582",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425219/job/150980219268",
+            "name": "native-linux",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "LSP read isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425212/job/150980219170",
+            "name": "image-smoke",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220309",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219643",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220346",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219668",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-13T07:33:43Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220350",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220348",
+            "name": "test (default install)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:34:32Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219385",
+            "name": "Renderer network namespace",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220337",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220091",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220356",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220297",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220248",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "[sicurezza] Rifiuta termini CJK contigui nel click Linux"
+      }
+    ]
+  },
+  "mergeTreeSecurity": [
+    {
+      "candidate": "HEAD",
+      "other": "origin/main",
+      "exitCode": 0,
+      "output": "640747fddf17ddb40d99eb9f2ce60ebc6e17be81\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "other": "refs/remotes/night22/pr587",
+      "exitCode": 0,
+      "output": "d5a2fd3deef493cacd6637f55a4bd71cce1777f8\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "origin/main",
+      "other": "refs/remotes/night22/pr437",
+      "exitCode": 1,
+      "output": "49917025bb492d63543e10a68a5896b2f3015c9e\n100644 9dd61bcbbbd1c674210524741b55881f110af734 1\tdocs/user/upstream-2026-11-triage.md\n100644 5f4105a7e170f9b6e26c26616af17d60d8b2bc48 2\tdocs/user/upstream-2026-11-triage.md\n100644 db4458680e9e61ef80077f1d1f8a699c8a65a68b 3\tdocs/user/upstream-2026-11-triage.md\n100644 997c531c6ae90e1021ec69d1b69000951b94b7c7 1\tsrc/agent/agent-loop.ts\n100644 edcddd10fd38915326e76af72f13e5a4572c338d 2\tsrc/agent/agent-loop.ts\n100644 facae3aa06a4a766bd45f93bc03964fad186099b 3\tsrc/agent/agent-loop.ts\n100644 75a70bc11fcef46f6716b1f66f228a1807843d7b 1\tsrc/tui/tui-command.ts\n100644 b9788951c80df9cc63ec4dd4f34fd1fff96b10d6 2\tsrc/tui/tui-command.ts\n100644 b4c85624cfb8aa03cd9feb5f87a96f62fde4bbe3 3\tsrc/tui/tui-command.ts\n\nAuto-merging docs/user/upstream-2026-11-triage.md\nCONFLICT (content): Merge conflict in docs/user/upstream-2026-11-triage.md\nAuto-merging src/agent/agent-contract.ts\nAuto-merging src/agent/agent-loop.ts\nCONFLICT (content): Merge conflict in src/agent/agent-loop.ts\nAuto-merging src/runtime/bootstrap.ts\nAuto-merging src/runtime/composition/runtime-turn-service.test.ts\nAuto-merging src/runtime/composition/runtime-turn-service.ts\nAuto-merging src/runtime/runtime-contract.ts\nAuto-merging src/tools/os/fs/fs-patch.ts\nAuto-merging src/tools/os/fs/fs-write.ts\nAuto-merging src/tui/README.md\nAuto-merging src/tui/agent-event-reducer.ts\nAuto-merging src/tui/app-key-bindings.test.ts\nAuto-merging src/tui/app-key-bindings.ts\nAuto-merging src/tui/chat-orchestrator.ts\nAuto-merging src/tui/skills/skills-orchestrator.ts\nAuto-merging src/tui/submit-handler.ts\nAuto-merging src/tui/tui-command.ts\nCONFLICT (content): Merge conflict in src/tui/tui-command.ts\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "other": "refs/remotes/night22/pr437",
+      "exitCode": 1,
+      "output": "f2565a97857944e6ffb0f61946e640b6e532bfac\n100644 9dd61bcbbbd1c674210524741b55881f110af734 1\tdocs/user/upstream-2026-11-triage.md\n100644 5f4105a7e170f9b6e26c26616af17d60d8b2bc48 2\tdocs/user/upstream-2026-11-triage.md\n100644 db4458680e9e61ef80077f1d1f8a699c8a65a68b 3\tdocs/user/upstream-2026-11-triage.md\n100644 997c531c6ae90e1021ec69d1b69000951b94b7c7 1\tsrc/agent/agent-loop.ts\n100644 edcddd10fd38915326e76af72f13e5a4572c338d 2\tsrc/agent/agent-loop.ts\n100644 facae3aa06a4a766bd45f93bc03964fad186099b 3\tsrc/agent/agent-loop.ts\n100644 75a70bc11fcef46f6716b1f66f228a1807843d7b 1\tsrc/tui/tui-command.ts\n100644 b9788951c80df9cc63ec4dd4f34fd1fff96b10d6 2\tsrc/tui/tui-command.ts\n100644 b4c85624cfb8aa03cd9feb5f87a96f62fde4bbe3 3\tsrc/tui/tui-command.ts\n\nAuto-merging docs/user/upstream-2026-11-triage.md\nCONFLICT (content): Merge conflict in docs/user/upstream-2026-11-triage.md\nAuto-merging src/agent/agent-contract.ts\nAuto-merging src/agent/agent-loop.ts\nCONFLICT (content): Merge conflict in src/agent/agent-loop.ts\nAuto-merging src/runtime/bootstrap.ts\nAuto-merging src/runtime/composition/runtime-turn-service.test.ts\nAuto-merging src/runtime/composition/runtime-turn-service.ts\nAuto-merging src/runtime/runtime-contract.ts\nAuto-merging src/tools/os/fs/fs-patch.ts\nAuto-merging src/tools/os/fs/fs-write.ts\nAuto-merging src/tui/README.md\nAuto-merging src/tui/agent-event-reducer.ts\nAuto-merging src/tui/app-key-bindings.test.ts\nAuto-merging src/tui/app-key-bindings.ts\nAuto-merging src/tui/chat-orchestrator.ts\nAuto-merging src/tui/skills/skills-orchestrator.ts\nAuto-merging src/tui/submit-handler.ts\nAuto-merging src/tui/tui-command.ts\nCONFLICT (content): Merge conflict in src/tui/tui-command.ts\n",
+      "stderr": ""
+    }
+  ],
+  "hashes": {
+    "ci-first.json": "8d0c1f8a787e8c0965b81857ee7fe00b6e6ba3dea34fce3199b091fcd7162517",
+    "cjk-docs.log": "33981fe00b6d88378bdb193436229fe6eec2db90488eb72ce945d62ca9abce6c",
+    "cjk-imports.log": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1",
+    "cjk-lint.log": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69",
+    "cjk-merge-tree.json": "fb0fed97371917f94f9ff926cb0a0d67eb769bba074605ea51e87792d8b23d70",
+    "cjk-types.log": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c",
+    "default.json": "10f9308c5566a85a8431cb0d687a6e085637baee6b615066046b7840a907760b",
+    "default.log": "9668ca636d9a1dabc1e36af5b8b21852c3b2879939587ae185b5570a386de637",
+    "green.json": "680d385bcd40b26c0b84beecf98df1f1d3a87ac2ffdb927128ed5a1c7f8eef1b",
+    "green.log": "c9e92f77c75455ddf604a4a6b132e628bb9af51dc927be87dff34563c289537b",
+    "mutant-host-cjk-only-prefix.json": "75f0ad5745d6e3a199bfaa5f399cf70be12347836519ea101f8f2273bd49d260",
+    "mutant-host-cjk-only-prefix.log": "a39a20e28a3a7f4118a2f7c72ce2665864c2b6fbfb3068279489d1caeb04eae4",
+    "mutant-host-no-cjk.json": "d7b46c1e0f460bb612e82ddbed094dacfb35acc84787bdc27ba1258d70cddfee",
+    "mutant-host-no-cjk.log": "4f6592d668d45d0b4e1f8174bfc7fd953397a73a72144eb63b44668ee11d50fa",
+    "mutant-host-raw-cjk.json": "fd4bc1b237f259bab0f25d800c9585efc60d846272cc4e78ab7cb4cb0fed0833",
+    "mutant-host-raw-cjk.log": "05df6ea36f5727af215d513dd250f999fd1309809481311ae03cbef61eee1931",
+    "mutant-latin-substrings.json": "6ea4e0a604e51b901934dc371bc0de22c1d6e34b7773fcf0938903408183e348",
+    "mutant-latin-substrings.log": "ecb0cc234c9e511047331207d455e5621a4f1c044b33c9d345b2e2087a1a9162",
+    "mutant-no-japanese.json": "ff54d9ec0b451ee838e0e1f8b716600032684a81a802fa02a8ea57d8b2bae98e",
+    "mutant-no-japanese.log": "35e18f280ea2330ca34664ea2ecbfc4d523ecb08b6126bc1fd95b230df89136f",
+    "mutant-no-traditional.json": "bb461d3814c0a605d32c4e6279630ddc6a9fe75787f9de49d795492d5c5ad977",
+    "mutant-no-traditional.log": "d77faf30b614182e10564096aa78b00427b9be71ce2f3b4f80a7d89fd68ae085",
+    "mutant-python-no-cjk.json": "5dca458ee5113869e47fb0b16d2181a23d7644c23c8698621b3b3764a401a83a",
+    "mutant-python-no-cjk.log": "df5cf01a623af70f298e48afe4c307bfb6ebe5962eeeb23c9a8dc39494044de3",
+    "mutant-python-raw-cjk.json": "f248bd2491516236180d028476e6e7115122587a271f9dbe5dbf7bea38cdf3b6",
+    "mutant-python-raw-cjk.log": "5a31dfcce17f2595cf055219d2e44dadb368489a144b18180b3a3cbe7ee8c9dd",
+    "mutations.json": "9e4579e1ffee900b8993d8caa9e20df80753790d51e6c96d615ba5010b3f7e37",
+    "pr437.json": "ef562a6f4b1b9fc9b71a90cb3c9115463c40241b491618495b4b1f2eb35a4574",
+    "pr587.json": "c401b0fd66457f1a6484afad8dff7385e1e7876470f783898992da870a95c8a7",
+    "red.json": "0f5c352847e2abc074266eda1d2d8b01d0928cd85c23c72445ca893fee46c1c8",
+    "red.log": "6aebd8edcce0d127fb5c9a1097cf746a69c6d4edb58342d1a83d962401db3c80",
+    "repeat-1.json": "24f679ec675659066f723ab1598968b57095f2cef081d5d4507493d45ab45bb5",
+    "repeat-1.log": "a06ec15277260c659a74d1c05aabb1393e7d953b9d28cefbad819a24c8873952",
+    "repeat-10.json": "23fc80a04a372410c05402b6536a3eb7137202d2115c281a314bf310415c4d38",
+    "repeat-10.log": "6725a4ca372b05306d845e09b3ada87721275071f79a21b8771a50fd34824b44",
+    "repeat-11.json": "0be76fd46d10634489c18b34b82eea16ee2016c9f6abf603368b69fa9fb7ab92",
+    "repeat-11.log": "6a976a3546e5d49fcaf72bb9a100c609f8949fee9575a2a808f7fddfd350c6bf",
+    "repeat-12.json": "ba573afab5083fd391c772f1fbad673e4df6ffe5695eee8feaa33ca96eb26e6e",
+    "repeat-12.log": "1aeb64ba24f947808966c0522f82f57c786eacb7e57aa3864fbce96783c5c6d4",
+    "repeat-13.json": "d3e3ab76d593311ef6515d8fe10f857219674e02049822d145a20ca584e1eccc",
+    "repeat-13.log": "350a9f787248ef1e9c2c2268a3f7b10d61705d9c8af47a8fe032eb49efb957b5",
+    "repeat-14.json": "2856c38c489d60ca6d42d3a609267c7803b1ae635ac176fe556ff1ce0478cd5f",
+    "repeat-14.log": "453816f244ba247738e658df7cdc785420961f661ca63cdc6c2f49155f15188d",
+    "repeat-15.json": "9191edf6bed8a4f2668306a9a9d433d3e3046e58226093a8a068b7d0ee7f846d",
+    "repeat-15.log": "78a7b49827395fcd328790b1928382887e0d97ded04781f390f2f7d4b69d5ca5",
+    "repeat-16.json": "a78d8442610dc2f27b092ca13dd2e9bbd11e684b3136c6c63934ae68ab42ef13",
+    "repeat-16.log": "a625a50d46728e2da02199665db022e9afdbea1261b0294311cc31e551a47c69",
+    "repeat-17.json": "2e6293e8e4afb6a1cdeb60c5ffe2231e954dfac30da3ea550336d9993bc0439e",
+    "repeat-17.log": "1415336259b091002c40e572bbbd888c417ccb3ca04510ca9ebf15b1df0678d4",
+    "repeat-18.json": "762e2f59c2d70f4e9a84827ba204b9309ec7b16bf70df963648e902b24c2b053",
+    "repeat-18.log": "c2046fbe18867547a4d142135112c5f7d67f49fb1134b3404f84fe15de3468f6",
+    "repeat-19.json": "1ec2c3a9c860a3e60017cb23e8e91cb50c54d05f21906709afa317ef80b48f07",
+    "repeat-19.log": "cf8ca2ce65ea86aef7e10d7f8e9f6445e0ba9896ed862594b5fd6e4bb192ebe9",
+    "repeat-2.json": "c17d18fd0a1ab7832874cf6e3dfa0d07a41806ebb19d3106e9909d283af43619",
+    "repeat-2.log": "6d10bbd340b0c368d41f8e00851746bac5cebeec330e14543b0f8c3a458e4d2d",
+    "repeat-20.json": "8bbdbbf64a59cb59525da86a8c4236753aef3e487ca2a0afe5109dc8c5b73254",
+    "repeat-20.log": "3d2953c5e180899ac2971aceb35b456667dafb842df0902574b288592a86e224",
+    "repeat-3.json": "f8276bf9be18d55a252e21663d85069b9e8858d426dadbbe7a3637b547457229",
+    "repeat-3.log": "f49de1a6750ddb3f50035a6c40877223c6512c5f40cefffb7e1cea0839c7d331",
+    "repeat-4.json": "06d3750a6802ee2d0dd84213791cdb50152cf251127837d55d43a55b412acedf",
+    "repeat-4.log": "25012931a5839041756d27132f86f3d357f59165001bb0500211607d8f87fcc2",
+    "repeat-5.json": "352a4884a8108134694a6e836ae118aa01f3b6278d386ba736eff79df80b73eb",
+    "repeat-5.log": "30c8a0a53718754af69551a1aeb1768ebcac925c7e0adc4f57779ab059c5ad7f",
+    "repeat-6.json": "e9e604640c6cb59ce54261cb246ba78dc064225af35f869390aae6d4235a68c1",
+    "repeat-6.log": "9c4374a955c6d91a08b5460be739326826d443d5fa51eb36c08ae3d3a72edbd8",
+    "repeat-7.json": "5f16a2d1d22940e5cce73cd548bf368025fef154267db1e6da2c1f936459ec63",
+    "repeat-7.log": "083b4963e1dfada3f5c051df5f8aa739dad5754265ea7c1bf6d8d288196d4211",
+    "repeat-8.json": "f55c482a3ebd6a6cee96d868a92c5699cc258ccefae70d0b6e446de8d7a481fc",
+    "repeat-8.log": "a91d640a073fad4aafd6218c2ed7ee7579bf5a2b623bab1a4124fe11c72ddf5a",
+    "repeat-9.json": "efecd7fb138e64a94eed121a6378a44e0880657583516f616ce801982200e90d",
+    "repeat-9.log": "99fde0c2102489a6e919a24c32194615b5bf53851e763c0c6ef638a4b87bd641",
+    "repeats.json": "15aed7d9bf3ef6f42a622fcb6bd148ab7b2caa916c29c07b2881601bd24aadaa",
+    "report-docs.log": "d711f0f93f6e4139ccc606bce07c2e0cfa411335589b55f57aa1cb6bd963dfb6",
+    "report-imports.log": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1",
+    "report-lint.log": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69",
+    "report-npm-ci.log": "adadde07cbf4284bbbfd15290da4e26192a3c981ffd69c644180c3ca7d5a6f89",
+    "report-prompt.json": "e49b911881ab4af86ffd16997e14c7c3e5efd7242527d626c58639f2bfe1635a",
+    "report-prompt.log": "23a056520c5419c2725fdae352976dacc79fc4edd3eca513a7e19e2f33a6fdc1",
+    "report-types.log": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c",
+    "upstream-after.json": "df25a19761cce7e51d5e0795ea5d5e61bce310e16f4f2653fef364d7714705c8",
+    "upstream-after.log": "c6dfdcbb915e22a4b2ce0f9c9769a8cecc477bd308fe7353b99cb7691cdd4990",
+    "upstream-before.json": "df25a19761cce7e51d5e0795ea5d5e61bce310e16f4f2653fef364d7714705c8",
+    "upstream-before.log": "c6dfdcbb915e22a4b2ce0f9c9769a8cecc477bd308fe7353b99cb7691cdd4990"
+  },
+  "ledger": {
+    "previousGitRef": "d4aace56cf740f74ce3e65ddbdf5e66ac2d0b835",
+    "previousSha256": "157e5cad7cced78b3d53d09b338986cf0e90a116c5da4c6be109a8632c5701bd",
+    "changedOwnerDecisionRows": [
+      "#1691 click Linux"
+    ],
+    "newSha256": "a50f75c91542ab6ac5a10891253ef23ad3daafc5d6ee6ac7a45c6c60b9a1eaf7"
+  },
+  "gates": {
+    "cjk": {
+      "lint": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69"
+      },
+      "imports": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1"
+      },
+      "types": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c"
+      },
+      "docs": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "33981fe00b6d88378bdb193436229fe6eec2db90488eb72ce945d62ca9abce6c"
+      }
+    },
+    "report": {
+      "lint": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "ff812570cd5c82625e09e7e7303b35a5a113d19755257382f1a17bda099ccc69"
+      },
+      "imports": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "52ac0c33ce425beed0c7936322868d0d3016c1f9c890172b585d988372fba5a1"
+      },
+      "types": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "7d1c7be0c27d0e0ffd8685a84759c7ade1a685173d1f7105ad0d42196f97158c"
+      },
+      "docs": {
+        "proofKind": "eseguita",
+        "result": "passed",
+        "sha256": "d53e2510d89f4a07e6b3ec96dcb72060abecaa74cc9afd3760bdd9a03a0681f3"
+      }
+    }
+  },
+  "mergeTreeReport": [
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "origin/main",
+      "otherSha": "09b2941de7deb34aa59ad7f0fc020e177eafd298",
+      "exitCode": 0,
+      "output": "e0d943e7cdbaecd36909af86e38aa051587a1bfd\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "refs/remotes/night22/pr587",
+      "otherSha": "d4aace56cf740f74ce3e65ddbdf5e66ac2d0b835",
+      "exitCode": 0,
+      "output": "9b8045c4e2a2d4f13f5aac5214efc92e5b706ee7\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "codex/night22-linux-cjk",
+      "otherSha": "05b01db956a8674709f94244f094653ccac9b8cb",
+      "exitCode": 0,
+      "output": "2696baf8cf78456513ee048dfd4243cc3e470933\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "refs/remotes/night22/pr437",
+      "otherSha": "56ab053911caf3228d407f1551e2fe692279072d",
+      "exitCode": 1,
+      "output": "df97bfbcf3df455eed07f31547cbdb95ddfd5c27\n100644 9dd61bcbbbd1c674210524741b55881f110af734 1\tdocs/user/upstream-2026-11-triage.md\n100644 5f4105a7e170f9b6e26c26616af17d60d8b2bc48 2\tdocs/user/upstream-2026-11-triage.md\n100644 db4458680e9e61ef80077f1d1f8a699c8a65a68b 3\tdocs/user/upstream-2026-11-triage.md\n100644 997c531c6ae90e1021ec69d1b69000951b94b7c7 1\tsrc/agent/agent-loop.ts\n100644 edcddd10fd38915326e76af72f13e5a4572c338d 2\tsrc/agent/agent-loop.ts\n100644 facae3aa06a4a766bd45f93bc03964fad186099b 3\tsrc/agent/agent-loop.ts\n100644 75a70bc11fcef46f6716b1f66f228a1807843d7b 1\tsrc/tui/tui-command.ts\n100644 b9788951c80df9cc63ec4dd4f34fd1fff96b10d6 2\tsrc/tui/tui-command.ts\n100644 b4c85624cfb8aa03cd9feb5f87a96f62fde4bbe3 3\tsrc/tui/tui-command.ts\n\nAuto-merging docs/user/upstream-2026-11-triage.md\nCONFLICT (content): Merge conflict in docs/user/upstream-2026-11-triage.md\nAuto-merging src/agent/agent-contract.ts\nAuto-merging src/agent/agent-loop.ts\nCONFLICT (content): Merge conflict in src/agent/agent-loop.ts\nAuto-merging src/runtime/bootstrap.ts\nAuto-merging src/runtime/composition/runtime-turn-service.test.ts\nAuto-merging src/runtime/composition/runtime-turn-service.ts\nAuto-merging src/runtime/runtime-contract.ts\nAuto-merging src/tools/os/fs/fs-patch.ts\nAuto-merging src/tools/os/fs/fs-write.ts\nAuto-merging src/tui/README.md\nAuto-merging src/tui/agent-event-reducer.ts\nAuto-merging src/tui/app-key-bindings.test.ts\nAuto-merging src/tui/app-key-bindings.ts\nAuto-merging src/tui/chat-orchestrator.ts\nAuto-merging src/tui/skills/skills-orchestrator.ts\nAuto-merging src/tui/submit-handler.ts\nAuto-merging src/tui/tui-command.ts\nCONFLICT (content): Merge conflict in src/tui/tui-command.ts\n",
+      "stderr": ""
+    }
+  ],
+  "ciAfterPush": {
+    "observedAt": "2026-12-13T07:38:44.174702+00:00",
+    "pullRequests": [
+      {
+        "baseRefName": "main",
+        "headRefName": "codex/w301-cloud-favorites",
+        "headRefOid": "56ab053911caf3228d407f1551e2fe692279072d",
+        "number": 437,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:15Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971500",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:57Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964/job/144017972421",
+            "name": "image-smoke",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:52Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017971511",
+            "name": "tui pty (ubuntu-latest)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "TUI (real terminal)"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:07:32Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973614",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:31Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017972071",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:59Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017972179",
+            "name": "tui pty (macos-latest)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "TUI (real terminal)"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:17:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973532",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:13Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971918",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-03T04:46:34Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:22:04Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973692",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:10:33Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973466",
+            "name": "test (default install)",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:58Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973452",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:49Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973622",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:48:19Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973612",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-03T04:46:32Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T04:47:33Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973183",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-03T05:23:29Z",
+            "conclusion": "FAILURE",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-03T04:46:31Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "Regole sui percorsi e preferiti cloud per il prossimo turno TUI"
+      },
+      {
+        "baseRefName": "main",
+        "headRefName": "claude/busy-clarke-mll0kt",
+        "headRefOid": "d4aace56cf740f74ce3e65ddbdf5e66ac2d0b835",
+        "number": 587,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:03Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799625",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373959/job/150973799406",
+            "name": "native-linux",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "LSP read isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:56Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373962/job/150973799262",
+            "name": "image-smoke",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:27:27Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799549",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799730",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:02Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799789",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799595",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:00Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799885",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-13T07:10:10Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:10:57Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080374045/job/150973799379",
+            "name": "Renderer network namespace",
+            "startedAt": "2026-12-13T07:10:07Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:37:34Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799725",
+            "name": "test (default install)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:21Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799635",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:24Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799656",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:12:07Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799584",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:11:14Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799675",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-13T07:10:08Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49080373912/job/150973799685",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-13T07:10:09Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "[doc/test] Chiusura con limite di #1905 Windows e del renderer #2047 Windows"
+      },
+      {
+        "baseRefName": "main",
+        "headRefName": "codex/night22-linux-cjk",
+        "headRefOid": "05b01db956a8674709f94244f094653ccac9b8cb",
+        "number": 588,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220309",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:27Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219582",
+            "name": "bubblewrap (normal)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:02Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425219/job/150980219268",
+            "name": "native-linux",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "LSP read isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:34Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425212/job/150980219170",
+            "name": "image-smoke",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "Self-host image"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220346",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:45Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219643",
+            "name": "bubblewrap (root)",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220350",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:19Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219668",
+            "name": "bubblewrap (arm64)",
+            "startedAt": "2026-12-13T07:33:43Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220348",
+            "name": "test (default install)",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:34:32Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425230/job/150980219385",
+            "name": "Renderer network namespace",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "Bubblewrap isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:34:45Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220337",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:34:57Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220091",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:35:31Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220356",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-13T07:33:41Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "2026-12-13T07:34:50Z",
+            "conclusion": "SUCCESS",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220297",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "COMPLETED",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082425291/job/150980220248",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-13T07:33:40Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "[sicurezza] Rifiuta termini CJK contigui nel click Linux"
+      },
+      {
+        "baseRefName": "main",
+        "headRefName": "codex/night22-proposal-report",
+        "headRefOid": "580a4694a30b512e69fc2f49da3dfb7e6b9fbb81",
+        "number": 589,
+        "state": "OPEN",
+        "statusCheckRollup": [
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831070/job/150981499630",
+            "name": "native-linux",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "LSP read isolation"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499219",
+            "name": "W10.2 complete-step cost (grammar)",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499218",
+            "name": "W10.2 complete-step cost (skipped)",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499173",
+            "name": "W10.2 complete-step cost (native_tools)",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499132",
+            "name": "test (default install)",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499109",
+            "name": "test (no canvas)",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981498906",
+            "name": "Offline process smoke",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499170",
+            "name": "macOS verify browser",
+            "startedAt": "2026-12-13T07:38:25Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499183",
+            "name": "Windows inert runner diagnosis",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          },
+          {
+            "__typename": "CheckRun",
+            "completedAt": "0001-01-01T00:00:00Z",
+            "conclusion": "",
+            "detailsUrl": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49082831104/job/150981499298",
+            "name": "Windows core reliability",
+            "startedAt": "2026-12-13T07:38:24Z",
+            "status": "IN_PROGRESS",
+            "workflowName": "Test"
+          }
+        ],
+        "title": "[doc/test] Proposta primo consumer e rapporto notte 22"
+      }
+    ]
+  }
+}
