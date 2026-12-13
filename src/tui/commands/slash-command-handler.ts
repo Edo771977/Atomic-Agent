@@ -347,7 +347,6 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
   }
   const resolved = resolveSlashCommand(parsed.name, skills);
   if (resolved === null) {
-    if (parsed.name === "scenario") return pureActions([], { scenarioCommand: parsed.args });
     return {
       actions: [],
       systemMessage: `unknown command: /${parsed.name}`,
