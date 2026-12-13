@@ -1,0 +1,1502 @@
+{
+  "actualDateRome": "2026-12-13",
+  "baseMain": "0173afad59444fc926568efb3ab95a5e6e40d0ad",
+  "reviewedHead": "b9c07f2c06b06e2be94e5ac0d748866c2460c18f",
+  "correctedHead": "509511f5329080f6007b8acbfdc1ee1746b9769c",
+  "sourceFilesSha256": {
+    "docs/user/local-opt-in-tools.md": "78c6219c42ea11d01c235d746a391443e87d8365aacf83bebd1e723cc7e78c16",
+    "src/approval/README.md": "5006b8a9cbe7ddf33bfc83350816192c875ad73417175b6153f27bbfe62e7c7f",
+    "src/approval/approval-gate.ts": "8f3a25a51fc52cbacead1c65bf1a41959ad3be2b1398b20e0decaf43939f2bea",
+    "src/approval/explicit-browser-approval.ts": "925048a573f9caaac805f6ea3383f8efefa779100853ba2645f81d5c94230423",
+    "src/approval/read-scope-grants.ts": "f030ff1d721228b8cb8235ca297a91d021a30d745d8b688c8b1265382f57d0ae",
+    "src/approval/turn-write-grants.ts": "5349bd1819eabd66b8eb7e5f42ef582e9bc1550abcef087f79845e0564861367",
+    "src/runtime/README.md": "829c34e3aa2d717632e74826d2ad0e6e25e5115c6347d0c16215ce077107b721",
+    "src/runtime/bootstrap.ts": "23358c4184eed67202236933b244b2068d6cb3d9f3b57ce8a39dcafae4904fdf",
+    "src/runtime/composition/runtime-session-services.ts": "68700e3c83b81988a9859bb98b556629d98d8a5042072b8fc62875491541e73c",
+    "src/runtime/composition/runtime-tool-catalog.ts": "1f22c216e764bf0e1ad4f1698af7d5ca97f095813f379f0e9cd588ff36b31e77",
+    "src/runtime/composition/runtime-turn-service.ts": "a53dfe516b2178d922451f0f2e745e675bda8c26a9e45a14751115bb3d72b92d",
+    "src/runtime/scenario-consumer-e2e.test.ts": "09ee50078ff384dcecc273feb5eec0fe68c9c974236d283438efeec43ffcfc67",
+    "src/runtime/scenario-consumer.test.ts": "0ea84cfbca3a11129db6935ee91364a2fab0ee340dcb611f4e4359efd103420f",
+    "src/runtime/scenario-consumer.ts": "2aaedd5713ebafcbcfb29685e498666333b763bb61ff936f5b91f074e0a773f3",
+    "src/runtime/scenario-replay-consumer.test.ts": "cf6e95ead1ac89c1ec4ded7ccfbfa90dec2649224850f5b2d09f4022b17cc57a",
+    "src/runtime/scenario-store-admission.test.ts": "f8a5806c6e877b536a025d3f060c916ed1d3e4550766104dcd66867f52e47e56",
+    "src/runtime/scenario-turn.test.ts": "45a6d1afbf5bdd61cd06de1c7e92666ea8715712bc1b2390b4add71d5ac97d7b",
+    "src/session/README.md": "728e14e55cff203cc1e5eea4155b19bf0f87b0f84c839a2535c3a629ea75b350",
+    "src/session/session-store.ts": "db4843bf3a202ce611b02b1bc5506002b4cb924cd4e9f8e8bf74afc3cf5f71b7",
+    "src/tools/browser/README.md": "a411b449b44510cb578eb5b4369c0d9fdb68414f2f18a17eeb21fff27d9a05e3",
+    "src/tui/README.md": "106798b9f7a0b8ac3df84f1ba8241a4a964fc509f02ee9b4eec6ecc5d0a8b0dd",
+    "src/tui/chat-orchestrator.ts": "d99ff1bdf5cfbc6296a0986030aeab76b12c89573c8c7bceffc4a067ab0a5058",
+    "src/tui/commands/slash-command-handler.ts": "2267459e0c07248bbf5f2dac7dcc8b20c86a213ad05e10e71ebb9561e823fbcf",
+    "src/tui/commands/slash-commands.ts": "72ad0b187a787dab802a6a502730abf35b25971c1914c0beef98a4ed43b4f090",
+    "src/tui/menu/menu-registry.test.ts": "e4ff949fdbb0d55bfe473a2c20eff7c40fcff92b49314b23eec220b6e3812dd2",
+    "src/tui/menu/menu-registry.ts": "0f502ee470d9ed6f1cd8c506e258c0e15dc951f53ad6fce636ea71eddea880aa",
+    "src/tui/menu/menu-selectors.ts": "7aeeb1b566c5c1e07599bace7ac39d57fe142106a12aeb7903d741f1d8979c33",
+    "src/tui/scenario-menu.test.ts": "91186b9dc932e6bca572ba3ed12d05d90a0e9a82b833a1b059364594b282a9d5",
+    "src/tui/scenario-orchestrator.test.ts": "7d9d2a5e1d6c0445d062f7d922e88e41e635d270ccd1a63fe4cc097d02639f75",
+    "src/tools/browser/scenario-replay.ts": "e17b6ece23491ee8109ee23cd3718ded9be748d2dad8c2d210ee72e5f21c40b9",
+    "src/tools/browser/scenario-store.ts": "85f94ac9b08a3dcb945f647449513f12bfce4e67f998347ed356c73582890401",
+    "src/tui/scenario-private-input.tsx": "6d96a877dc57f79168ab2cd7db5d5925406e10b5196207e846099ac91a9376ae",
+    "src/sidecar/sidecar-events.ts": "e4e1238c8a0f8c69dc1cf2d6decf42da64fc9aaf200fc953ca9a8e1c3a8aaffc",
+    "sdk/typescript/src/protocol.ts": "4a9f13853b7085c4b4a41174cf5da86313ca3a93ec2b89bf229218b78a2e518e"
+  },
+  "initialRed": {
+    "type": "simulata",
+    "passed": 80,
+    "failed": 11,
+    "skipped": 0,
+    "failures": [
+      "requires human browser decisions at level 5 without smart-review inference",
+      "requires human browser decisions at level 1 without smart-review inference",
+      "ordinary non-secret parameters may appear in approval previews and the returned page",
+      "lists the exact agent store at default scope without an outside-read question",
+      "preserves pre-existing session permissions exactly across list",
+      "preserves pre-existing session permissions exactly across replay ordinary",
+      "preserves pre-existing session permissions exactly across throw",
+      "preserves pre-existing session permissions exactly across abort",
+      "scenario list in a deferred new chat leaves no recent empty chat",
+      "off palette and menu match main, while enabled exposes the scenario command",
+      "off scenario does not shadow a skill or a plugin alias named scenario"
+    ]
+  },
+  "sourceFreeze": {
+    "capturedMilliseconds": 1797163443003.6968,
+    "files": {
+      "docs/user/local-opt-in-tools.md": {
+        "sha256": "78c6219c42ea11d01c235d746a391443e87d8365aacf83bebd1e723cc7e78c16",
+        "mtimeMilliseconds": 1797162997655.1655
+      },
+      "src/approval/README.md": {
+        "sha256": "5006b8a9cbe7ddf33bfc83350816192c875ad73417175b6153f27bbfe62e7c7f",
+        "mtimeMilliseconds": 1797162997655.1655
+      },
+      "src/approval/approval-gate.ts": {
+        "sha256": "8f3a25a51fc52cbacead1c65bf1a41959ad3be2b1398b20e0decaf43939f2bea",
+        "mtimeMilliseconds": 1797162997652.6616
+      },
+      "src/approval/read-scope-grants.ts": {
+        "sha256": "f030ff1d721228b8cb8235ca297a91d021a30d745d8b688c8b1265382f57d0ae",
+        "mtimeMilliseconds": 1797162997653.6611
+      },
+      "src/approval/turn-write-grants.ts": {
+        "sha256": "5349bd1819eabd66b8eb7e5f42ef582e9bc1550abcef087f79845e0564861367",
+        "mtimeMilliseconds": 1797162997653.6611
+      },
+      "src/runtime/README.md": {
+        "sha256": "829c34e3aa2d717632e74826d2ad0e6e25e5115c6347d0c16215ce077107b721",
+        "mtimeMilliseconds": 1797162997656.1716
+      },
+      "src/runtime/bootstrap.ts": {
+        "sha256": "23358c4184eed67202236933b244b2068d6cb3d9f3b57ce8a39dcafae4904fdf",
+        "mtimeMilliseconds": 1797160480475.302
+      },
+      "src/runtime/composition/runtime-session-services.ts": {
+        "sha256": "68700e3c83b81988a9859bb98b556629d98d8a5042072b8fc62875491541e73c",
+        "mtimeMilliseconds": 1797161720807.1077
+      },
+      "src/runtime/composition/runtime-tool-catalog.ts": {
+        "sha256": "1f22c216e764bf0e1ad4f1698af7d5ca97f095813f379f0e9cd588ff36b31e77",
+        "mtimeMilliseconds": 1797161571161.2441
+      },
+      "src/runtime/composition/runtime-turn-service.ts": {
+        "sha256": "a53dfe516b2178d922451f0f2e745e675bda8c26a9e45a14751115bb3d72b92d",
+        "mtimeMilliseconds": 1797161748984.4067
+      },
+      "src/runtime/scenario-consumer-e2e.test.ts": {
+        "sha256": "09ee50078ff384dcecc273feb5eec0fe68c9c974236d283438efeec43ffcfc67",
+        "mtimeMilliseconds": 1797161493157.1428
+      },
+      "src/runtime/scenario-consumer.test.ts": {
+        "sha256": "0ea84cfbca3a11129db6935ee91364a2fab0ee340dcb611f4e4359efd103420f",
+        "mtimeMilliseconds": 1797159652476.901
+      },
+      "src/runtime/scenario-consumer.ts": {
+        "sha256": "2aaedd5713ebafcbcfb29685e498666333b763bb61ff936f5b91f074e0a773f3",
+        "mtimeMilliseconds": 1797158633445.1777
+      },
+      "src/runtime/scenario-replay-consumer.test.ts": {
+        "sha256": "cf6e95ead1ac89c1ec4ded7ccfbfa90dec2649224850f5b2d09f4022b17cc57a",
+        "mtimeMilliseconds": 1797158704730.1897
+      },
+      "src/runtime/scenario-turn.test.ts": {
+        "sha256": "45a6d1afbf5bdd61cd06de1c7e92666ea8715712bc1b2390b4add71d5ac97d7b",
+        "mtimeMilliseconds": 1797162924443.4465
+      },
+      "src/session/README.md": {
+        "sha256": "728e14e55cff203cc1e5eea4155b19bf0f87b0f84c839a2535c3a629ea75b350",
+        "mtimeMilliseconds": 1797160480481.3088
+      },
+      "src/session/session-store.ts": {
+        "sha256": "db4843bf3a202ce611b02b1bc5506002b4cb924cd4e9f8e8bf74afc3cf5f71b7",
+        "mtimeMilliseconds": 1797161734974.354
+      },
+      "src/tools/browser/README.md": {
+        "sha256": "a411b449b44510cb578eb5b4369c0d9fdb68414f2f18a17eeb21fff27d9a05e3",
+        "mtimeMilliseconds": 1797162997656.1716
+      },
+      "src/tui/README.md": {
+        "sha256": "106798b9f7a0b8ac3df84f1ba8241a4a964fc509f02ee9b4eec6ecc5d0a8b0dd",
+        "mtimeMilliseconds": 1797160480479.3079
+      },
+      "src/tui/chat-orchestrator.test.ts": {
+        "sha256": "14c986900847ef102e9509596bc462ca85466da8a147677e98c39ee2c2db671b",
+        "mtimeMilliseconds": 1797160379633.4373
+      },
+      "src/tui/chat-orchestrator.ts": {
+        "sha256": "d99ff1bdf5cfbc6296a0986030aeab76b12c89573c8c7bceffc4a067ab0a5058",
+        "mtimeMilliseconds": 1797161678751.2786
+      },
+      "src/tui/commands/slash-command-handler.ts": {
+        "sha256": "2267459e0c07248bbf5f2dac7dcc8b20c86a213ad05e10e71ebb9561e823fbcf",
+        "mtimeMilliseconds": 1797158633445.6824
+      },
+      "src/tui/commands/slash-commands.ts": {
+        "sha256": "72ad0b187a787dab802a6a502730abf35b25971c1914c0beef98a4ed43b4f090",
+        "mtimeMilliseconds": 1797161665075.2793
+      },
+      "src/tui/menu/menu-registry.test.ts": {
+        "sha256": "e4ff949fdbb0d55bfe473a2c20eff7c40fcff92b49314b23eec220b6e3812dd2",
+        "mtimeMilliseconds": 1797158572483.943
+      },
+      "src/tui/menu/menu-registry.ts": {
+        "sha256": "0f502ee470d9ed6f1cd8c506e258c0e15dc951f53ad6fce636ea71eddea880aa",
+        "mtimeMilliseconds": 1797161651506.968
+      },
+      "src/tui/menu/menu-selectors.ts": {
+        "sha256": "7aeeb1b566c5c1e07599bace7ac39d57fe142106a12aeb7903d741f1d8979c33",
+        "mtimeMilliseconds": 1797158633445.6824
+      },
+      "src/approval/explicit-browser-approval.ts": {
+        "sha256": "925048a573f9caaac805f6ea3383f8efefa779100853ba2645f81d5c94230423",
+        "mtimeMilliseconds": 1797161610554.621
+      },
+      "src/runtime/scenario-store-admission.test.ts": {
+        "sha256": "f8a5806c6e877b536a025d3f060c916ed1d3e4550766104dcd66867f52e47e56",
+        "mtimeMilliseconds": 1797158968807.042
+      },
+      "src/tui/scenario-menu.test.ts": {
+        "sha256": "91186b9dc932e6bca572ba3ed12d05d90a0e9a82b833a1b059364594b282a9d5",
+        "mtimeMilliseconds": 1797159089015.9
+      }
+    }
+  },
+  "testRelocation": {
+    "from": "src/tui/chat-orchestrator.test.ts",
+    "to": "src/tui/scenario-orchestrator.test.ts",
+    "unchangedTestBlockSha256": "828f8184c54c5cf00d41ea1c64fefaf1fd323d9b35b949832ba903f3cad7dbe8",
+    "productionAndNativeTestBytesUnchanged": true
+  },
+  "relocatedTests": {
+    "type": "simulata",
+    "passed": 498,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  "testRelocationNote": "Four identical assertions moved to a dedicated test file after the area/native run. Production and native-test bytes unchanged; the original orchestrator test file restored exactly. Focused 498/0, prompt 467/0 and all gates rerun; final mutation campaign repeated after relocation.",
+  "currentMain": "0f591819fb4542cec24ce74a9a84f7df4ec09cb8",
+  "mergeTree": [
+    {
+      "pair": "main",
+      "exit": 0,
+      "conflicts": []
+    },
+    {
+      "pair": "590",
+      "exit": 0,
+      "conflicts": []
+    },
+    {
+      "pair": "592",
+      "exit": 0,
+      "conflicts": []
+    },
+    {
+      "pair": "437",
+      "exit": 1,
+      "conflicts": [
+        "docs/user/upstream-2026-11-triage.md",
+        "src/agent/agent-loop.ts",
+        "src/tui/tui-command.ts"
+      ]
+    },
+    {
+      "pair": "main-437",
+      "exit": 1,
+      "conflicts": [
+        "docs/user/upstream-2026-11-triage.md",
+        "src/agent/agent-loop.ts",
+        "src/tui/tui-command.ts"
+      ]
+    }
+  ],
+  "featureCiSnapshot": {
+    "observedUtc": "2026-12-13 12:57:31 UTC",
+    "head": "509511f5329080f6007b8acbfdc1ee1746b9769c",
+    "workflow_runs": [
+      {
+        "id": 49112130901,
+        "name": "Prompt regression",
+        "status": "completed",
+        "conclusion": "skipped",
+        "run_number": 541,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130901/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130901/logs",
+        "workflow_id": 421153348
+      },
+      {
+        "id": 49112130917,
+        "name": "LSP read isolation",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 46,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130917/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130917/logs",
+        "workflow_id": 448892622
+      },
+      {
+        "id": 49112131092,
+        "name": "Self-host image",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 399,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131092/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131092/logs",
+        "workflow_id": 436849715
+      },
+      {
+        "id": 49112130956,
+        "name": "Test",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 1445,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130956/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130956/logs",
+        "workflow_id": 416956835
+      },
+      {
+        "id": 49112131043,
+        "name": "TUI (real terminal)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 402,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131043/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131043/logs",
+        "workflow_id": 421107151
+      },
+      {
+        "id": 49112130903,
+        "name": "Bubblewrap isolation",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 433,
+        "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130903/jobs",
+        "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130903/logs",
+        "workflow_id": 428375651
+      }
+    ]
+  },
+  "gatesAfterRelocation": {
+    "type": "eseguita",
+    "lint": "pass",
+    "imports": {
+      "modules": 3100,
+      "edges": 12953,
+      "cycles": 0
+    },
+    "testTypes": {
+      "roots": 6311,
+      "tsx": 137,
+      "unchangedDebt": 659,
+      "newErrors": 0
+    },
+    "docs": "pass",
+    "whitespace": "pass",
+    "utf8": "pass"
+  },
+  "initialRedInterpretation": "10 behavioral failures plus one incomplete non-secret fixture (missing inForm); fixture corrected without changing standalone behavior.",
+  "extraTestFirst": {
+    "preserveIntactEmptyChat": {
+      "type": "simulata",
+      "passed": 30,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "scenario-only deferred chat cleanup after changed preserves new content"
+      ]
+    },
+    "physicalStoreAlias": {
+      "type": "simulata",
+      "passed": 3,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "admits only the physical archive when the state directory has a canonical alias"
+      ]
+    },
+    "paletteObjectParity": {
+      "type": "simulata",
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "off palette and menu match main, while enabled exposes the scenario command"
+      ]
+    }
+  },
+  "focusedBeforeDeferred": {
+    "type": "simulata",
+    "passed": 961,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  "focusedAfterDeferred": {
+    "type": "simulata",
+    "passed": 98,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  "requestedAreasInitial": {
+    "type": "eseguita",
+    "passed": 9105,
+    "failed": 6,
+    "skipped": 24,
+    "failures": [
+      "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "admits only the physical archive when the state directory has a canonical alias",
+      "off palette and menu match main, while enabled exposes the scenario command",
+      "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    ]
+  },
+  "requestedAreasInitialInterpretation": "Run started before the last fixes. Two new-test failures later passed in focused tests; the final source rerun is recorded separately; no test assertion or timeout was relaxed.",
+  "requestedAreasBeforeRevocation": {
+    "type": "eseguita",
+    "passed": 9171,
+    "failed": 5,
+    "skipped": 25,
+    "failures": [
+      "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "tuiCommand mouse wiring hands Ink the render options it was built with",
+      "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    ]
+  },
+  "requestedAreasFinal": {
+    "type": "eseguita",
+    "passed": 9172,
+    "failed": 6,
+    "skipped": 25,
+    "failures": [
+      "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "tuiCommand mouse wiring hands Ink the render options it was built with",
+      "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy",
+      "PlaywrightBackend.stopLaunchedBrowser (ATO-1084) stops the Chrome it spawned and closes its context"
+    ]
+  },
+  "inkMainProbe": {
+    "type": "simulata",
+    "passed": 14,
+    "failed": 2,
+    "skipped": 0,
+    "failures": [
+      "tuiCommand mouse wiring hands Ink the render options it was built with",
+      "tuiCommand mouse wiring hands TuiApp a mouse source even when mouse support starts off"
+    ]
+  },
+  "inkFeatureProbe": {
+    "type": "simulata",
+    "passed": 15,
+    "failed": 1,
+    "skipped": 0,
+    "failures": [
+      "tuiCommand mouse wiring hands Ink the render options it was built with"
+    ]
+  },
+  "mainBrowserStopProbe": {
+    "type": "eseguita",
+    "passed": 2,
+    "failed": 1,
+    "skipped": 0,
+    "failures": [
+      "PlaywrightBackend.stopLaunchedBrowser (ATO-1084) stops the Chrome it spawned and closes its context"
+    ]
+  },
+  "mainBrowserStopNote": "Real owned Node process with a fake browser connection; same exitCode/signalCode assertion as the frozen area run. Backend and test unchanged.",
+  "revocationTestFirst": {
+    "type": "simulata",
+    "passed": 0,
+    "failed": 2,
+    "skipped": 15,
+    "failures": [
+      "does not resurrect permissions explicitly revoked during isolation (session)",
+      "does not resurrect permissions explicitly revoked during isolation (all)"
+    ]
+  },
+  "revocationFocused": {
+    "type": "simulata",
+    "passed": 548,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  "finalTail": {
+    "type": "simulata",
+    "passed": 566,
+    "failed": 0,
+    "skipped": 0,
+    "failures": []
+  },
+  "mainFullReproduction": {
+    "type": "eseguita",
+    "passed": 40,
+    "failed": 6,
+    "skipped": 1,
+    "failures": [
+      "cloud project instructions finds nested scopes only inside Git, root files always (Git=true)",
+      "cloud project instructions uses tracked and nonignored paths, including ignored root instructions",
+      "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    ]
+  },
+  "mainExactReproduction": {
+    "type": "eseguita",
+    "passed": 0,
+    "failed": 4,
+    "skipped": 43,
+    "failures": [
+      "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    ]
+  },
+  "aggregateRunTypeNote": "Area/main aggregates record host command execution, not a native guarantee for every test: new guards and egress fixtures are simulated; symlink/Git/Chromium fixtures are executed. Constraint-to-test table gives individual proof types.",
+  "deferredTestFirst": {
+    "type": "simulata",
+    "passed": 39,
+    "failed": 6,
+    "skipped": 0,
+    "failures": [
+      "runs repeated factory-owned deferred operations without writing a chat or losing birth identity",
+      "deferred ownership pins the actual object and original birth, not copied metadata",
+      "scenario-only deferred chat cleanup after list preserves new content",
+      "scenario-only deferred chat cleanup after throw preserves new content",
+      "scenario-only deferred chat cleanup after abort preserves new content",
+      "scenario-only deferred chat cleanup after changed preserves new content"
+    ]
+  },
+  "existingRowTestFirst": {
+    "type": "simulata",
+    "passed": 0,
+    "failed": 1,
+    "skipped": 14,
+    "failures": [
+      "does not treat an unreadable stored row as a new deferred session"
+    ]
+  },
+  "nativeSeries": [
+    {
+      "repetition": 1,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 2,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 3,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 4,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 5,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 6,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 7,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 8,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 9,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 10,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 11,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 12,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 13,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 14,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 15,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 16,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 17,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 18,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 19,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 20,
+      "type": "eseguita",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  ],
+  "nativeCounters": [
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    },
+    {
+      "pageHttp": 2,
+      "blockedSpyHttp": 0,
+      "positiveSpyHttp": 1,
+      "ownedProcesses": 12,
+      "residualProcesses": 0,
+      "reusedPids": 0
+    }
+  ],
+  "nativeCounterTotals": {
+    "pageHttp": 40,
+    "blockedSpyHttp": 0,
+    "positiveSpyHttp": 20,
+    "residualProcesses": 0,
+    "reusedPids": 0
+  },
+  "deferredNativeTestFirst": {
+    "type": "eseguita",
+    "passed": 1,
+    "failed": 1,
+    "skipped": 0,
+    "failures": [
+      "real runtime save/trust/replay, positive HTTP control, no secret sinks or residual owned processes"
+    ]
+  },
+  "nativeExactAssertions": {
+    "blockedSpyHttp": 0,
+    "positiveSpyHttp": 20,
+    "residualOwnProcessIdentities": 0,
+    "sentinelAbsent": true
+  },
+  "nativeMeasurementNote": "Exact counters above follow the passed assertions in each of the 20 native tests. Final default+JSON reporters retain console counters; earlier JSON-only series is historical and not used as the final source proof. No TCP/SNI zero claim.",
+  "fsMockSeries": [
+    {
+      "repetition": 1,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 2,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 3,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 4,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 5,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 6,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 7,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 8,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 9,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 10,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 11,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 12,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 13,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 14,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 15,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 16,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 17,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 18,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 19,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    {
+      "repetition": 20,
+      "type": "simulata",
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  ],
+  "fsMockNote": "Original two-export fs/promises mock retained. Both initial and final 20-run series passed; no assertion was weakened.",
+  "mutations": {
+    "type": "simulata",
+    "baseline": {
+      "passed": 84,
+      "failed": 0
+    },
+    "introduced": 17,
+    "killed": 17,
+    "cases": [
+      {
+        "name": "store-question",
+        "file": "src/runtime/composition/runtime-tool-catalog.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "lists the exact agent store at default scope without an outside-read question",
+          "admits only the physical archive when the state directory has a canonical alias"
+        ],
+        "originalSHA256": "1f22c216e764bf0e1ad4f1698af7d5ca97f095813f379f0e9cd588ff36b31e77"
+      },
+      {
+        "name": "store-exact-path",
+        "file": "src/runtime/composition/runtime-tool-catalog.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "keeps every other state path under normal scope admission"
+        ],
+        "originalSHA256": "1f22c216e764bf0e1ad4f1698af7d5ca97f095813f379f0e9cd588ff36b31e77"
+      },
+      {
+        "name": "store-physical-path",
+        "file": "src/runtime/composition/runtime-tool-catalog.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "admits only the physical archive when the state directory has a canonical alias"
+        ],
+        "originalSHA256": "1f22c216e764bf0e1ad4f1698af7d5ca97f095813f379f0e9cd588ff36b31e77"
+      },
+      {
+        "name": "session-isolation",
+        "file": "src/runtime/composition/runtime-turn-service.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "preserves pre-existing session permissions exactly across list",
+          "preserves pre-existing session permissions exactly across replay ordinary"
+        ],
+        "originalSHA256": "a53dfe516b2178d922451f0f2e745e675bda8c26a9e45a14751115bb3d72b92d"
+      },
+      {
+        "name": "explicit-revocation",
+        "file": "src/approval/approval-gate.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "does not resurrect permissions explicitly revoked during isolation (session)",
+          "does not resurrect permissions explicitly revoked during isolation (all)"
+        ],
+        "originalSHA256": "8f3a25a51fc52cbacead1c65bf1a41959ad3be2b1398b20e0decaf43939f2bea"
+      },
+      {
+        "name": "session-restoration",
+        "file": "src/runtime/composition/runtime-turn-service.ts",
+        "killed": true,
+        "passed": 79,
+        "failed": 5,
+        "tests": [
+          "preserves pre-existing session permissions exactly across list",
+          "preserves pre-existing session permissions exactly across replay ordinary",
+          "preserves pre-existing session permissions exactly across throw",
+          "preserves pre-existing session permissions exactly across abort",
+          "restores prior denials, scoped grants and write-turn receipts without touching another session"
+        ],
+        "originalSHA256": "a53dfe516b2178d922451f0f2e745e675bda8c26a9e45a14751115bb3d72b92d"
+      },
+      {
+        "name": "browser-human",
+        "file": "src/approval/explicit-browser-approval.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "requires human browser decisions at level 5 without smart-review inference",
+          "requires human browser decisions at level 1 without smart-review inference"
+        ],
+        "originalSHA256": "925048a573f9caaac805f6ea3383f8efefa779100853ba2645f81d5c94230423"
+      },
+      {
+        "name": "read-roots-restoration",
+        "file": "src/approval/read-scope-grants.ts",
+        "killed": true,
+        "passed": 80,
+        "failed": 4,
+        "tests": [
+          "preserves pre-existing session permissions exactly across list",
+          "preserves pre-existing session permissions exactly across replay ordinary",
+          "preserves pre-existing session permissions exactly across throw",
+          "preserves pre-existing session permissions exactly across abort"
+        ],
+        "originalSHA256": "f030ff1d721228b8cb8235ca297a91d021a30d745d8b688c8b1265382f57d0ae"
+      },
+      {
+        "name": "write-turn-restoration",
+        "file": "src/approval/turn-write-grants.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "restores prior denials, scoped grants and write-turn receipts without touching another session"
+        ],
+        "originalSHA256": "5349bd1819eabd66b8eb7e5f42ef582e9bc1550abcef087f79845e0564861367"
+      },
+      {
+        "name": "default-off-menu",
+        "file": "src/tui/menu/menu-registry.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "off palette and menu match main, while enabled exposes the scenario command",
+          "off scenario does not shadow a skill or a plugin alias named scenario"
+        ],
+        "originalSHA256": "0f502ee470d9ed6f1cd8c506e258c0e15dc951f53ad6fce636ea71eddea880aa"
+      },
+      {
+        "name": "default-off-command-name",
+        "file": "src/tui/commands/slash-commands.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "off scenario does not shadow a skill or a plugin alias named scenario"
+        ],
+        "originalSHA256": "72ad0b187a787dab802a6a502730abf35b25971c1914c0beef98a4ed43b4f090"
+      },
+      {
+        "name": "deferred-chat-no-write",
+        "file": "src/tui/chat-orchestrator.ts",
+        "killed": true,
+        "passed": 80,
+        "failed": 4,
+        "tests": [
+          "scenario-only deferred chat cleanup after list preserves new content",
+          "scenario-only deferred chat cleanup after throw preserves new content",
+          "scenario-only deferred chat cleanup after abort preserves new content",
+          "scenario-only deferred chat cleanup after changed preserves new content"
+        ],
+        "originalSHA256": "d99ff1bdf5cfbc6296a0986030aeab76b12c89573c8c7bceffc4a067ab0a5058"
+      },
+      {
+        "name": "deferred-object-owner",
+        "file": "src/runtime/composition/runtime-session-services.ts",
+        "killed": true,
+        "passed": 82,
+        "failed": 2,
+        "tests": [
+          "runs repeated factory-owned deferred operations without writing a chat or losing birth identity",
+          "deferred ownership pins the actual object and original birth, not copied metadata"
+        ],
+        "originalSHA256": "68700e3c83b81988a9859bb98b556629d98d8a5042072b8fc62875491541e73c"
+      },
+      {
+        "name": "deferred-id-pin",
+        "file": "src/runtime/composition/runtime-session-services.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "deferred ownership pins the actual object and original birth, not copied metadata"
+        ],
+        "originalSHA256": "68700e3c83b81988a9859bb98b556629d98d8a5042072b8fc62875491541e73c"
+      },
+      {
+        "name": "deferred-birth-pin",
+        "file": "src/runtime/composition/runtime-session-services.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "deferred ownership pins the actual object and original birth, not copied metadata"
+        ],
+        "originalSHA256": "68700e3c83b81988a9859bb98b556629d98d8a5042072b8fc62875491541e73c"
+      },
+      {
+        "name": "deferred-existing-row",
+        "file": "src/session/session-store.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "does not treat an unreadable stored row as a new deferred session"
+        ],
+        "originalSHA256": "db4843bf3a202ce611b02b1bc5506002b4cb924cd4e9f8e8bf74afc3cf5f71b7"
+      },
+      {
+        "name": "deferred-retired-birth",
+        "file": "src/runtime/composition/runtime-turn-service.ts",
+        "killed": true,
+        "passed": 83,
+        "failed": 1,
+        "tests": [
+          "runs repeated factory-owned deferred operations without writing a chat or losing birth identity"
+        ],
+        "originalSHA256": "a53dfe516b2178d922451f0f2e745e675bda8c26a9e45a14751115bb3d72b92d"
+      }
+    ]
+  },
+  "notRun": [
+    "full local Vitest suite",
+    "native Linux consumer",
+    "native macOS consumer"
+  ],
+  "unchanged": [
+    "model catalog",
+    "tool schemas and descriptors",
+    "prompt hashes",
+    "standalone replay behavior",
+    "media-text branch"
+  ],
+  "prSnapshotBeforeReportCommit": {
+    "observedUtc": "2026-12-13 13:00:34 UTC",
+    "prs": [
+      {
+        "number": 437,
+        "head": "56ab053911caf3228d407f1551e2fe692279072d",
+        "merged": false,
+        "workflow_runs": [
+          {
+            "id": 47037708825,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "run_number": 1039,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708825/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708825/logs",
+            "workflow_id": 416956835
+          },
+          {
+            "id": 47037708862,
+            "name": "TUI (real terminal)",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 356,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708862/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708862/logs",
+            "workflow_id": 421107151
+          },
+          {
+            "id": 47037708964,
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 112,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708964/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708964/logs",
+            "workflow_id": 436849715
+          },
+          {
+            "id": 47037708886,
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 248,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708886/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/47037708886/logs",
+            "workflow_id": 428375651
+          }
+        ]
+      },
+      {
+        "number": 590,
+        "head": "cfaa69a38a7a374ed8cbdee9980bad03f57cf8b4",
+        "merged": true,
+        "workflow_runs": [
+          {
+            "id": 49096374857,
+            "name": "Prompt regression",
+            "status": "completed",
+            "conclusion": "skipped",
+            "run_number": 540,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374857/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374857/logs",
+            "workflow_id": 421153348
+          },
+          {
+            "id": 49096374820,
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 45,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374820/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374820/logs",
+            "workflow_id": 448892622
+          },
+          {
+            "id": 49096374714,
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 398,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374714/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374714/logs",
+            "workflow_id": 436849715
+          },
+          {
+            "id": 49096374797,
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 432,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374797/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374797/logs",
+            "workflow_id": 428375651
+          },
+          {
+            "id": 49096374722,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 1443,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374722/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49096374722/logs",
+            "workflow_id": 416956835
+          }
+        ]
+      },
+      {
+        "number": 591,
+        "head": "509511f5329080f6007b8acbfdc1ee1746b9769c",
+        "merged": false,
+        "workflow_runs": [
+          {
+            "id": 49112130901,
+            "name": "Prompt regression",
+            "status": "completed",
+            "conclusion": "skipped",
+            "run_number": 541,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130901/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130901/logs",
+            "workflow_id": 421153348
+          },
+          {
+            "id": 49112130917,
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 46,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130917/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130917/logs",
+            "workflow_id": 448892622
+          },
+          {
+            "id": 49112131092,
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 399,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131092/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131092/logs",
+            "workflow_id": 436849715
+          },
+          {
+            "id": 49112130956,
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 1445,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130956/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130956/logs",
+            "workflow_id": 416956835
+          },
+          {
+            "id": 49112131043,
+            "name": "TUI (real terminal)",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 402,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131043/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112131043/logs",
+            "workflow_id": 421107151
+          },
+          {
+            "id": 49112130903,
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 433,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130903/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49112130903/logs",
+            "workflow_id": 428375651
+          }
+        ]
+      },
+      {
+        "number": 592,
+        "head": "2ec776b99394ba18d906f8658946e426b0464da8",
+        "merged": false,
+        "workflow_runs": [
+          {
+            "id": 49092967648,
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 44,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967648/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967648/logs",
+            "workflow_id": 448892622
+          },
+          {
+            "id": 49092967684,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 1442,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967684/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967684/logs",
+            "workflow_id": 416956835
+          },
+          {
+            "id": 49092967687,
+            "name": "Prompt regression",
+            "status": "completed",
+            "conclusion": "skipped",
+            "run_number": 539,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967687/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49092967687/logs",
+            "workflow_id": 421153348
+          }
+        ]
+      }
+    ]
+  },
+  "reportGatesBeforeCommit": {
+    "type": "eseguita",
+    "checks": [
+      {
+        "check": "lint",
+        "exit": 0
+      },
+      {
+        "check": "imports",
+        "exit": 0
+      },
+      {
+        "check": "types",
+        "exit": 0
+      },
+      {
+        "check": "docs",
+        "exit": 0
+      },
+      {
+        "check": "prompt",
+        "exit": 0
+      }
+    ],
+    "imports": {
+      "modules": 3097,
+      "edges": 12932,
+      "cycles": 0
+    },
+    "testTypes": {
+      "roots": 6296,
+      "tsx": 136,
+      "unchangedDebt": 659,
+      "newErrors": 0
+    },
+    "docs": {
+      "activeFiles": 519,
+      "instructionFiles": 21,
+      "maxChainBytes": 8729,
+      "budgetBytes": 24576
+    },
+    "prompt": {
+      "type": "simulata",
+      "passed": 467,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}
