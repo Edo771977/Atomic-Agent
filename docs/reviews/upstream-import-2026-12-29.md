@@ -71,12 +71,14 @@ da proporre. I due snapshot hanno gli stessi conteggi rispetto al fork,
 I due branch partono dallo stesso main. Controllo **eseguito** con
 `git merge-tree --write-tree` per entrambi contro main e tra loro.
 
-Snapshot GitHub **eseguito** il 13 dicembre 2026 alle 23:03, Europe/Rome.
+Snapshot GitHub **eseguito** il 13 dicembre 2026 alle 23:05, Europe/Rome.
+I risultati sono riferiti agli head osservati. Lo stato dell’ultimo head
+di ciascuna PR è nella relativa scheda Checks.
 
 | Ordine proposto | PR e livello | Stato osservato |
 |---|---|---|
-| 1 | [#596](https://github.com/Edo771977/Atomic-Agent/pull/596) **[sicurezza]** | Head `dba0b83e972d`, 17 check in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875452), [TUI](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875487), [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875434). |
-| 2 | Proposta e rapporto **[doc/test]** | Snapshot CI dopo pubblicazione nella descrizione della PR. |
+| 1 | [#596](https://github.com/Edo771977/Atomic-Agent/pull/596) **[sicurezza]** | Head `dba0b83e972d`, 10 check riusciti e 7 in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875452), [TUI](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875487), [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875434). |
+| 2 | [#597](https://github.com/Edo771977/Atomic-Agent/pull/597) **[doc/test]** | Head iniziale `83b9d64118b7`, 10 check in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49170085583), [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/49170085650). |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), percorsi e preferiti cloud. Livello non dichiarato su GitHub. | Head `56ab053911ca`, 14 check riusciti e uno fallito. [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493). |
 
 Nessuna PR è stata unita durante questa attività.
