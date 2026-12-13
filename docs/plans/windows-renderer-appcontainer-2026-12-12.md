@@ -75,3 +75,10 @@ after the #1905 child-launch investigation. Do not mark the renderer implemented
 or close its confidentiality requirement as satisfied. Production integration,
 full network matrix and backend lifecycle are **not executed**. Closing with this
 limit is an owner option; the current result establishes only the tested failure.
+
+## Owner decision (13 December 2026)
+
+**The #2047 Windows renderer is closed with the documented limit**: `app_open`
+keeps refusing on Windows. The confined render produced 0/20 JPEGs and the #1905
+AppContainer backend it would reuse does not exist. Reopen only after #1905
+Windows reopens and a confined render succeeds with a positive network control.

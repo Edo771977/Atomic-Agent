@@ -148,3 +148,12 @@ not an automatic fallback. Environment profile obtains LOCALAPPDATA from
 and uses its Temp child. Observe emits operation/status markers, never arguments.
 The pure assessor and URI checks in windows-lsp-a2.test.ts are **simulated**;
 they do not start native processes or certify production isolation.
+
+## Owner decision (13 December 2026)
+
+**#1905 Windows is closed with the documented limit**, not as implemented.
+Isolated `os.code.lsp` keeps refusing on Windows exactly as on main; with
+`tools.lsp.enabled` the legacy server can read sibling projects, so keep it off
+for a strict boundary. Reopen only with a system runtime whose libuv is 1.53 or
+later, working confined child pipes and a verified executable-identity contract,
+followed by the complete ladder and two consecutive 20+20 series.

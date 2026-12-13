@@ -79,8 +79,8 @@
     },
     {
       "item": "#1905 Windows",
-      "state": "in corso",
-      "limit": "A1 praticabile; controllo LSP corretto 20/20, eco confinato 20/20, initialize confinato 0/20 prima di tsserver. Spawn/IPC e namespace pipe misurati; Fase 2 non avviata. Proposta al proprietario: chiudere con il limite, senza dichiarare implementazione."
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): os.code.lsp isolato rifiuta su Windows; tools.lsp.enabled spento per un confine stretto. initialize confinato 0/20 prima di tsserver con Node installato (libuv 1.52.1). Riapertura: runtime di sistema con libuv >= 1.53 e due serie A2 20+20."
     },
     {
       "item": "#1905 macOS",
@@ -89,8 +89,8 @@
     },
     {
       "item": "#2047 renderer Windows",
-      "state": "in corso",
-      "limit": "1B non avviata: la prova confinata B non produce JPEG (0/20), pur con 0 TCP e 0 HTTP; app_open resta rifiutato."
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): app_open resta rifiutato su Windows; rendering confinato 0/20. Riaprire solo dopo #1905 Windows e un rendering confinato positivo."
     },
     {
       "item": "#2047 renderer macOS",
@@ -113,12 +113,20 @@
       "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
     }
   ],
-  "estimatesOnlyInProgress": {
-    "1905 Windows": "Recommend closure with limit. If reopened after a separately prepared system runtime: one night for A2 retest, then 2–3 production nights conditional on the gate.",
-    "2047 renderer Windows": "continue feasibility; 2–4 nights after the child-launch investigation"
-  },
+  "estimatesOnlyInProgress": {},
   "prerequisites": {
     "1A": "requires stable production A2, not merely merging doc/test #583",
     "1B": "requires rendering plus spy positive; B failed JPEG 20/20"
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "closed": [
+      "#1905 Windows",
+      "#2047 renderer Windows"
+    ],
+    "reopen": {
+      "1905 Windows": "system runtime with libuv >= 1.53, working confined child pipes, verified executable identity, then two consecutive 20+20 A2 series",
+      "2047 renderer Windows": "after #1905 Windows reopens and a positive confined render is measured"
+    }
   }
 }
