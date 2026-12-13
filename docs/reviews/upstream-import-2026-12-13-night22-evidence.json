@@ -1258,5 +1258,43 @@
         "sha256": "d53e2510d89f4a07e6b3ec96dcb72060abecaa74cc9afd3760bdd9a03a0681f3"
       }
     }
-  }
+  },
+  "mergeTreeReport": [
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "origin/main",
+      "otherSha": "09b2941de7deb34aa59ad7f0fc020e177eafd298",
+      "exitCode": 0,
+      "output": "e0d943e7cdbaecd36909af86e38aa051587a1bfd\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "refs/remotes/night22/pr587",
+      "otherSha": "d4aace56cf740f74ce3e65ddbdf5e66ac2d0b835",
+      "exitCode": 0,
+      "output": "9b8045c4e2a2d4f13f5aac5214efc92e5b706ee7\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "codex/night22-linux-cjk",
+      "otherSha": "05b01db956a8674709f94244f094653ccac9b8cb",
+      "exitCode": 0,
+      "output": "2696baf8cf78456513ee048dfd4243cc3e470933\n",
+      "stderr": ""
+    },
+    {
+      "candidate": "HEAD",
+      "candidateSha": "6ab62f1fbe7f4f4a8f74f0da593d9ace2c8441dc",
+      "other": "refs/remotes/night22/pr437",
+      "otherSha": "56ab053911caf3228d407f1551e2fe692279072d",
+      "exitCode": 1,
+      "output": "df97bfbcf3df455eed07f31547cbdb95ddfd5c27\n100644 9dd61bcbbbd1c674210524741b55881f110af734 1\tdocs/user/upstream-2026-11-triage.md\n100644 5f4105a7e170f9b6e26c26616af17d60d8b2bc48 2\tdocs/user/upstream-2026-11-triage.md\n100644 db4458680e9e61ef80077f1d1f8a699c8a65a68b 3\tdocs/user/upstream-2026-11-triage.md\n100644 997c531c6ae90e1021ec69d1b69000951b94b7c7 1\tsrc/agent/agent-loop.ts\n100644 edcddd10fd38915326e76af72f13e5a4572c338d 2\tsrc/agent/agent-loop.ts\n100644 facae3aa06a4a766bd45f93bc03964fad186099b 3\tsrc/agent/agent-loop.ts\n100644 75a70bc11fcef46f6716b1f66f228a1807843d7b 1\tsrc/tui/tui-command.ts\n100644 b9788951c80df9cc63ec4dd4f34fd1fff96b10d6 2\tsrc/tui/tui-command.ts\n100644 b4c85624cfb8aa03cd9feb5f87a96f62fde4bbe3 3\tsrc/tui/tui-command.ts\n\nAuto-merging docs/user/upstream-2026-11-triage.md\nCONFLICT (content): Merge conflict in docs/user/upstream-2026-11-triage.md\nAuto-merging src/agent/agent-contract.ts\nAuto-merging src/agent/agent-loop.ts\nCONFLICT (content): Merge conflict in src/agent/agent-loop.ts\nAuto-merging src/runtime/bootstrap.ts\nAuto-merging src/runtime/composition/runtime-turn-service.test.ts\nAuto-merging src/runtime/composition/runtime-turn-service.ts\nAuto-merging src/runtime/runtime-contract.ts\nAuto-merging src/tools/os/fs/fs-patch.ts\nAuto-merging src/tools/os/fs/fs-write.ts\nAuto-merging src/tui/README.md\nAuto-merging src/tui/agent-event-reducer.ts\nAuto-merging src/tui/app-key-bindings.test.ts\nAuto-merging src/tui/app-key-bindings.ts\nAuto-merging src/tui/chat-orchestrator.ts\nAuto-merging src/tui/skills/skills-orchestrator.ts\nAuto-merging src/tui/submit-handler.ts\nAuto-merging src/tui/tui-command.ts\nCONFLICT (content): Merge conflict in src/tui/tui-command.ts\n",
+      "stderr": ""
+    }
+  ]
 }

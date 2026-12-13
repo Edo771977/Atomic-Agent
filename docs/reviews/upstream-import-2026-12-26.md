@@ -189,9 +189,9 @@ Il documento descrive il commit proposto #588, non lo presenta come già unito.
 `git merge-tree --write-tree` **eseguito** per #588 con main e #587: pulito.
 Con #437 si riproducono gli stessi tre conflitti del controllo main/#437:
 `docs/user/upstream-2026-11-triage.md`, `src/agent/agent-loop.ts`,
-`src/tui/tui-command.ts`; nessun file del fix coinvolto. Verifica del branch
-documentale con main, #587, #588 e #437 registrata nell'evidenza finale prima
-dell'apertura. Non si dichiara compatibilità globale senza conflitti con #437
+`src/tui/tui-command.ts`; nessun file del fix coinvolto. Branch documentale: pulito con main, #587 e #588; con #437 gli stessi tre
+conflitti preesistenti. La coppia delle nuove PR è pulita. Esiti registrati
+nell'evidenza prima dell'apertura. Non si dichiara compatibilità globale senza conflitti con #437
 né si modifica il suo branch per risolverli.
 
 Nessun timeout/assert allentato, test disattivato o quarantena aggiunta.
