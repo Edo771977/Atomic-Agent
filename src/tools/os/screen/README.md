@@ -117,3 +117,10 @@ The language list is **not exhaustive** and this is not general confusable detec
 Original names/hashes still bind identity; shared terms and mapping feed both
 sides. A shared refused/ordinary case table checks TypeScript against executed
 Python with simulated GI. Ordinary buttons and word boundaries remain usable.
+
+CJK password terms (simplified/traditional Chinese and mark-stripped Japanese)
+match substrings after the same normalization on both sides; Latin terms keep
+their word boundaries. The shared label fixture includes adjoining CJK text and
+ordinary CJK buttons. New Python CJK parity checks require
+`ATOMIC_AGENT_TEST_LINUX_CONTROL_HELPER=1`; GI/process identity are simulated,
+even though Python itself runs. No Linux desktop proof is implied.
