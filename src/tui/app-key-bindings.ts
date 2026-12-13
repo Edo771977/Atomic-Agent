@@ -102,6 +102,7 @@ export interface AppKeyCallbacks {
     grant?: ApprovalGrantScope,
   ): void;
   onAbort(): void;
+  onMediaTextAttachment?(command: "attach" | "detach"): void;
   /** Persist the Enter-while-busy mode after a Ctrl+T flip. */
   onWhileBusyModePersistRequested?(mode: WhileBusySubmitMode): void;
   /** Open a fresh OS terminal window running atomic-agent (Ctrl+N, `/window`). */
@@ -373,6 +374,9 @@ export function handleAppKey(
   ctx: AppKeyContext,
 ): boolean {
   const { state, dispatch, callbacks, ctrlCArmed, setCtrlCArmed } = ctx;
+  if (state.mediaTextAttachmentLabel && key.escape) {
+    callbacks.onMediaTextAttachment?.("detach");
+  }
   // The right-click cut/copy/paste menu is dismissed by the next
   // keystroke, whatever it is — the way GUI menus behave. Esc is
   // consumed (its only meaning was "close this"); every other key falls
@@ -598,6 +602,7 @@ export function handleAppKey(
     // a live selection.
     if (composerOwnsCtrlC(state, ctx.menuLeaderArmed)) return false;
     if (mediaTextActive) return abortMediaText(ctx);
+    if (state.mediaTextAttachmentLabel) callbacks.onMediaTextAttachment?.("detach");
     if (ctrlCArmed) {
       callbacks.onAbort();
       callbacks.onQuit();

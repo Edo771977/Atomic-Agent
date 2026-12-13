@@ -9,6 +9,7 @@ import { isIncognitoSession } from "../../session/incognito.js";
 import type { MentionFileIndex } from "../../mentions/file-index.js";
 import { sessionBirthId, type SessionState } from "../../session/session-state.js";
 import { userNamedPaths } from "../../tools/read-scope/read-scope-roots.js";
+import { splitLocalTranscript } from "../../tools/os/media-text/transcript-attachment.js";
 import type { ToolContext, ToolRegistry } from "../../tools/tool-registry.js";
 import { runtimeKnownSecrets } from "../runtime-known-secrets.js";
 
@@ -49,7 +50,10 @@ export function createRuntimeMentionInput(deps: {
         return deps.registry.invoke(tool, args, { ...context, signal });
       },
     });
-    return source.expand(text, session.workingDir, options.signal);
+    const transcript = splitLocalTranscript(text);
+    if (!transcript) return source.expand(text, session.workingDir, options.signal);
+    const typed = await source.expand(transcript.typed, session.workingDir, options.signal);
+    return typed + transcript.attachment;
   };
 }
 

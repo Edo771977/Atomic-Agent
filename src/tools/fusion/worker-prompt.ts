@@ -11,6 +11,7 @@ import {
   quotedRequestTruncationNote,
 } from "../../prompt/request-section.js";
 import type { AppliedAgentProfile, DelegateTask } from "./delegate-args.js";
+import { splitLocalTranscript } from "../os/media-text/transcript-attachment.js";
 import { WORKER_QUESTION_RULE } from "./worker-question.js";
 import { frameUntrustedText } from "../untrusted-tool-output.js";
 import {
@@ -110,7 +111,7 @@ export function pickOriginalRequest(input: {
   earlierTurns: readonly ConversationTurn[];
 }): string | undefined {
   const previous = lastLiveRequest(input.earlierTurns);
-  const current = input.current.trim();
+  const current = (splitLocalTranscript(input.current)?.typed ?? input.current).trim();
   if (current.length === 0) return previous;
   if (current.length >= FOLLOW_UP_MAX_CHARS || previous === undefined) {
     return current;
@@ -133,7 +134,7 @@ function lastLiveRequest(
       continue;
     }
     if (turn === undefined || turn.kind !== "user") continue;
-    const text = turn.text.trim();
+    const text = (splitLocalTranscript(turn.text)?.typed ?? turn.text).trim();
     if (text.length === 0) continue;
     return stopped ? undefined : text;
   }

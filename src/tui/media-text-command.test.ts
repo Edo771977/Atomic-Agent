@@ -22,6 +22,14 @@ it("off preserves the menu, help and autocomplete and uses ordinary unknown-comm
     ...ordinary,
     systemMessage: ordinary.systemMessage?.replace("fixture-unknown", "media-text"),
   });
+  for (const verb of ["attach", "detach"]) {
+    expect(dispatchSlashCommand(`/media-text ${verb}`)).toEqual(dispatchSlashCommand(`/media-text clip.wav`));
+  }
+});
+it.each(["attach", "detach"] as const)("routes the human %s verb without requesting a transcription", verb => {
+  enable(true);
+  expect(dispatchSlashCommand(`/media-text ${verb}`)).toMatchObject({ actions: [], mediaTextAttachment: verb });
+  expect(dispatchSlashCommand(`/media-text "${verb}"`)).toMatchObject({ actions: [], mediaTextPath: verb });
 });
 it.each([["a.wav", "a.wav"], ["sub/a.wav", "sub/a.wav"], ['"sub/voce città.wav"', "sub/voce città.wav"],
   ['"LONGPR~1\\VOCE.WAV"', "LONGPR~1\\VOCE.WAV"], ["'sub/voce città.wav'", "sub/voce città.wav"]])(

@@ -140,6 +140,15 @@ I limiti sono 25 MiB per il file, 120 s complessivi di elaborazione e 16 KiB
 di testo UTF-8. Puoi interrompere l’operazione dal terminale con Esc o Ctrl+C.
 
 Il riquadro di chat indica il file e mostra il testo mascherato come dato non
-fidato. La trascrizione resta su questo computer e non va al provider. Per
-discuterne con l’agente, puoi citare un passaggio nel messaggio successivo.
+fidato. Per allegarlo al prossimo messaggio, scrivi `/media-text attach`.
+Il composer mostra il nome del file e il numero di caratteri. Usa
+`/media-text detach` o Esc per rimuoverlo prima di inviare. Anche annullare,
+cambiare chat, aprirne una nuova o uscire scarta l’allegato in attesa.
+
+Finché non invii il messaggio, il testo resta nella chat transitoria e
+l’allegato non viene salvato. All’invio, il modello riceve il testo già
+mascherato, delimitato come dato non fidato nel messaggio utente dopo i
+turni precedenti. Da quel momento fa parte della cronologia ordinaria
+della sessione e può raggiungere il provider selezionato per il turno.
+L’azione vale per un solo messaggio e conserva i normali controlli sui tool.
 Le immagini non sono ancora supportate.

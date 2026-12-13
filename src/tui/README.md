@@ -25,9 +25,14 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 
 The human-only audio command `/media-text <file>` appears in menu, help
 and completion when **tools.mediaText.enabled** is true. It uses the normal
-turn cancellation and approval UI. The masked local transcript is shown as
-untrusted data in the current chat, outside the technical event feed and
-saved conversation. [Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
+turn cancellation and approval UI. The menu prefills the composer with the
+command. The masked transcript is shown in the current chat. The slash
+namespace keeps attachment actions alongside transcription without a new
+key binding. `/media-text attach` puts a filename/count label in the composer.
+`/media-text detach` or Esc discards it. Changing chat, stopping or quitting
+also drops it. The orchestrator holds the pending text in memory and emits
+only the composer label. Sending consumes it as part of one user message.
+[Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
 
 ## Entry points
 

@@ -1,6 +1,7 @@
 import { isAbsolute, win32 } from "node:path";
 
-export const MEDIA_TEXT_USAGE = 'Usage: /media-text <file> (quote a path containing spaces, for example "audio/voice note.wav").';
+export const MEDIA_TEXT_USAGE = 'Usage: /media-text <file> (quote a path containing spaces, for example "audio/voice note.wav"), /media-text attach, /media-text detach.';
+export type MediaTextAttachmentCommand = "attach" | "detach";
 
 /** One literal argument. Backslashes are path characters, including inside quotes. */
 export function parseMediaTextPath(raw: string): string | null {

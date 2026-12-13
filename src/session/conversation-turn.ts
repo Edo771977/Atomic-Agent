@@ -1,6 +1,7 @@
 import { knownSecretsFromEnv, maskKnownSecretsDeep, type KnownSecret } from "../error-reporting/secret-detector.js";
 import { splitMentionedFiles } from "../mentions/mention-block.js";
 import { typedArgsOfRendered } from "./rendered-command-texts.js";
+import { splitLocalTranscript } from "../tools/os/media-text/transcript-attachment.js";
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
 import { estimateTokens } from "../prompt/token-budget.js";
 
@@ -182,7 +183,8 @@ export function steeredUserTurn(
 }
 
 function namedPathsField(text: string): { namedPathsText?: string } {
-  const typed = typedArgsOfRendered(text) ?? splitMentionedFiles(text)?.typed;
+  const message = splitLocalTranscript(text)?.typed ?? text;
+  const typed = typedArgsOfRendered(message) ?? splitMentionedFiles(message)?.typed;
   return typed !== undefined ? { namedPathsText: typed } : {};
 }
 

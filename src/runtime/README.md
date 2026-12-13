@@ -23,7 +23,11 @@ Human-only terminal audio transcription shares the owning session's FIFO,
 one-shot approval gate and cancellation. The [runtime consumer](media-text-consumer.ts)
 attests private scratch and model staging, checks the live offline policy,
 looks up already installed engines and returns masked text directly to the
-terminal. The text is kept out of model events, prompts and session storage.
+terminal. The text stays in the terminal until the person attaches and sends
+it in a user message. The ordinary turn stores that one message and projects
+it after the previous turns, with the transcript in the existing untrusted
+fence format. Mention expansion, read scope and approval request extraction
+use the typed portion and give the transcript no authority.
 [Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
 
 ## Entry points

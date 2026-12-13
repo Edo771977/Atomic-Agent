@@ -168,7 +168,7 @@ export function selectMetaBarPlan(
 function leftSlotWidth(state: TuiState): number {
   const outage = state.providerOutage;
   if (outage) return formatProviderOutageParts(outage).head.length;
-  return state.composerNotice?.length ?? 0;
+  return (state.mediaTextAttachmentLabel ?? state.composerNotice)?.length ?? 0;
 }
 
 /**
