@@ -3,6 +3,15 @@
 Status: current
 Owner: src/tui/
 
+`/scenario list|save|trust|replay` are human-only commands behind
+`browser.scenarios.enabled` (default false). The owning session's runtime turn
+service performs the operations. [scenario-private-input.tsx](scenario-private-input.tsx)
+replaces the composer/panel view while a parameter is requested; only prompt
+metadata crosses its subscription port. The answer stays in a local ref and is
+cleared on confirmation/cancellation, never dispatched as an action or remembered
+in composer history. Switching sessions, quitting or stopping cancels the
+operation. [Activation and example](../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
+
 An active workspace-write approval may offer “workspace writes this turn”, using its mouse button or Ctrl+T. Both use the same decision path and only appear when the gate advertises `canTurn`; ordinary typing and other sessions' prompts retain their existing key rules. [Turn-grant contract](../approval/README.md#turn-only-workspace-write-grants).
 
 This area owns terminal interface. Read [AGENTS.md](AGENTS.md) before changing it.

@@ -6,7 +6,7 @@ import { withApprovalPresentation } from "../approval/approval-presentation.js";
 import { readAdmittedFile } from "../tools/read-scope/read-admitted-file.js";
 import { parseScenarioContract, type ScenarioContract } from "../tools/browser/scenario-contract.js";
 import { createScenarioStore, type ScenarioStoreDependencies } from "../tools/browser/scenario-store.js";
-import { createScenarioReplay, type ScenarioReplayDependencies } from "../tools/browser/scenario-replay.js";
+import { createScenarioReplay, SCENARIO_REPLAY_LIMITS, type ScenarioReplayDependencies } from "../tools/browser/scenario-replay.js";
 import type { ToolContext } from "../tools/tool-registry.js";
 
 export interface ScenarioConsumerDependencies extends ScenarioStoreDependencies {
@@ -28,6 +28,15 @@ export interface ScenarioPresentation {
 export interface ScenarioCommandResult { ok: boolean; text: string; untrusted?: true }
 export const SCENARIO_DISABLED = "Scenario replay is disabled. Set browser.scenarios.enabled=true in config.json and restart.";
 const MAX_FILE = 262144;
+function bounded(text: string): string {
+  const marker = "[scenario output truncated]", lines: string[] = []; let bytes = 0;
+  for (const line of text.split("\n")) {
+    const size = Buffer.byteLength(line) + 1;
+    if (bytes + size + Buffer.byteLength(marker) > SCENARIO_REPLAY_LIMITS.outputBytes) { lines.push(marker); break; }
+    lines.push(line); bytes += size;
+  }
+  return lines.join("\n");
+}
 const key = (path: string) => process.platform === "win32" || process.platform === "darwin" ? path.toLowerCase() : path;
 const inside = (root: string, file: string) => isInside(key(root), key(file));
 const refusal = () => Error("Choose an ordinary scenario JSON file inside this project; ask the human to review the file and retry.");
@@ -53,7 +62,8 @@ function sites(scenario: Readonly<ScenarioContract>): string[] {
   }))];
 }
 export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
-  let store: ReturnType<typeof createScenarioStore> | undefined;
+  // Session IDs can be reused by an import/new birth. Trust must not cross it.
+  const stores = new Map<string, { birth: string | undefined; store: ReturnType<typeof createScenarioStore> }>();
   const active = (ctx: ToolContext) => {
     ctx.signal.throwIfAborted();
     if (ctx.incognito || deps.memoryEnabled(ctx) !== true) throw Error("Scenarios require notes memory and a non-incognito session. Choose an ordinary session, enable memory, then retry.");
@@ -99,14 +109,16 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   }
   return {
-    async execute(raw: string, ctx: ToolContext, ui: ScenarioPresentation): Promise<ScenarioCommandResult> {
+    async execute(raw: string, ctx: ToolContext, ui: ScenarioPresentation, sessionBirth?: string): Promise<ScenarioCommandResult> {
       if (!deps.enabled()) return { ok: false, text: SCENARIO_DISABLED };
       let replaying = false;
       try {
         active(ctx);
         const command = parseCommand(raw);
         if (!command) return { ok: false, text: "Usage: /scenario list | save <project-file.json> | trust <name> | replay <name>" };
-        store ??= createScenarioStore(deps);
+        let owned = stores.get(ctx.sessionId);
+        if (!owned || owned.birth !== sessionBirth) { owned = { birth: sessionBirth, store: createScenarioStore(deps) }; stores.set(ctx.sessionId, owned); }
+        const store = owned.store;
         return await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, async () => {
           if (command.verb === "save") {
             const raw = await readInput(command.value, ctx), scenario = parseScenarioContract(raw);
@@ -122,7 +134,7 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
               const entry = await store!.get(name, ctx);
               rows.push(`${name} · ${entry.scenario.steps.length} steps · ${sites(entry.scenario).join(", ")} · ${entry.trusted ? "trusted in this session" : "not trusted"}`);
             }
-            return { ok: true, text: deps.maskOutput(rows.join("\n") || "No saved scenarios. Use /scenario save <project-file.json>.") };
+            return { ok: true, text: bounded(deps.maskOutput(rows.join("\n") || "No saved scenarios. Use /scenario save <project-file.json>.")) };
           }
           const entry = await store!.get(command.value, ctx);
           browserOnly(entry.scenario);
@@ -141,11 +153,13 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
             ...(deps.knownSecrets ? { knownSecrets: deps.knownSecrets } : {}),
             requestParameter: (parameter, signal) => ui.requestParameter({ name: deps.maskOutput(parameter.name), secret: parameter.secret }, signal),
           }).run(command.value, ctx);
-          return { ok: true, text: deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n[Untrusted page view]\n${result.text}`), untrusted: true as const };
+          return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {
         // Replay errors can contain arbitrary page/parameter values. Never echo them.
-        const message = replaying ? "Replay stopped. An action may be partially complete. Ask the human to review the scenario and live page before trying again; no step was retried automatically."
+        const replayReason = ctx.signal.aborted || error instanceof Error && error.message === "Scenario replay cancelled or time limit exceeded."
+          ? "Replay cancelled or its time limit expired." : "Replay stopped because the next step could not be verified or completed.";
+        const message = replaying ? `${replayReason} An action may be partially complete. Ask the human to review the scenario and live page before trying again; no step was retried automatically.`
           : error instanceof Error && /^(Scenarios require|Choose an ordinary|Screen steps|The browser is disabled|Replay requires)/.test(error.message) ? error.message
           : "Scenario operation stopped. Ask the human to review the file, content trust, scope and approvals, then retry. Preserve any corrupt archive and move it to a separate backup with human approval.";
         return { ok: false, text: deps.maskOutput(message) };

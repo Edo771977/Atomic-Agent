@@ -39,6 +39,7 @@ it("uses the session FIFO exactly once, fresh session, scoped browser/events/app
   });
   const result = await createRuntimeTurnService(config, deps).runScenario(row, "list", ui, new AbortController().signal);
   expect(result.ok).toBe(true); expect(execute).toHaveBeenCalledTimes(1); expect(queue).toHaveBeenCalledTimes(1); expect(controller.isBusy(row.id)).toBe(false); expect(deps.state.turnsInFlight.size).toBe(0);
+  expect(execute.mock.calls[0]?.[3]).toBe(row.birthId);
   expect(deps.sessions.sessionStore.releaseTurn).toHaveBeenCalledTimes(1); expect(deps.sessions.turnContext.getStore()).toBeUndefined();
 });
 it("cancels a waiting scenario without dispatch and retains FIFO ownership", async () => {

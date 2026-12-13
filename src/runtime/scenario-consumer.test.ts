@@ -10,7 +10,7 @@ vi.mock("node:fs/promises", () => ({ realpath: io.realpath, lstat: io.lstat }));
 vi.mock("../tools/read-scope/read-admitted-file.js", () => ({ readAdmittedFile: io.read }));
 const factories = vi.hoisted(() => ({ store: vi.fn(), replay: vi.fn() }));
 vi.mock("../tools/browser/scenario-store.js", () => ({ createScenarioStore: factories.store }));
-vi.mock("../tools/browser/scenario-replay.js", () => ({ createScenarioReplay: factories.replay }));
+vi.mock("../tools/browser/scenario-replay.js", () => ({ createScenarioReplay: factories.replay, SCENARIO_REPLAY_LIMITS: { outputBytes: 16384 } }));
 const root = resolve("project with spaces città", "subproject");
 const file = join(root, "flow.json");
 const scenario = () => ({ version: 1, name: "ordinary", createdAt: "2026-12-13T00:00:00.000Z", params: [], steps: [{ kind: "navigate", url: "http://127.0.0.1:1234/" }, { kind: "click", target: { role: "button", name: "Continue" } }] });
@@ -49,12 +49,13 @@ it("imports from a project subfolder with spaces/Unicode, revokes trust, lists m
   expect(factories.replay.mock.calls[0]![0]).toMatchObject({ checkRead: deps.checkRead, dispatchGuard: deps.dispatchGuard, onDispatch: deps.onDispatch, onUntrustedOutput: deps.onUntrustedOutput });
   expect(factories.replay.mock.calls[0]![0]).not.toHaveProperty("screenLinux");
 });
-it.each(["scope", "protected", "symlink", "replaced", "grew", "replaced-during-read", "grew-during-read", "directory", "json", "screen", "oversize", "check"])("save refuses %s with human recovery, then accepts ordinary input", async kind => {
+it.each(["scope", "protected", "symlink", "hardlink", "replaced", "grew", "replaced-during-read", "grew-during-read", "directory", "json", "screen", "oversize", "check"])("save refuses %s with human recovery, then accepts ordinary input", async kind => {
   if (kind === "protected") deps.protectedInputs = () => [file];
   if (kind === "symlink") io.realpath.mockImplementation(async path => path === file ? resolve(root, "..", "outside.json") : path);
   if (kind === "replaced" || kind === "grew") io.lstat.mockResolvedValueOnce(info()).mockResolvedValueOnce(kind === "grew" ? info(1n, 201n) : info(2n));
   if (kind.endsWith("-during-read")) io.read.mockImplementationOnce(async () => { io.lstat.mockResolvedValue(kind === "grew-during-read" ? info(1n, 201n) : info(2n)); return Buffer.from(JSON.stringify(scenario())); });
   if (kind === "directory") io.lstat.mockResolvedValue({ ...info(), isFile: () => false });
+  if (kind === "hardlink") io.lstat.mockResolvedValue({ ...info(), nlink: 2n });
   if (kind === "json") io.read.mockResolvedValue(Buffer.from("{broken"));
   if (kind === "screen") io.read.mockResolvedValue(Buffer.from(JSON.stringify({ ...scenario(), steps: [{ kind: "screen" }] })));
   if (kind === "oversize") io.lstat.mockResolvedValue(info(1n, 262145n));
@@ -83,4 +84,22 @@ it("refuses screen content before trust and browser creation, then permits ordin
 it("masks output and exceptions without echoing external errors, and never retries uncertain actions", async () => {
   run.mockRejectedValueOnce(Error("SECRET_SENTINEL")); const result = await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui());
   expect(result.ok).toBe(false); expect(result.text).toContain("review"); expect(result.text).not.toContain("SECRET_SENTINEL"); expect(run).toHaveBeenCalledTimes(1);
+});
+it("keeps the complete replay presentation, including its metadata, within 16 KiB", async () => {
+  run.mockResolvedValueOnce({ completed: 2, hash: "a".repeat(64), text: Array(2000).fill("ordinary città 界").join("\n"), untrusted: true });
+  const result = await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui());
+  expect(result.ok).toBe(true); expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(16384); expect(result.text).toContain("truncated");
+});
+it("keeps a disabled browser inert, then permits ordinary agent replay", async () => {
+  deps.browserEnabled = () => false; deps.backend = vi.fn(deps.backend);
+  const consumer = createScenarioConsumer(deps); expect((await consumer.execute("replay ordinary", ctx, ui())).ok).toBe(false); expect(deps.backend).not.toHaveBeenCalled();
+  deps.browserEnabled = () => true; expect((await consumer.execute("replay ordinary", ctx, ui())).ok).toBe(true);
+});
+it("does not inherit content trust when a session id is reused by another birth", async () => {
+  const consumer = createScenarioConsumer(deps);
+  await consumer.execute("replay ordinary", ctx, ui(), "birth-one");
+  const freshStore = { ...store, get: vi.fn(async () => ({ scenario: parseScenarioContract(JSON.stringify(scenario()))!, hash: "a".repeat(64), trusted: false })) };
+  factories.store.mockReturnValue(freshStore);
+  const result = await consumer.execute("list", ctx, ui(), "birth-two");
+  expect(result.text).toContain("not trusted"); expect(factories.store).toHaveBeenCalledTimes(2);
 });

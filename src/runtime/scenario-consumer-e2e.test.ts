@@ -11,15 +11,16 @@ import { getConfig, resetConfigCache, USER_CONFIG_DEFAULTS } from "../config/ind
 import { PlaywrightBackend } from "../tools/browser/playwright-backend.js";
 import { approvalRequestPayload } from "../sidecar/approval-payload.js";
 const enabled = process.env.ATOMIC_AGENT_SCENARIO_REPLAY_E2E === "1";
-function processRows(): { pid: number; parent: number }[] {
+type ProcessIdentity = { pid: number; parent: number; birth: string };
+function processRows(): ProcessIdentity[] {
   return process.platform === "win32"
-    ? (JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress"], { encoding: "utf8", windowsHide: true })) as { ProcessId: number; ParentProcessId: number }[]).map(row => ({ pid: row.ProcessId, parent: row.ParentProcessId }))
-    : execFileSync("ps", ["-eo", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent] = line.trim().split(/\s+/).map(Number); return { pid: pid!, parent: parent! }; });
+    ? (JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate | ConvertTo-Json -Compress"], { encoding: "utf8", windowsHide: true })) as { ProcessId: number; ParentProcessId: number; CreationDate: string }[]).map(row => ({ pid: row.ProcessId, parent: row.ParentProcessId, birth: row.CreationDate }))
+    : execFileSync("ps", ["-eo", "pid=,ppid=,lstart="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent, ...birth] = line.trim().split(/\s+/); return { pid: Number(pid), parent: Number(parent), birth: birth.join(" ") }; });
 }
-function processTree(root: number): number[] {
+function processTree(root: number): ProcessIdentity[] {
   const rows = processRows(), owned = new Set([root]); let changed = true;
   while (changed) { changed = false; for (const row of rows) if (owned.has(row.parent) && !owned.has(row.pid)) { owned.add(row.pid); changed = true; } }
-  return [...owned];
+  return rows.filter(row => owned.has(row.pid));
 }
 function allFiles(path: string): string[] { return readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? allFiles(join(path, entry.name)) : entry.isFile() ? [join(path, entry.name)] : []); }
 it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no secret sinks or residual owned processes", async () => {
@@ -35,7 +36,7 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   writeFileSync(join(state, "config.json"), JSON.stringify(config));
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state); vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars")); resetConfigCache();
   const backend = new PlaywrightBackend({ userDataDir: join(root, "agent-browser"), channel: "chrome", headless: true, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
-  let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: number[] = [];
+  let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: ProcessIdentity[] = [];
   try {
     runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
     const active = runtime, session = active.createSession(), signal = new AbortController().signal;
@@ -62,8 +63,9 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
     await new Promise(resolve => setTimeout(resolve, 100));
     // On Windows kill(pid, 0) also succeeds for an exited process whose handle
     // is still open. A fresh OS process inventory measures live processes.
-    const live = new Set(processRows().map(row => row.pid)), residual = owned.filter(pid => live.has(pid));
-    console.info("SCENARIO_E2E " + JSON.stringify({ pageHttp: hits, blockedSpyHttp: spyHits - 1, positiveSpyHttp: spyHits, ownedProcesses: owned.length, residualProcesses: residual.length }));
+    const live = new Map(processRows().map(row => [row.pid, row.birth])), residual = owned.filter(row => live.get(row.pid) === row.birth);
+    const reusedPids = owned.filter(row => live.has(row.pid) && live.get(row.pid) !== row.birth).length;
+    console.info("SCENARIO_E2E " + JSON.stringify({ pageHttp: hits, blockedSpyHttp: spyHits - 1, positiveSpyHttp: spyHits, ownedProcesses: owned.length, residualProcesses: residual.length, reusedPids }));
     try { expect(residual).toEqual([]); } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   }
 }, 30000);

@@ -294,6 +294,7 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
 export class ChatOrchestrator {
   private session: SessionState | null = null;
   private scenarioController: AbortController | null = null;
+  private scenarioSerial = 0;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
     sessionId: string | undefined;
@@ -2797,10 +2798,15 @@ export class ChatOrchestrator {
     // A deferred session needs an ordinary owner row before it can acquire its turn.
     if (!this.runtime.sessionStore.load(session.id)) this.runtime.sessionStore.save(session);
     const controller = new AbortController(); this.scenarioController = controller;
+    const operationId = ++this.scenarioSerial;
+    this.bus.emit({ type: "scenario_operation_started", sessionId: session.id, operationId });
     const present = (text: string) => { if (!controller.signal.aborted && this.session?.id === session.id) this.notify(text); };
     try { const result = await this.runtime.runScenario(session, command, { present, requestParameter }, controller.signal); present(result.text); }
     catch { present("Scenario operation stopped. Ask the human to review the scenario and live page before retrying; no action was retried."); }
-    finally { if (this.scenarioController === controller) this.scenarioController = null; }
+    finally {
+      if (this.scenarioController === controller) this.scenarioController = null;
+      this.bus.emit({ type: "scenario_operation_settled", sessionId: session.id, operationId });
+    }
   }
 
   goalCommand(command: GoalCommand): void {

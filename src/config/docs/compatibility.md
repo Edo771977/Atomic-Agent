@@ -5,6 +5,12 @@ Owner: src/config/
 
 ## Authority
 
+`browser.scenarios.enabled` is additive and unversioned, default `false`, with no
+environment override. An absent block preserves the disabled path; malformed
+blocks or non-boolean values fail validation. Restart after changing it. The
+switch exposes human TUI commands only and grants no content trust, scope or
+browser action approval. [Config tests](../browser-scenarios-config.test.ts).
+
 `USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 81; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
 
 The checked primitive-value snapshots live in [user defaults](user-defaults.md) and [operational/helper defaults](operational-defaults.md). Read only the relevant surface for a defaults change.

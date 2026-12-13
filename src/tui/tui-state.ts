@@ -463,6 +463,8 @@ export interface RewindChoiceState {
 }
 
 export interface TuiState {
+  /** Human scenario activity only; no parameter value or model turn is recorded. */
+  scenarioOperation?: number | null;
   /** Accepted locally; the runtime will echo it once the selected model is ready. */
   pendingModelMessage?: { sessionId: string; text: string } | null;
   session: TuiSessionInfo;

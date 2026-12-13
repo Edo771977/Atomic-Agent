@@ -1546,7 +1546,7 @@ export function createRuntimeTurnService(
           () => turnContext.run({ sessionId: fresh.id, projectFolder: projectFolderOf(fresh) },
             () => runInBrowserScope({ sessionId: fresh.id, attended: true }, async () => {
               try { return await deps.scenarioConsumer!.execute(command,
-                { sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh) }, ui); }
+                { sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh) }, ui, sessionBirthId(fresh)); }
               finally { keepLiveReadTaint(fresh.id); }
             }))));
       } finally {

@@ -3,6 +3,14 @@
 Status: current
 Owner: src/runtime/
 
+Human-only browser scenario commands use [scenario-consumer.ts](scenario-consumer.ts),
+composed with the production scope, egress, taint, approval and Playwright
+dependencies by bootstrap. `runScenario` is a host operation in the existing
+turn service: one FIFO acquisition, fresh session/birth check, native turn mark,
+owning async/browser scopes, cancellation and finally cleanup. It invokes no
+model, recorder or second runtime loop. Its default-off path returns before any
+session/store access. [Consumer contract](../tools/browser/README.md#human-scenario-consumer).
+
 This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) before changing it.
 
 ## Entry points

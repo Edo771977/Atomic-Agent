@@ -39,6 +39,7 @@ it.runIf(process.env.ATOMIC_AGENT_SCENARIO_REPLAY_FS === "1")("native file admis
     if (process.platform === "win32") {
       const script = join(root, "short.vbs"); writeFileSync(script, 'WScript.Echo CreateObject("Scripting.FileSystemObject").GetFolder(WScript.Arguments(0)).ShortPath');
       const short = execFileSync("cscript.exe", ["//Nologo", script, project], { encoding: "utf8", windowsHide: true }).trim();
+      expect(short).toContain("~");
       expect((await command(`save "${join(short, "flow città.json")}"`)).ok).toBe(true);
       const drive = ["R:", "S:", "T:", "U:", "V:", "W:"].find(name => !existsSync(name + "\\")); expect(drive).toBeDefined();
       execFileSync("subst", [drive!, project], { windowsHide: true });
