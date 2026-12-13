@@ -1,4 +1,5 @@
 import { schedulePrivateCacheSweep } from "../sandbox/sandbox-cache-scavenger.js";
+import { createRuntimeScenarioConsumer } from "./composition/runtime-tool-catalog.js";
 import { createMentionFileIndex } from "../mentions/file-index.js";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
@@ -1184,6 +1185,10 @@ export async function createAgentRuntime(
     logger,
   });
   const turnService = createRuntimeTurnService(config, {
+    scenarioApprovals: approvals,
+    scenarioConsumer: createRuntimeScenarioConsumer(config, browserBackend, dangerous, {
+      onDispatch: (name, args, ctx) => sessionReadTaint.noteDispatch(name, args, ctx), dispatchGuard: egressGuard,
+    }),
     turnWriteGrants: approvals.turnWrites,
     sessions: { sessionStore, turnContext, turnRequests, turnPreviousReplies, turnsWithoutQuestions },
     execution: { loop, turnController, steeringInbox, shellJobs, slotManager, llmComplete },
@@ -1416,6 +1421,7 @@ export async function createAgentRuntime(
     discardIncognitoSession: incognitoSessions.discard,
     createEphemeralSession,
     runTurn,
+    runScenario: turnService.runScenario,
     controlGoal,
     projectState: runtimeProject.projectState,
     projectDecision: runtimeProject.projectDecision,

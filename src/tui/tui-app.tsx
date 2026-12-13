@@ -1,4 +1,5 @@
 import type { QueueSnapshot } from "./queue-order.js";
+import { ScenarioPrivatePrompt, type ScenarioPrivateInput } from "./scenario-private-input.js";
 import { ContextChip } from "./context/context-chip.js";
 import { UsageReadout, usageReadoutLabel } from "./context/usage-readout.js";
 import {
@@ -424,6 +425,7 @@ export interface TuiAppCallbacks {
   onCompactionRequested?(verb: "run" | "show", instructions?: string): void;
   /** `/goal …`: act on the open chat's goal (ATO-451). */
   onGoalCommand?(command: import("./commands/goal-command.js").GoalCommand): void;
+  onScenarioCommand?(command: string): void;
   /** `/enhance <text>`: rewrite the draft once and hand it back to the composer. */
   onPromptEnhanceRequested?(draft: string): void;
   /** Idle Esc: stop a running `/enhance` (no-op when none is running). */
@@ -1032,6 +1034,7 @@ export interface TuiAppCallbacks {
 }
 
 export interface TuiAppProps {
+  scenarioInput?: ScenarioPrivateInput;
   translate?: Translator;
   session: TuiSessionInfo;
   bus: TuiEventBus;
@@ -1109,6 +1112,7 @@ const noSearchStatusSubscribe = (): (() => void) => () => {};
 const noSearchStatusVersion = (): number => 0;
 
 export function TuiApp({
+  scenarioInput,
   translate,
   session,
   bus,
@@ -1118,6 +1122,7 @@ export function TuiApp({
   mouse,
   herdrReporter = null,
 }: TuiAppProps): ReactElement {
+  const privatePrompt = useSyncExternalStore(scenarioInput?.subscribe ?? noSearchStatusSubscribe, scenarioInput?.snapshot ?? (() => null));
   const [state, dispatch] = useReducer(
     reduceTuiState,
     { session, initialLayout },
@@ -1516,7 +1521,7 @@ export function TuiApp({
    * write: derived from state, never written from an effect.)
    */
   const composerVisibleRef = useRef(true);
-  composerVisibleRef.current = composerVisible;
+  composerVisibleRef.current = composerVisible && !privatePrompt;
 
   /**
    * Vim mode (ATO-662): the composer's editor keeps this in step so the
@@ -1891,6 +1896,7 @@ export function TuiApp({
   );
 
   useInput((input, key) => {
+    if (scenarioInput?.snapshot()) return;
     const appHandled = handleAppKey(input, key, {
       vimClaimsEsc: state.vimMode && vimClaimsEsc(vimEscClaim.current),
       state,
@@ -1957,7 +1963,7 @@ export function TuiApp({
     (buffer: string) => {
       // Same stale-subscription window as `onEditorChange`: an Enter
       // that arrives while the composer is leaving must not send.
-      if (!composerVisibleRef.current) return;
+      if (!composerVisibleRef.current || scenarioInput?.snapshot()) return;
       // Enter on an open `@` palette picks the path, like Tab; with no
       // match it falls through and sends.
       if (acceptMention()) return;
@@ -1986,7 +1992,7 @@ export function TuiApp({
       // composer is not on screen: its buffer is not reachable then, and
       // a "/" seeded into it would open the slash palette over a panel
       // that owns that key itself.
-      if (!composerVisibleRef.current) return;
+      if (!composerVisibleRef.current || scenarioInput?.snapshot()) return;
       // An edit between two NORMAL Escs makes them two gestures (ATO-662).
       vimLastEscAt.current = null;
       dispatch({ type: "input_changed", value: next });
@@ -2576,6 +2582,9 @@ export function TuiApp({
       fusion={promptBackend.kind === "fusion"}
     />
   );
+
+  // The private parameter view replaces all composer/panel input owners.
+  if (privatePrompt && scenarioInput) return <ScenarioPrivatePrompt key={privatePrompt.id} port={scenarioInput} />;
 
   // Below the floor the app cannot be drawn at all — Ink 7 overlaps a
   // frame taller than the terminal rather than clipping it, so what came

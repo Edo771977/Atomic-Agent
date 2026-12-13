@@ -96,6 +96,11 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
     return Object.freeze({ scenario, hash, trusted });
   };
   return {
+    /** Explicit human import never inherits even an identical previous content decision. */
+    forgetTrust: async (name: string, ctx: ToolContext) => {
+      const snapshot = await load(ctx);
+      trusts.delete(trustKey(snapshot.file, name, ctx));
+    },
     list: async (ctx: ToolContext) => (await load(ctx)).scenarios.map(s => s.name).sort(),
     get,
     save: async (raw: string, ctx: ToolContext) => {

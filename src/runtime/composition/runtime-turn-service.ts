@@ -1,4 +1,5 @@
 import { approvalActors, type ApprovalActors } from "../../approval/approval-actors.js";
+import { SCENARIO_DISABLED, type createScenarioConsumer, type ScenarioPresentation, type ScenarioCommandResult } from "../scenario-consumer.js";
 import { releasePrivacyVault, linkPrivacyVault, pinPrivacyVault, unlinkPrivacyVault, withPrivacyShieldTurn } from "../../privacy/index.js";
 import { SHARED_URL_SEND_SITES } from "../../tools/os/web/url-data-guard.js";
 import { projectFolderOf } from "../../session/project-folder.js";
@@ -92,6 +93,8 @@ export type RuntimeTurnState = ReturnType<typeof prepareRuntimeTurnState>;
 type RuntimeTraces = ReturnType<typeof createRuntimeTraces>;
 
 export interface RuntimeTurnDependencies {
+  scenarioConsumer?: ReturnType<typeof createScenarioConsumer>;
+  scenarioApprovals?: Pick<import("../../approval/approval-gate.js").ApprovalGate, "clearSessionGrants" | "clearUntrustedContent">;
   /** Host grant lifecycle; absent in narrow embedders means no turn write grant can be minted. */
   turnWriteGrants?: import("../../approval/turn-write-grants.js").TurnWriteGrants;
   sessions: {
@@ -1520,7 +1523,42 @@ export function createRuntimeTurnService(
   const runTurn: typeof runTurnInPolicy = (session, userMessage, runOptions) =>
     inSessionPolicy(session, () => runTurnInPolicy(session, userMessage, runOptions));
 
-  return { executeTurn, steer, runTurn, controlGoal: goals.control };
+  /** Human-only operation, with the same FIFO and already-locked body separation as runTurn. */
+  const runScenario = async (session: SessionState, command: string, ui: ScenarioPresentation, signal: AbortSignal): Promise<ScenarioCommandResult> => {
+    // Default off must not load a session, touch a store or construct a browser.
+    if (config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) return { ok: false, text: SCENARIO_DISABLED };
+    return turnController.enqueue({ sessionId: session.id, origin: "tui", signal, run: async () => {
+      signal.throwIfAborted();
+      if (lifecycle.isShutdown() || lifecycle.isStopping?.()) throw Error("Runtime is stopping.");
+      const fresh = sessionStore.load(session.id);
+      if (!fresh || sessionBirthId(fresh) !== sessionBirthId(session) || readFusionWorkerMeta(fresh.metadata) !== null || fresh.metadata?.guest === true) throw Error("Choose an ordinary owning session and retry.");
+      if (!deps.scenarioConsumer) throw Error("Scenario consumer is unavailable; ask the human to restart.");
+      const inFlight = turnsInFlight.begin(signal);
+      let claimed = false;
+      let closeWriteTurn: (() => void) | undefined;
+      try {
+        if (!sessionStore.beginTurn(fresh.id)) throw Error("Session turn could not be acquired; ask the human to retry when it is available.");
+        claimed = true;
+        deps.scenarioApprovals?.clearSessionGrants(fresh.id);
+        deps.scenarioApprovals?.clearUntrustedContent(fresh.id);
+        closeWriteTurn = deps.turnWriteGrants?.begin(fresh.id, fresh.workingDir, signal);
+        return await inSessionPolicy(fresh, () => approvalActors.run({ sessionId: fresh.id, requestedByToken: undefined, steeredByTokens: new Set() },
+          () => turnContext.run({ sessionId: fresh.id, projectFolder: projectFolderOf(fresh) },
+            () => runInBrowserScope({ sessionId: fresh.id, attended: true }, async () => {
+              try { return await deps.scenarioConsumer!.execute(command,
+                { sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh) }, ui); }
+              finally { keepLiveReadTaint(fresh.id); }
+            }))));
+      } finally {
+        try {
+          closeWriteTurn?.();
+          if (claimed) { deps.scenarioApprovals?.clearSessionGrants(fresh.id); sessionStore.releaseTurn(fresh.id, { status: fresh.status, lastError: fresh.lastError }); }
+        }
+        finally { inFlight.end(); }
+      }
+    } });
+  };
+  return { executeTurn, steer, runTurn, runScenario, controlGoal: goals.control };
 }
 
 /**

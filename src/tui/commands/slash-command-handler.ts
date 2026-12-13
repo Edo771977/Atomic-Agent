@@ -31,6 +31,7 @@ export interface SlashDispatchCallbacks {
 }
 
 export interface SlashDispatchResult {
+  readonly scenarioCommand?: string;
   readonly skillInvocation?: { name: string; input: string };
   /** A plugin command: the caller renders its template and sends it as the message. */
   readonly pluginCommandInvocation?: { name: string; args: string };
@@ -488,6 +489,7 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       const instructions = normalizeCompactionInstructions(parsed.args);
       return pureActions([], { compactionVerb: "run", ...(instructions ? { compactionInstructions: instructions } : {}) });
     }
+    case "scenario": return pureActions([], { scenarioCommand: parsed.args });
     case "goal": {
       const goal = parseGoalCommand(parsed.args);
       return goal.kind === "error"

@@ -51,6 +51,8 @@ export const BROWSER_CONNECT_MODES: readonly BrowserConnectMode[] = [
  *   throwaway context (`"context"`) (`../tools/browser/worker-tabs.ts`).
  */
 export interface UserBrowserConfig {
+  /** Human-only saved scenario replay. Disabled by default; restart after changing. */
+  scenarios: { enabled: boolean };
   blockedDomains: string[];
   allowedDomains: string[];
   connect: BrowserConnectMode;
@@ -68,6 +70,7 @@ export interface UserBrowserConfig {
 
 export function createBrowserDefaults(): UserBrowserConfig {
   return {
+    scenarios: { enabled: false },
     blockedDomains: [],
     allowedDomains: [],
     connect: "agent",
@@ -144,7 +147,14 @@ export function parseBrowserConfig(
   readDefaults: () => UserBrowserConfig,
 ): UserBrowserConfig {
   const defaults = readDefaults();
+  const scenarios = raw.scenarios;
+  if (scenarios !== undefined && (!scenarios || typeof scenarios !== "object" || Array.isArray(scenarios))) {
+    throw new ConfigValidationError("browser.scenarios", "expected an object");
+  }
+  const enabled = scenarios === undefined ? defaults.scenarios.enabled : (scenarios as Record<string, unknown>).enabled;
+  if (enabled !== undefined && typeof enabled !== "boolean") throw new ConfigValidationError("browser.scenarios.enabled", "expected a boolean");
   return {
+    scenarios: { enabled: enabled ?? false },
     blockedDomains:
       parseStringArrayOrNull(
         raw.blockedDomains ?? defaults.blockedDomains,

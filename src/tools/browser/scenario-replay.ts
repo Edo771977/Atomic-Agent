@@ -3,7 +3,7 @@ import { createLinuxScreenAdapter, type LinuxScreenDependencies } from "../os/sc
 import { captureLinuxAtspi } from "../os/screen/screen-linux-atspi.js";
 import { withPrivateBrowserInput } from "./browser-private-input.js";
 /** #1691/#1680 sw4: host-only browser/Linux accessibility replay; never registered or checkpointed. */
-import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { ToolRegistry, type ToolContext, type ToolRegistryOptions } from "../tool-registry.js";
 import type { ReadTargetCheck } from "../read-scope/confine-reads.js";
@@ -19,6 +19,8 @@ import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
 
 export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500, parameterInputMs: 300000 });
 export interface ScenarioReplayDependencies {
+  /** Runtime's complete live credential masking catalog, in addition to replay-local values. */
+  knownSecrets?: () => readonly KnownSecret[];
   store: ReturnType<typeof createScenarioStore>;
   /** Explicit host option; read-only Linux snapshots of the live host-selected window. */
   screenLinux?: Omit<LinuxScreenDependencies, "approval">;
@@ -58,6 +60,7 @@ function bounded(text: string): string {
 }
 
 export function createScenarioReplay(deps: ScenarioReplayDependencies) {
+  const hostSecrets = () => [...knownSecretsFromEnv(), ...(deps.knownSecrets?.() ?? [])];
   if (!deps.store || !deps.backend || deps.dangerous?.approvalRequired !== true || !deps.dangerous.approvals ||
       [deps.checkRead, deps.dispatchGuard, deps.onDispatch, deps.onUntrustedOutput, deps.requestParameter].some(fn => typeof fn !== "function")) throw refusal();
   const totalMs = deps.totalMs ?? SCENARIO_REPLAY_LIMITS.totalMs;
@@ -86,7 +89,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
     // This private registry has no beforeInvoke, spill, state effects, trace or
     // memory consumer. All returned parameter values are transient and masked.
     const registry = new ToolRegistry({ onDispatch: deps.onDispatch, dispatchGuard: deps.dispatchGuard, onUntrustedOutput: deps.onUntrustedOutput,
-      knownSecrets: () => [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])] });
+      knownSecrets: () => [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])] });
     const backend = new Proxy({} as PlaywrightBackend, { get(_target, key) {
       const template = Reflect.get(deps.backend, key, deps.backend);
       if (typeof template !== "function") return template;
@@ -106,7 +109,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
     } });
     try {
       return await withApprovalPresentation({ captureMask: () => {
-        const secrets = [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])];
+        const secrets = [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])];
         return text => maskSecrets(text, secrets);
       }, beginWait: beginHumanWait }, () => runInBrowserScope(currentBrowserScope() ?? { sessionId: ctx.sessionId, attended: false }, async () => {
         let initial: Awaited<ReturnType<typeof deps.store.get>>;
@@ -206,7 +209,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           controller.signal.throwIfAborted(); completed++;
         }
         const text = initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
-        return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
+        return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       }));
     } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {

@@ -507,6 +507,10 @@ export const MENU: readonly MenuNode[] = [
     },
   },
   {
+    kind: "action", id: "session.scenario", label: "Saved browser scenarios…", group: "session",
+    slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>", rank: 46.27 },
+  },
+  {
     kind: "action", id: "session.persona", label: "Personas…", group: "session",
     slash: {
       name: "persona",

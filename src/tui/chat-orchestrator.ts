@@ -1,4 +1,5 @@
 import type { ReviewedTurn } from "./skills/command-review.js";
+import { SCENARIO_DISABLED, type ScenarioPresentation } from "../runtime/scenario-consumer.js";
 import type { RewindChoiceConfirmation } from "./tui-state.js";
 import { releasePrivacyVault } from "../privacy/index.js";
 import { projectDecisionOriginRefusal } from "../sandbox/project-decision-origin.js";
@@ -292,6 +293,7 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
  */
 export class ChatOrchestrator {
   private session: SessionState | null = null;
+  private scenarioController: AbortController | null = null;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
     sessionId: string | undefined;
@@ -1282,6 +1284,7 @@ export class ChatOrchestrator {
   }
 
   switchSession(sessionId: string): void {
+    this.scenarioController?.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
     this.cancelSideQuestion();
@@ -1725,6 +1728,7 @@ export class ChatOrchestrator {
   }
 
   newSession(prepared?: SessionState, options: { incognito?: boolean } = {}): void {
+    this.scenarioController?.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
     this.cancelSideQuestion();
@@ -1807,6 +1811,10 @@ export class ChatOrchestrator {
 
   sendMessage(input: QueuedInput): void {
     const text = inputText(input);
+    if (this.scenarioController) {
+      this.bus.emit({ type: "input_changed", value: text });
+      this.notify("A scenario operation is running. Stop it or wait, then send your message."); return;
+    }
     // Sending is the person's answer to the draft; a rewrite landing in
     // the composer after it would be noise.
     this.cancelPromptEnhance();
@@ -2757,6 +2765,7 @@ export class ChatOrchestrator {
    * N of them silently is worse than one line in the transcript.
    */
   abortCurrentTurn(): void {
+    this.scenarioController?.abort();
     this.cancelPromptEnhance();
     if (this.session) this.runtime.cancelSessionCompaction?.(this.session.id);
     const dropped = this.queue.map(inputText);
@@ -2779,6 +2788,21 @@ export class ChatOrchestrator {
   }
 
   /** `/goal …` (ATO-451); the decisions live in `goal/goal-commands.ts`. */
+  async scenarioCommand(command: string, requestParameter: ScenarioPresentation["requestParameter"]): Promise<void> {
+    if (this.quitting) return;
+    if (this.runtime.config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) { this.notify(SCENARIO_DISABLED); return; }
+    if (!this.runtime.runScenario) { this.notify("Scenario commands are unavailable. Restart the application and retry."); return; }
+    if (this.scenarioController || this.currentController || this.session && this.runtime.turnController.isBusy(this.session.id)) { this.notify("A turn is running. Stop it or wait, then retry the scenario command."); return; }
+    const session = this.ensureSession();
+    // A deferred session needs an ordinary owner row before it can acquire its turn.
+    if (!this.runtime.sessionStore.load(session.id)) this.runtime.sessionStore.save(session);
+    const controller = new AbortController(); this.scenarioController = controller;
+    const present = (text: string) => { if (!controller.signal.aborted && this.session?.id === session.id) this.notify(text); };
+    try { const result = await this.runtime.runScenario(session, command, { present, requestParameter }, controller.signal); present(result.text); }
+    catch { present("Scenario operation stopped. Ask the human to review the scenario and live page before retrying; no action was retried."); }
+    finally { if (this.scenarioController === controller) this.scenarioController = null; }
+  }
+
   goalCommand(command: GoalCommand): void {
     if (this.quitting) return;
     const session = this.ensureSession();
@@ -2805,6 +2829,7 @@ export class ChatOrchestrator {
   }
 
   quit(): void {
+    this.scenarioController?.abort();
     if (this.quitting) return;
     this.quitting = true;
     this.closeRewindPicker();
