@@ -86,6 +86,15 @@ sono conteggiate come mutazioni distinte ulteriori. Ogni uccisione contiene fall
 nessun errore di compilazione/import o timeout è contato come uccisione.
 Il [riepilogo delle mutazioni](upstream-import-2026-12-13-night23-mutations.json)
 contiene nomi e test che le uccidono.
+Per riprodurle su un checkout sacrificabile:
+`python docs/reviews/upstream-import-2026-12-13-night23-mutations.py <checkout> <directory-evidenze>`.
+
+Verifiche **simulate**: 2410 passati / 0 falliti / 3 saltati nell'insieme
+config/prompt/consumer (467 prompt); dopo il guard nascita, 36/0 nei test
+interessati. Le suite scenario esistenti hanno 98/0/0: contratto dati/inerzia
+**simulati**, store e browser con fixture native **eseguiti**. Il rapporto
+documentale ha 467/0/0 prompt **simulati**. Lint, import e typecheck dei due
+branch sono **eseguiti**; 659 debiti test invariati e nessun errore nuovo.
 
 Le prove native richiedono `ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1` o
 `ATOMIC_AGENT_SCENARIO_REPLAY_FS=1`; senza gate sono saltate. Usano soltanto
@@ -127,12 +136,14 @@ Stato PR osservato (il proprietario ha unito #588/#589, questa attività nessuna
 | PR | Livello / base | Ordine e CI GitHub reale |
 |---|---|---|
 | #437 | titolo storico senza livello / main | Fuori perimetro. Workflow Test failure; TUI, Self-host e Bubblewrap success. |
+| #590 | [sicurezza] / main | Nucleo media-text inerte comparso durante il lavoro, fuori perimetro. Ramo letto soltanto per merge-tree; nessun codice importato. Snapshot: Test in corso, LSP/Self-host/Bubblewrap success. |
 | #588 | [sicurezza] / main | Ora unita dal proprietario; Test, LSP, Self-host e Bubblewrap success all'head `05b01db956`. |
 | #589 | [doc/test] / main | Ora unita dal proprietario; Test e LSP success, Prompt regression skipped all'head `a60ad1816d`. |
-| Consumer notte 23 | [sicurezza] / main diretta | Dopo i prerequisiti ora uniti. Stato CI dopo push riportato nell'evidenza e nella PR. |
+| #591 consumer notte 23 | [sicurezza] / main diretta | Dopo i prerequisiti ora uniti. Pubblicata in bozza durante la stabilità finale; snapshot: Test in corso, LSP/Self-host/Bubblewrap/TUI success. Stato CI dopo push nell'evidenza e nella PR. |
 | Rapporto notte 23 | [doc/test] / main diretta | Report e ledger indipendenti dal codice della proposta. Ordine di revisione: consumer, poi rapporto; nessuna PR impilata. |
 
-`git merge-tree --write-tree` **eseguito**: pulito con main, #588 e #589. Con
+`git merge-tree --write-tree` **eseguito**: pulito con main (che include #588/#589)
+e con #590; pulito anche tra le due PR proprie. Con
 #437 restano i tre conflitti del controllo main/#437:
 `docs/user/upstream-2026-11-triage.md`, `src/agent/agent-loop.ts`,
 `src/tui/tui-command.ts`. Compatibilità globale con #437 non dichiarata; nessun

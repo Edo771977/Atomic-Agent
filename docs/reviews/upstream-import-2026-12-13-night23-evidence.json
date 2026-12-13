@@ -156,7 +156,7 @@
   "nativeIdentitySeries": {
     "type": "eseguita",
     "requested": 20,
-    "completed": 3,
+    "completed": 9,
     "results": [
       {
         "repetition": 1,
@@ -192,6 +192,102 @@
       },
       {
         "repetition": 3,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 4,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 5,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 6,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 7,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 8,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 9,
         "type": "eseguita",
         "passed": 2,
         "failed": 0,
@@ -320,8 +416,111 @@
     }
   },
   "githubAfterPublish": {
-    "type": "non eseguita",
-    "status": "not-pushed-yet"
+    "type": "eseguita",
+    "observedUTC": "2026-12-13 09:20:23 UTC",
+    "prs": {
+      "590": {
+        "head": "85888fc97930515ab3979b02aaaca250b9dc26e6",
+        "workflows": [
+          {
+            "id": 49089872007,
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 1439,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089872007/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089872007/logs",
+            "workflow_id": 416956835
+          },
+          {
+            "id": 49089871920,
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 41,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089871920/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089871920/logs",
+            "workflow_id": 448892622
+          },
+          {
+            "id": 49089872003,
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 396,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089872003/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089872003/logs",
+            "workflow_id": 436849715
+          },
+          {
+            "id": 49089871924,
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 430,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089871924/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49089871924/logs",
+            "workflow_id": 428375651
+          }
+        ]
+      },
+      "591": {
+        "head": "b9c07f2c06b06e2be94e5ac0d748866c2460c18f",
+        "draft": true,
+        "workflows": [
+          {
+            "id": 49091803723,
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 42,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803723/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803723/logs",
+            "workflow_id": 448892622
+          },
+          {
+            "id": 49091803751,
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 1440,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803751/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803751/logs",
+            "workflow_id": 416956835
+          },
+          {
+            "id": 49091803727,
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 397,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803727/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803727/logs",
+            "workflow_id": 436849715
+          },
+          {
+            "id": 49091803771,
+            "name": "TUI (real terminal)",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 401,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803771/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803771/logs",
+            "workflow_id": 421107151
+          },
+          {
+            "id": 49091803753,
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 431,
+            "jobs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803753/jobs",
+            "logs_url": "https://api.github.com/repos/Edo771977/Atomic-Agent/actions/runs/49091803753/logs",
+            "workflow_id": 428375651
+          }
+        ]
+      }
+    }
   },
   "mergedByThisChat": false,
   "prerequisites": {
