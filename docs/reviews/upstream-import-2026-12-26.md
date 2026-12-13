@@ -127,19 +127,25 @@ nell'[evidenza](upstream-import-2026-12-13-night22-evidence.json).
 
 ## PR aperte e CI GitHub reale
 
-Snapshot **eseguita** alle **2026-12-13T07:34:37.894668+00:00**, con head immutabili conservati
-nell'evidenza. Una CI in corso non viene chiamata passata.
+Snapshot **eseguita dopo il push** alle **2026-12-13T07:38:44.174702+00:00**, con head
+immutabili conservati nell'evidenza. Una CI in corso non viene chiamata passata.
 
 | PR | Livello / base | Stato reale osservato |
 |---|---|---|
-| [#587](https://github.com/Edo771977/Atomic-Agent/pull/587) | [doc/test], main | Aperta; Test in corso: default install, Windows core, W10.2 skipped/native_tools in progress. 11 check già success, zero failure osservate. LSP native-linux, renderer namespace, Bubblewrap, Self-host e gli altri Test completati sono success. |
-| [#588](https://github.com/Edo771977/Atomic-Agent/pull/588) | [sicurezza], main | Aperta; renderer namespace success, altri 14 check in progress al momento della lettura. |
-| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | titolo storico senza livello; [sicurezza] prudenziale, main | Aperta; Windows core reliability failure, gli altri 14 check success. Branch fuori perimetro e intatto. |
+| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | titolo storico senza livello; [sicurezza] prudenziale, main | Aperta; 1 failure, 14 success; fallimento: Windows core reliability. Head `56ab053911`. |
+| [#587](https://github.com/Edo771977/Atomic-Agent/pull/587) | [doc/test], main | Aperta; 3 in_progress, 12 success; zero failure osservate. Head `d4aace56cf`. |
+| [#588](https://github.com/Edo771977/Atomic-Agent/pull/588) | [sicurezza], main | Aperta; 5 in_progress, 10 success; zero failure osservate. Head `05b01db956`. |
+| [#589](https://github.com/Edo771977/Atomic-Agent/pull/589) | [doc/test], main | Aperta; 10 in_progress; zero failure osservate. Head `580a4694a3`. |
 
-Ordine proposto: **#587 → #588 → PR documentale di questa consegna**.
-È un ordine di revisione/ledger, non una base impilata: le nuove PR partono
-entrambe da main. #437 resta fuori dalla sequenza. Numero e CI del rapporto
-dopo push vengono riportati nella sua descrizione e nella snapshot successiva.
+#589 è la PR documentale di questa consegna. Questa snapshot certifica lo stato
+osservato del suo head indicato, prima del commit che registra la snapshot stessa;
+la descrizione della PR riporta anche lo stato del successivo head finale.
+Non si trasferisce un successo CI da un commit a un altro. I check non ancora
+apparsi in una prima lettura non vengono chiamati passati.
+
+Ordine proposto: **#587 → #588 → #589**. È un ordine di revisione/ledger,
+non una base impilata: le nuove PR partono entrambe da main. #437 resta fuori
+dalla sequenza. Nessuna PR viene unita da questa chat.
 
 ## D — ledger coordinato con #587
 
