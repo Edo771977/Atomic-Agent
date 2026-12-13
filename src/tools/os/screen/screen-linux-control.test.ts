@@ -117,14 +117,14 @@ it.each(["identity throws", "selection throws", "invocation false", "identity ch
   deps.identity = async () => "ordinary"; deps.target = () => ({ ...target }); deps.invoke = vi.fn(async () => true);
   expect((await createLinuxScreenControl(deps).click(element, ctx)).completion).toBe("completed");
 });
-it.each(labelCases.refused)("refuses sensitive Unicode/multilingual label %s and accepts Salva", async name => {
+it.each([...labelCases.refused, ...labelCases.cjk.refused])("refuses sensitive Unicode/multilingual label %s and accepts Salva", async name => {
   deps.inspect = async () => ({ ...observation, name });
   await expect(createLinuxScreenControl(deps).click({ ...element, name }, ctx)).rejects.toThrow(/human/i);
   expect(requests).toEqual([]); expect(deps.invoke).not.toHaveBeenCalled();
   deps.inspect = async () => ({ ...observation, name: "Salva" });
   expect((await createLinuxScreenControl(deps).click({ ...element, name: "Salva" }, ctx)).completion).toBe("completed");
 });
-it.each(labelCases.ordinary)("keeps ordinary Unicode label %s accepted", async name => {
+it.each([...labelCases.ordinary, ...labelCases.cjk.ordinary])("keeps ordinary Unicode label %s accepted", async name => {
   deps.inspect = async () => ({ ...observation, name });
   expect((await createLinuxScreenControl(deps).click({ ...element, name }, ctx)).completion).toBe("completed");
 });

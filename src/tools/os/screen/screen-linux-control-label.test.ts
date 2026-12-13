@@ -33,7 +33,7 @@ function inspect(name: string) {
   return spawnSync(process.platform === "win32" ? "python" : "/usr/bin/python3", ["-I", "-X", "utf8", "-c", setup + "\nexec(" + JSON.stringify(ATSPI_CONTROL_SCRIPT) + ")", JSON.stringify({ pid: 12345, window: 0, path: [], mode: "inspect" })], { input: JSON.stringify({ name }), encoding: "utf8", timeout: 5000, windowsHide: true });
 }
 const cases = [...labelCases.refused.map(name => [name, true] as const), ...labelCases.ordinary.map(name => [name, false] as const)];
-it.each(cases)("matches host/Python policy for %s (sensitive=%s)", (name, expected) => {
+function checkPolicy(name: string, expected: boolean) {
   const result = inspect(name); expect(result.error).toBeUndefined();
   const hostRefused = linuxControlSensitiveLabel(name), pythonRefused = result.status !== 0;
   expect.soft(hostRefused).toBe(expected); expect.soft(pythonRefused).toBe(expected);
@@ -44,4 +44,11 @@ it.each(cases)("matches host/Python policy for %s (sensitive=%s)", (name, expect
   } else {
     expect(result.status, result.stderr).toBe(0); expect(JSON.parse(result.stdout).name).toBe(name);
   }
+}
+it.each(cases)("matches host/Python policy for %s (sensitive=%s)", checkPolicy);
+const cjkCases = [...labelCases.cjk.refused.map(name => [name, true] as const), ...labelCases.cjk.ordinary.map(name => [name, false] as const)];
+it.each(cjkCases)("matches host CJK policy for %s (sensitive=%s)", (name, expected) => {
+  expect(linuxControlSensitiveLabel(name)).toBe(expected);
 });
+// New real subprocess checks are opt-in. GI and /proc remain simulated.
+it.runIf(process.env.ATOMIC_AGENT_TEST_LINUX_CONTROL_HELPER === "1").each(cjkCases)("matches opt-in Python CJK policy for %s (sensitive=%s)", checkPolicy);
