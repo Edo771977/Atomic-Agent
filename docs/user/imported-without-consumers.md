@@ -3,9 +3,9 @@
 Status: current
 Owner: docs/user/
 
-Checked against main `179e99ea02` on **12 December 2026**. An API or simulated
-contract in the repository does not expose a production feature. This inventory
-records future owner decisions; it enables nothing. Existing model-callable LSP,
+Updated on **13 December 2026**. An API or simulated contract alone does not
+expose a production feature. This inventory separates the reviewed browser
+opt-in from APIs still awaiting a production hook; it enables nothing. Existing model-callable LSP,
 app storage and Linux app previews are described in [local opt-ins](local-opt-in-tools.md).
 
 | Imported surface | Existing opt-in / future option | Missing production hook | Approval needed before exposure |
