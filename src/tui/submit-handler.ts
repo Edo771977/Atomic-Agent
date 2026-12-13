@@ -522,6 +522,7 @@ export function runSlashCommand(
   if (result.teamPicker) callbacks.onTeamPickerRequested?.(result.teamPicker);
   if (result.projectView) callbacks.onProjectViewRequested?.();
   if (result.goalCommand) callbacks.onGoalCommand?.(result.goalCommand);
+  if (result.scenarioCommand !== undefined) callbacks.onScenarioCommand?.(result.scenarioCommand);
   if (result.enhancePromptText !== undefined) {
     callbacks.onPromptEnhanceRequested?.(result.enhancePromptText);
   }

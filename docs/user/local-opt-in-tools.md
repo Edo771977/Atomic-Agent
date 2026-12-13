@@ -3,15 +3,15 @@
 Status: current
 Owner: docs/user/
 
-This guide describes merged main at b0e84115a4, checked on 11 December 2026.
-An open pull request does not enable a feature. Host APIs below require an embedding
+This guide describes the source tree, updated on 13 December 2026.
+An open pull request does not enable a feature in an installed build. Host APIs below require an embedding
 application to supply its live approval, scope, cancellation and ownership dependencies.
 
 | Feature | How it is enabled on main | Approval and platform limits |
 |---|---|---|
 | Read-only LSP, os.code.lsp | tools.lsp.enabled=true; default false. Restart to rebuild registration/catalog. | Isolated launch asks explicit one-shot trust_config for the resolved binary/project. Model-callable isolated lifecycle is Linux/Bubblewrap only; Windows/macOS refuse. |
 | Linux accessibility elements | Host calls createLinuxScreenAdapter with enabled:true; absent/false is inert. No config key or model tool. | Linux AT-SPI/GI, session accessibility bus and host-selected process/window are required. Every capture asks human one-shot screen_capture at every level. No input or screenshot. |
-| Scenario replay | Host constructs createScenarioReplay and explicitly calls run; no runtime switch, catalog entry or UI. | Content-specific trust plus each step's live scope/egress/approval. Browser steps require agent-owned Chromium. The host can opt into Linux read-only screen steps with screenLinux.enabled; each capture asks again. |
+| Scenario replay | `browser.scenarios.enabled=true`; default false. Restart, then use the human TUI commands below. No model tool or sidecar endpoint. | Notes memory must be enabled and the session ordinary (non-incognito). Exact-content, session-only trust does not approve actions: each sensitive step keeps the live browser approval funnel, including browser_secret for passwords/payments. Agent-owned Chromium only. |
 | Local app tools | tools.apps.enabled=true; default false. Restart. Registers app.list/read/create/update/delete. | Requires notes memory enabled and non-incognito state; reads keep scope/protected-input checks, mutations keep write/Trash funnel. Fusion workers and unreviewed runtime continuations do not receive app tools. Restrictive headless allowlists require exact names. |
 | Local app preview | Sidecar app_open for the owning active session, after app enable/restart. | Explicit one-shot trust_config for opening; only Linux Chromium in verified Bubblewrap network isolation, CDP pipe, restrictive CSP, no runtime bridge. Windows/macOS and unverifiable isolation refuse with a human retry path. |
 
@@ -43,13 +43,62 @@ existing interpreter/import limits, and Windows/macOS legacy server reads still
 lack this OS boundary. URI filtering and masking do not prove text provenance.
 Keep those diagnostics off when that confidentiality boundary is required.
 
-Scenario parameters have no saved defaults and are requested at each use. Secret
-parameters enter the replay's central masking scope, including approvals and their
-projections. Trust changes with saved content. Browser replay uses a temporary
-logged-out context and excludes uploads, downloads and screenshots. Linux screen
-steps read elements only; they do not record captures or create durable memory.
-On this main revision, even a screen-only replay still checks browser ownership
-and userProfile; the small correction is proposed in PR #566.
+## Browser scenarios in the TUI
+
+Save `{"browser":{"scenarios":{"enabled":true}}}` in your config and restart.
+With the option off, these commands explain how to enable it without reading or
+writing a scenario or starting the browser.
+
+| Command | What it does |
+|---|---|
+| `/scenario list` | Names, step counts, sites and trust in this session. |
+| `/scenario save "examples/check-project.json"` | Imports a bounded regular UTF-8 JSON file from this project, with scope/protected-input, link and identity checks. Saving asks through the existing write gate and always leaves the imported content untrusted. |
+| `/scenario trust check-project` | Shows the digest and exact saved steps for one explicit content decision in this session. Changed content, another session or a restart needs fresh trust. |
+| `/scenario replay check-project` | Shows name, digest, steps, project and sites; asks for content trust if needed, then runs under the session's turn lock and cancellation. |
+
+For example, create the following file for your own local test application:
+
+```json
+{
+  "version": 1,
+  "name": "check-project",
+  "createdAt": "2026-12-13T00:00:00.000Z",
+  "params": [],
+  "steps": [
+    { "kind": "navigate", "url": "http://127.0.0.1:8000/" },
+    { "kind": "click", "target": { "role": "button", "name": "Continue" } }
+  ]
+}
+```
+
+Parameters have no saved defaults. Each use opens a private TUI screen whose
+input is hidden and never enters composer history or the input event bus.
+Enter confirms; Esc cancels. Only secret parameters are masked throughout the
+replay, including results, trace, logs and approval projections. A non-secret
+parameter can appear in the page view, dispatched tool trace and approval preview;
+mark private values as secret. Every sensitive browser step asks the human even
+at level 5, with smart approval enabled or a previous session grant. No inference
+reviews or approves replay steps. Use the normal Esc-then-1 stop confirmation,
+Ctrl+C or `/abort` to stop a running replay;
+switching chats or quitting also cancels it. After a denial or uncertain result,
+review the scenario and live page before trying again: no step is retried
+automatically. The operation has isolated grants and denials: its decisions expire
+when it ends, and the session permissions that preceded it return unchanged.
+An explicit session/global revocation during the operation takes precedence over
+restoration. The separate content trust remains session-local. The exact agent archive is read
+without a project-scope question; other state paths keep the normal guards.
+With the option off, the menu and palette match the default interface and a skill
+or plugin named `scenario` keeps its command. A new chat stays in memory across
+scenario commands, retaining the same content trust; no chat row or trace is
+created just for these commands. Copies and deleted session births are refused.
+
+The result reports completed steps and a masked, explicitly untrusted page view.
+The browser uses a temporary logged-out context. This consumer has no recorder,
+screen steps, uploads, downloads, screenshots, model tool or sidecar endpoint.
+The fixed ceilings are 200 steps, 60 seconds of execution, 16 KiB returned page
+text (including presentation metadata) and five minutes for replay human input. A changing page can still invalidate a
+previous inspection, and a partially performed action is not rolled back.
+The #555 limit remains: HTTP guards do not guarantee zero TCP or TLS/SNI traffic.
 
 The Linux element adapter omits sensitive/password values, masks complete names and
 values, and enforces a 5-second helper budget, 64 KiB envelope, 2,000 visited nodes,

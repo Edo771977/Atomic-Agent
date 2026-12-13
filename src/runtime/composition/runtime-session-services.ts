@@ -1,3 +1,4 @@
+import { sessionBirthId } from "../../session/session-state.js";
 import { SHARED_URL_SEND_SITES } from "../../tools/os/web/url-data-guard.js";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -213,6 +214,11 @@ export function createRuntimeSessionFactories(
   sessionStore: Pick<SessionStore, "save"> & Partial<Pick<SessionStore, "newIncognitoMark">>,
   ensureRecorder: ReturnType<typeof createRuntimeTraces>["ensureRecorder"],
 ) {
+  const deferred = new WeakMap<SessionState, { id: string; birth: string }>();
+  const ownsDeferredSession = (state: SessionState): boolean => {
+    const born = deferred.get(state);
+    return born !== undefined && born.id === state.id && born.birth === sessionBirthId(state) && state.turns.length === 0 && state.turnCount === 0;
+  };
   const createSession = (
     input: { metadata?: Record<string, unknown>; persist?: boolean; incognito?: boolean; workingDir?: string } = {},
   ): SessionState => {
@@ -234,7 +240,7 @@ export function createRuntimeSessionFactories(
     // Deferred: the first turn writes the row and opens the recorder, so
     // an allocation nobody speaks to leaves nothing behind — neither a
     // row nor a trace file. See `AgentRuntime.createSession`.
-    if (input.persist === false) return state;
+    if (input.persist === false) { deferred.set(state, { id: state.id, birth: sessionBirthId(state) }); return state; }
     sessionStore.save(state);
     ensureRecorder(state);
     return state;
@@ -260,5 +266,5 @@ export function createRuntimeSessionFactories(
     };
   };
 
-  return { createSession, createEphemeralSession };
+  return { createSession, createEphemeralSession, ownsDeferredSession };
 }

@@ -3,6 +3,60 @@
 Status: current
 Owner: src/tools/browser/
 
+## Human scenario consumer
+
+`browser.scenarios.enabled` defaults to false. The human TUI commands
+`/scenario list|save|trust|replay` compose [scenario-consumer.ts](../../runtime/scenario-consumer.ts)
+through bootstrap's runtime tool composition and the existing per-session
+TurnController. There is no model-callable tool, prompt descriptor or new sidecar
+endpoint. Disabled commands do not inspect a session/store or start the browser.
+The contract parser's inert `SCENARIO_CAPABILITY` is unchanged; it is not the
+consumer's opt-in switch.
+
+The consumer reads a project JSON file via canonical regular-file admission and a
+bounded descriptor, rechecking identity around read approval and I/O. Both scope
+and protected-input checks apply; aliases into the project remain usable, while
+links escaping it refuse. `store.save` owns the write decision, and `forgetTrust`
+removes the imported name's previous session/content decision even for identical
+content. Trust previews show the canonical digest and steps through central
+masking. Store privacy checks receive the actual session context.
+
+The private replay registry receives the runtime's real read check, egress guard,
+read-taint dispatch callback, untrusted-output callback, approval gate, live
+credential masking catalog and agent-owned Playwright backend. Parameters enter
+a private Ink view, with no saved default, composer history or input event-bus
+sink. Secret parameters are masked in results, trace, logs and approvals;
+non-secret parameters may appear in tool traces, page output and approval previews.
+The turn owns cancellation, saved-session marking, read-taint and cleanup; replay
+steps call no inference and do not recursively enqueue executeTurn.
+Prior session grants, read roots, write-turn receipts and denials are suspended
+under the FIFO and restored on every exit, unless explicitly revoked in the
+meantime (for example by leaving the chat). Operation-local decisions are discarded.
+Only this consumer scopes browser approval requests as askEveryLevel/oneShot:
+levels, smart review and session grants cannot approve sensitive replay steps.
+Ordinary admitted navigation adds no question; standalone replay is unchanged.
+Factory-owned deferred chats keep their actual object/id/birth in memory, under
+the same FIFO and signal, without creating a row or trace. A store tombstone,
+changed birth or copied object cannot authorize this path. Saved chats retain
+the native database turn mark. Privacy and read-taint use the actual session.
+The store's exact fixed archive path skips only project read scope, retaining
+state-secret checks and the store's protected-input and identity guards; no state
+directory root is granted. Content trust stays separate and session-local.
+No `screenLinux` dependency is passed: screen steps are refused before trust or browser startup.
+
+The replay retains the fixed 200-step/60-second/16-KiB/five-minute input ceilings.
+Returned page text is masked and explicitly untrusted. A live page can change
+between inspections; unique semantic targets reduce but do not remove that risk.
+Actions are not rolled back and uncertain steps are never automatically retried.
+The #555 HTTP/TCP/SNI limit below still applies. [User commands and ordinary JSON
+example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
+
+New native tests require `ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1` (Chromium, local
+servers, real runtime) or `ATOMIC_AGENT_SCENARIO_REPLAY_FS=1` (file/alias fixtures).
+The default consumer, turn, replay-policy, private-input and sidecar-projection
+checks use fixtures/mocks and are **simulated**. Native test evidence is reported
+separately; an opt-in variable is never a product enable switch.
+
 The [night 17 destination evidence](../../../docs/reviews/upstream-import-2026-12-12-night17-browser.md)
 extends #568 with exact-spy NetLog dependencies and twenty native repetitions per
 platform. Blocked iframe TCP persists with and without targeted prediction flags;
@@ -242,7 +296,7 @@ Its debug/snapshot masking catalog includes short secrets and encoded forms,
 without registering any replay value in the process-wide secret registry.
 Closing the replay context releases its values and pages; unrelated sessions,
 their logs and normal browser context remain unchanged. No transcript, trace,
-durable memory or screenshot receives the values.
+durable memory or screenshot receives these secret values.
 
 The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
 is supported as a native local file only: the existing URL decoder, read/input guard,

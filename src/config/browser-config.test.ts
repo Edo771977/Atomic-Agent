@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { USER_CONFIG_DEFAULTS, parseUserConfigFile } from "./config-schema.js";
 import { cdpUrlProblem } from "./browser-config.js";
 
-const CONNECT_DEFAULTS = { connect: "agent", cdpUrl: null, userDataDir: null, headless: "auto", profile: "agent", maxTabs: 8, workerIsolation: "tabs" };
+const CONNECT_DEFAULTS = { scenarios: { enabled: false }, connect: "agent", cdpUrl: null, userDataDir: null, headless: "auto", profile: "agent", maxTabs: 8, workerIsolation: "tabs" };
 
 describe("browser block in config.json", () => {
   it("defaults to empty domain lists, so an older file blocks and gates nothing", () => {

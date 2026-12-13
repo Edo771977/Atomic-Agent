@@ -1,7 +1,7 @@
 import fuzzysort from "fuzzysort";
 
 import {
-  MENU,
+  visibleMenu,
   MENU_GROUP_LABELS,
   MENU_GROUP_ORDER,
   menuChildren,
@@ -97,7 +97,7 @@ function searchRows(state: TuiState, query: string): readonly MenuRow[] {
   // Submenus are excluded: "open the Manage submenu" is a browsing move, and
   // a search that already found `Privacy` should offer Privacy, not the
   // folder it happens to sit in.
-  const candidates = MENU.filter((node) => node.kind !== "submenu");
+  const candidates = visibleMenu().filter((node) => node.kind !== "submenu");
   const scored = candidates
     .map((node, idx) => {
       const haystacks = [node.label, node.slash?.name ?? "", crumbFor(node)];

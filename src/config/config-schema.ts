@@ -237,6 +237,8 @@ export interface AtomicAgentConfig {
   };
   agent: RuntimeAgentConfig;
   browser: {
+    /** Human-only scenario commands; absent/false preserves the existing runtime. */
+    scenarios?: { enabled: boolean };
     /**
      * Master switch for the interactive `browser.*` tool surface. When
      * `false`, every `browser.*` descriptor is dropped from the stable

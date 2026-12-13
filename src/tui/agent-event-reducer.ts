@@ -200,9 +200,16 @@ export function reduceTuiState(state: TuiState, action: TuiAction): TuiState {
           : {}),
         ...(action.action ? { action: action.action } : {}),
       });
+    case "scenario_operation_started":
+      if (action.sessionId !== state.session.sessionId) return state;
+      return { ...state, scenarioOperation: action.operationId, status: "running", runStartedAt: Date.now(), aborting: false, abortArmed: false };
+    case "scenario_operation_settled":
+      if (action.sessionId !== state.session.sessionId || state.scenarioOperation !== action.operationId) return state;
+      return { ...state, scenarioOperation: null, status: "idle", runStartedAt: null, pendingApproval: null, approvalPathDraft: null, approvalPreviewPage: null, aborting: false, abortArmed: false };
     case "session_created":
       return {
         ...state,
+        scenarioOperation: null,
         nextStepSuggestion: null,
         session: { ...state.session, sessionId: action.sessionId },
         // A different thread has a different window fill. Carrying the
@@ -613,6 +620,7 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
     case "turn_started":
       return {
         ...state,
+        scenarioOperation: null,
         // A suggestion is about the turn that ended, never the next one.
         nextStepSuggestion: null,
         status: "running",

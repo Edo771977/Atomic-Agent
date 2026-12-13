@@ -1,3 +1,4 @@
+import { requiresExplicitBrowserApproval } from "./explicit-browser-approval.js";
 import { approvalText, hasApprovalPresentation, currentApprovalPresentation, rememberApprovalPresentation, exposedApprovalRequest, redactApprovalValue } from "./approval-presentation.js";
 import { TurnWriteGrants, isTurnWriteTool, canonicalTurnWritePath } from "./turn-write-grants.js";
 import { approvalActors } from "./approval-actors.js";
@@ -423,6 +424,27 @@ interface PendingEntry {
  * (see `request` / `resolve`).
  */
 export class ApprovalGate {
+  private readonly isolationBoundaries = new Map<string, Set<{ revoked: boolean }>>();
+  /** Under the owning session FIFO, hide prior grants/denials and restore their exact entries. */
+  isolateSessionGrants(sessionId: string): () => void {
+    const boundary = { revoked: false }, boundaries = this.isolationBoundaries.get(sessionId) ?? new Set<{ revoked: boolean }>();
+    boundaries.add(boundary); this.isolationBoundaries.set(sessionId, boundaries);
+    const detach = <T>(map: Map<string, T>) => {
+      const had = map.has(sessionId), value = map.get(sessionId);
+      map.delete(sessionId);
+      return (restoreOriginal = true) => { map.delete(sessionId); if (restoreOriginal && had) map.set(sessionId, value!); };
+    };
+    const restore = [detach(this.grantsBySession), detach(this.declinedBySession), detach(this.unavailableBySession),
+      detach(this.declinedParentBySession), detach(this.taintParentBySession), detach(this.verifyPageFoldersBySession),
+      detach(this.verifyPageOffersBySession), this.readScopeGrants.isolate(sessionId), this.turnWrites.isolate(sessionId)];
+    let closed = false;
+    return () => {
+      if (closed) return; closed = true;
+      boundaries.delete(boundary); if (boundaries.size === 0) this.isolationBoundaries.delete(sessionId);
+      for (const putBack of restore.reverse()) putBack(!boundary.revoked);
+    };
+  }
+
   readonly turnWrites = new TurnWriteGrants();
   canGrantTurn(request: ApprovalRequest): boolean {
     return this.policiesBySession.get(request.sessionId)?.onPrompt !== "refuse" &&
@@ -768,6 +790,10 @@ export class ApprovalGate {
    * worker's links to its parent (`followDeclined`, `followTaint`), go with them.
    */
   clearSessionGrants(sessionId?: string): void {
+    // A human switch/reset during a host operation must also revoke its snapshot.
+    for (const [id, boundaries] of this.isolationBoundaries) if (sessionId === undefined || sessionId === id) {
+      for (const boundary of boundaries) boundary.revoked = true;
+    }
     this.turnWrites.revoke(sessionId);
     if (sessionId === undefined) this.pendingGrantContexts = new WeakMap();
     else for (const entry of this.pending.values()) {
@@ -825,6 +851,10 @@ export class ApprovalGate {
     params: Omit<ApprovalRequest, "approvalId"> & { approvalId?: string },
     { signal, requireExplicitDecision }: { signal?: AbortSignal; requireExplicitDecision?: boolean } = {},
   ): Promise<ApprovalDecision> {
+    if (requiresExplicitBrowserApproval(params.tool, params.category)) {
+      params = { ...params, askEveryLevel: true, oneShot: true };
+      requireExplicitDecision = true;
+    }
     const presentation = currentApprovalPresentation();
     if (!presentation) return this.requestInternal(params, { signal, requireExplicitDecision });
     const mask = presentation.captureMask();

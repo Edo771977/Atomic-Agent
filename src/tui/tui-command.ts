@@ -16,6 +16,7 @@ import {
   managedPortsOf,
 } from "../llm/describe-llama-health-failure.js";
 import { createAgentRuntime, type AgentRuntime } from "../runtime/bootstrap.js";
+import { createScenarioPrivateInput } from "./scenario-private-input.js";
 import { getAppVersion } from "../version.js";
 import type { TuiAction } from "./tui-action.js";
 import type { LogRecord, LogSink } from "../tracing/structured-logger.js";
@@ -552,11 +553,13 @@ export async function tuiCommand(args: string[]): Promise<number> {
     source: (id) => runtime.sessionStore.listSearchableChatLines(id),
   });
   const personaConsent = composeTuiPersonaConsent();
+  const scenarioInput = createScenarioPrivateInput();
   const ink = render(
     React.createElement(TuiApp, {
       translate,
       session: sessionInfo,
       bus,
+      scenarioInput,
       ...(initialLayout ? { initialLayout } : {}),
       ...(herdrReporter ? { herdrReporter } : {}),
       callbacks: {
@@ -648,6 +651,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onTeamPickerRequested: (role) => { orchestrator.openTeamPicker(role); },
         onProjectViewRequested: () => { orchestrator.openProjectView(); },
         onGoalCommand: (command) => orchestrator.goalCommand(command),
+        onScenarioCommand: (command) => { void orchestrator.scenarioCommand(command, scenarioInput.request); },
         onPromptEnhanceRequested: (draft) => { void orchestrator.enhancePrompt(draft); },
         onPromptEnhanceCancel: () => orchestrator.cancelPromptEnhance(),
         onSideQuestionRequested: (question) => { void orchestrator.askSideQuestion(question); },

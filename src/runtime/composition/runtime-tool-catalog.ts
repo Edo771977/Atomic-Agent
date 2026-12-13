@@ -1,4 +1,7 @@
 import { buildResearchDeepTool } from "../../tools/research/research-deep-tool.js";
+import { createScenarioConsumer } from "../scenario-consumer.js";
+import { maskSecrets } from "../../error-reporting/secret-detector.js";
+import type { PlaywrightBackend } from "../../tools/browser/playwright-backend.js";
 import { prepareResearchModel } from "../research-model-admission.js";
 import { join } from "node:path";
 import { isWorkerVisibleTool } from "../../tools/fusion/worker-tool-policy.js";
@@ -81,6 +84,7 @@ import { liveProjectInputsFrom } from "./runtime-project.js";
 import { currentPolicyAllows, currentProviderPolicy } from "../../llm/provider-policy.js";
 import {
   confineReads,
+  canonical,
   createCommandReadCheck,
   createReadTargetCheck,
   localPageCheck,
@@ -127,6 +131,34 @@ function runtimeReadConfinement(
       trustDeletePaths: getTrustConfigPaths(config.paths),
     },
   };
+}
+
+/** Host-only composition; shares the production browser admission and folder guards. */
+export function createRuntimeScenarioConsumer(config: AtomicAgentConfig, backend: BrowserBackend, approval: DangerousToolOptions,
+  hooks: Required<Pick<ToolRegistryOptions, "onDispatch" | "dispatchGuard">>) {
+  const confinement = runtimeReadConfinement(config, approval);
+  const normalRead = createReadTargetCheck(confinement);
+  const storeRead = createReadTargetCheck({ ...confinement, readScope: () => "unrestricted" });
+  const storeFile = () => join(canonical(config.paths.stateDir), "scenarios", "store.json");
+  return createScenarioConsumer({
+    enabled: () => config.browser.scenarios?.enabled === true && getConfig().browser.scenarios?.enabled === true,
+    browserEnabled: () => getConfig().browser.enabled,
+    stateDir: () => config.paths.stateDir,
+    memoryEnabled: () => getConfig().memory.notes.enabled,
+    readRoots: ctx => [ctx.workingDir, ...(ctx.readRoots ?? []), join(config.paths.stateDir, "scenarios")],
+    protectedInputs: () => [...getStateSecretPaths(getConfig().paths), ...getStateSecretDirectories(config.paths.stateDir)],
+    approval: { ...approval, trustConfigPaths: getTrustConfigPaths(config.paths) },
+    checkRead: (tool, args, ctx, targetTool) =>
+      tool === "scenario.store" && args.path === storeFile() && targetTool === "os.fs.read"
+        ? storeRead(tool, args, ctx, targetTool) : normalRead(tool, args, ctx, targetTool),
+    backend: () => backend as PlaywrightBackend,
+    policy: () => ({ blockedDomains: getConfig().browser.blockedDomains, allowedDomains: getConfig().browser.allowedDomains,
+      userProfile: getConfig().browser.connect === "user-chrome", localPages: localPageCheck(confinement), urlDataGuard: getConfig().http.urlDataGuard }),
+    ...hooks,
+    onUntrustedOutput: (sessionId, source) => approval.approvals.noteUntrustedContent(sessionId, source),
+    maskOutput: text => maskSecrets(text, runtimeKnownSecrets(getConfig())),
+    knownSecrets: () => runtimeKnownSecrets(getConfig()),
+  });
 }
 
 /**

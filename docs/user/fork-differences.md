@@ -7,6 +7,8 @@ This fork (Edo771977/atomic-agent) starts from [AtomicBot-ai/atomic-agent](https
 
 For the merged state, switches, approvals and platform limits of LSP, Linux accessibility, scenario replay and local apps, see [local opt-in tools and host APIs](local-opt-in-tools.md). These APIs do not imply a model tool, recorder or app opening UI. The guide distinguishes the Linux-only isolated LSP lifecycle from legacy diagnostic read limits and does not describe open proposals as shipped.
 
+Browser scenario replay now has a human-only [opt-in TUI consumer](local-opt-in-tools.md#browser-scenarios-in-the-tui), disabled by default. It reuses the owning session's turn lock, scope, egress, taint, cancellation and approvals; content trust never replaces browser approval. Private parameters have no saved defaults or history. Model tools, sidecar endpoints, recorder and screen steps remain absent from this consumer.
+
 ## Decisioni del proprietario — notte 18
 
 Attività reale **12 dicembre 2026**, base main `179e99ea02`. Questi stati operativi

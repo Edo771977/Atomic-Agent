@@ -461,6 +461,7 @@ export function loadConfig(options: LoadConfigOptions = {}): AtomicAgentConfig {
       replyPolish: readBool("ATOMIC_AGENT_REPLY_POLISH", true),
     },
     browser: {
+      scenarios: { ...user.browser.scenarios },
       enabled: readBool(
         "ATOMIC_AGENT_BROWSER_ENABLED",
         ENV_DEFAULTS.BROWSER_ENABLED,

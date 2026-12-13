@@ -190,6 +190,7 @@ In the TUI, `/settings <words>` searches the same list. The desktop app shows it
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `browser.scenarios.enabled` | `boolean` | `false` | Human-only saved scenario replay. Disabled by default; restart after changing. |
 | `browser.blockedDomains` | `string[]` | `[]` | `UserConfigFile.browser.blockedDomains`: refused at every level. |
 | `browser.allowedDomains` | `string[]` | `[]` | `UserConfigFile.browser.allowedDomains`: non-empty ⇒ others ask. |
 | `browser.connect` | `'agent' \| 'user-chrome'` | `"agent"` | `UserConfigFile.browser.connect`: own profile or the user's Chrome. |

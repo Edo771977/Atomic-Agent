@@ -234,3 +234,8 @@ Known-value matching retains its existing semantics: inferred environment values
 word. This now also applies to history; exact short registrations use token boundaries.
 Trace records retain the full shape-plus-known masker. Tests:
 `conversation-history-secrets.test.ts` and the loop-to-step history catalog seam.
+
+The host-only `canAcceptSessionBirth` query exposes the existing deleted/current
+birth check without saving a row. The TUI scenario consumer uses it together with
+runtime factory ownership for an in-memory deferred chat; it does not mint a
+session identity or bypass tombstones. All existing write admission is unchanged.

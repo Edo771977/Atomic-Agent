@@ -50,6 +50,8 @@ import type { RewindPoint } from "../session/session-rewind.js";
  * input history) are listed alongside the legacy agent-event actions.
  */
 export type TuiAction =
+  | { type: "scenario_operation_started"; sessionId: string; operationId: number }
+  | { type: "scenario_operation_settled"; sessionId: string; operationId: number }
   | { type: "runtime_info"; line: string }
   /**
    * The provider restriction on `sessionId` (issue #33: its folder's

@@ -1,0 +1,81 @@
+/** Executed only by explicit opt-in: disposable project/server and agent-owned Chromium. */
+import { expect, it, vi } from "vitest";
+import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createAgentRuntime } from "./bootstrap.js";
+import { getConfig, resetConfigCache, USER_CONFIG_DEFAULTS } from "../config/index.js";
+import { PlaywrightBackend } from "../tools/browser/playwright-backend.js";
+import { approvalRequestPayload } from "../sidecar/approval-payload.js";
+const enabled = process.env.ATOMIC_AGENT_SCENARIO_REPLAY_E2E === "1";
+type ProcessIdentity = { pid: number; parent: number; birth: string };
+function processRows(): ProcessIdentity[] {
+  return process.platform === "win32"
+    ? (JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate | ConvertTo-Json -Compress"], { encoding: "utf8", windowsHide: true })) as { ProcessId: number; ParentProcessId: number; CreationDate: string }[]).map(row => ({ pid: row.ProcessId, parent: row.ParentProcessId, birth: row.CreationDate }))
+    : execFileSync("ps", ["-eo", "pid=,ppid=,lstart="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent, ...birth] = line.trim().split(/\s+/); return { pid: Number(pid), parent: Number(parent), birth: birth.join(" ") }; });
+}
+function processTree(root: number): ProcessIdentity[] {
+  const rows = processRows(), owned = new Set([root]); let changed = true;
+  while (changed) { changed = false; for (const row of rows) if (owned.has(row.parent) && !owned.has(row.pid)) { owned.add(row.pid); changed = true; } }
+  return rows.filter(row => owned.has(row.pid));
+}
+function allFiles(path: string): string[] { return readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? allFiles(join(path, entry.name)) : entry.isFile() ? [join(path, entry.name)] : []); }
+it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no secret sinks or residual owned processes", async () => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario consumer città "))), state = join(root, "state"), project = join(root, "Project with spaces città", "subproject");
+  mkdirSync(state); mkdirSync(project, { recursive: true });
+  let hits = 0, spyHits = 0;
+  const spy = createServer((_req, res) => { spyHits++; res.end("positive control"); });
+  const server = createServer((_req, res) => { hits++; res.setHeader("Content-Type", "text/html"); res.end('<label>City<input></label><button onclick="document.querySelector(\'p\').textContent=\'Completed\'">Continue</button><p>Ordinary project</p>'); });
+  await new Promise<void>(resolve => spy.listen(0, "127.0.0.1", resolve)); await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`, spyUrl = `http://localhost:${(spy.address() as { port: number }).port}/`;
+  const sentinel = "InertScenarioE2ESentinel987654", sinks: unknown[] = [];
+  const config = structuredClone(USER_CONFIG_DEFAULTS); config.browser.scenarios.enabled = true; config.browser.headless = true; config.browser.allowedDomains = ["127.0.0.1"]; config.browser.blockedDomains = ["localhost"]; config.agent.nameSessions = false; config.tracing.trace.enabled = true;
+  writeFileSync(join(state, "config.json"), JSON.stringify(config));
+  vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state); vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars")); resetConfigCache();
+  const backend = new PlaywrightBackend({ userDataDir: join(root, "agent-browser"), channel: "chrome", headless: true, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
+  let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: ProcessIdentity[] = [];
+  try {
+    runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
+    const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
+    const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => sentinel };
+    writeFileSync(join(project, "flow città.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-13T00:00:00.000Z", params: [{ name: "city", secret: true }], steps: [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Continue" } }, { kind: "type", target: { role: "textbox", name: "City" }, param: "city" }] }));
+    const command = (text: string) => active.runScenario!(session, text, ui, signal);
+    expect((await command('save "flow città.json"')).ok).toBe(true); expect((await command("list")).text).toContain("not trusted");
+    expect((await command("trust ordinary")).ok).toBe(true); expect((await command("list")).text).toContain("trusted in this session");
+    expect(active.sessionStore.load(session.id)).toBeNull();
+    const result = await command("replay ordinary"); expect(result.ok, result.text).toBe(true); expect(result.text).toContain("3 steps completed"); expect(result.text).toContain("Completed"); expect(hits).toBeGreaterThan(0);
+    const pid = (backend as unknown as { spawnedProc: { pid: number } | null }).spawnedProc?.pid; expect(pid).toBeDefined(); owned = processTree(pid!);
+    writeFileSync(join(project, "blocked.json"), JSON.stringify({ version: 1, name: "blocked", createdAt: "2026-12-13T00:00:00.000Z", params: [], steps: [{ kind: "navigate", url: spyUrl }] }));
+    expect((await command("save blocked.json")).ok).toBe(true); expect((await command("trust blocked")).ok).toBe(true);
+    expect((await command("replay blocked")).ok).toBe(false); expect(spyHits).toBe(0);
+    await fetch(spyUrl); expect(spyHits).toBe(1);
+    expect(JSON.stringify({ sinks, result, session: active.sessionStore.load(session.id) })).not.toContain(sentinel);
+    for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from(sentinel)), file).toBe(false);
+    expect(active.toolRegistry.list().some(tool => tool.name.startsWith("scenario."))).toBe(false);
+    expect(getConfig().browser.scenarios?.enabled).toBe(true);
+    expect(active.sessionStore.load(session.id)).toBeNull();
+    // A real deletion cannot turn a former deferred birth into a fresh owner.
+    active.sessionStore.save(session);
+    expect(active.sessionStore.canAcceptSessionBirth(session)).toBe(false);
+    expect(JSON.stringify(active.sessionStore.load(session.id))).not.toContain(sentinel);
+    for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from(sentinel)), file).toBe(false);
+    active.sessionStore.delete(session.id);
+    await expect(command("list")).rejects.toThrow(/session/i);
+    expect(active.sessionStore.load(session.id)).toBeNull();
+  } finally {
+    await runtime?.shutdown(); await backend.shutdown();
+    server.closeAllConnections(); spy.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); await new Promise<void>(resolve => spy.close(() => resolve()));
+    vi.unstubAllEnvs(); resetConfigCache();
+    // Let the owned OS process handles settle; no personal browser is inspected or killed.
+    await new Promise(resolve => setTimeout(resolve, 100));
+    // On Windows kill(pid, 0) also succeeds for an exited process whose handle
+    // is still open. A fresh OS process inventory measures live processes.
+    const live = new Map(processRows().map(row => [row.pid, row.birth])), residual = owned.filter(row => live.get(row.pid) === row.birth);
+    const reusedPids = owned.filter(row => live.has(row.pid) && live.get(row.pid) !== row.birth).length;
+    console.info("SCENARIO_E2E " + JSON.stringify({ pageHttp: hits, blockedSpyHttp: spyHits - 1, positiveSpyHttp: spyHits, ownedProcesses: owned.length, residualProcesses: residual.length, reusedPids }));
+    try { expect(residual).toEqual([]); } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+  }
+}, 30000);
