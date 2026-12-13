@@ -23,6 +23,12 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 
 `/usage` retains the current-chat readout and adds the global local-history report on the submit path. Options match `atomic-agent usage` (`--tools`, `--projects`, `--sessions`, `--compare`, `--json`); reducers remain pure. The TUI host captures an opaque OS-bound usage context at startup and passes it only through host callbacks. Every open/refresh rechecks #351 OS provenance before history/config reads; missing, cloned, stale or indeterminate contexts and real tool children are denied. A one-shot consent never grants global usage access. Global history is operator-only and is never filtered after aggregation for a token or chat. See [the storage/privacy contract](../session/README.md).
 
+The human-only audio command `/media-text <file>` appears in menu, help
+and completion when **tools.mediaText.enabled** is true. It uses the normal
+turn cancellation and approval UI. The masked local transcript is shown as
+untrusted data in the current chat, outside the technical event feed and
+saved conversation. [Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
+
 ## Entry points
 
 - [tui-app.tsx](tui-app.tsx)

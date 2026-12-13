@@ -1,4 +1,5 @@
 import { buildResearchDeepTool } from "../../tools/research/research-deep-tool.js";
+import { createMediaTextConsumer } from "../media-text-consumer.js";
 import { createScenarioConsumer } from "../scenario-consumer.js";
 import { maskSecrets } from "../../error-reporting/secret-detector.js";
 import type { PlaywrightBackend } from "../../tools/browser/playwright-backend.js";
@@ -131,6 +132,28 @@ function runtimeReadConfinement(
       trustDeletePaths: getTrustConfigPaths(config.paths),
     },
   };
+}
+
+/** Host-only audio command shares the same read guard as the model catalog. */
+export function createRuntimeMediaTextConsumer(
+  config: AtomicAgentConfig,
+  approval: DangerousToolOptions,
+  protectedSessionInputs: (sessionId: string) => readonly string[],
+) {
+  return createMediaTextConsumer({
+    stateDir: config.paths.stateDir,
+    localModelsDataDir: config.paths.localModelsDataDir,
+    approvals: approval.approvals,
+    checkRead: createReadTargetCheck(runtimeReadConfinement(config, approval)),
+    readRoots: ctx => [ctx.workingDir, ...(ctx.readRoots ?? []), ...approval.approvals.readScopeGrants.rootsFor(ctx.sessionId)],
+    protectedInputs: ctx => [
+      ...protectedSessionInputs(ctx.sessionId),
+      config.paths.stateDir, ...getStateSecretPaths(getConfig().paths),
+      ...getStateSecretDirectories(config.paths.stateDir), ...getTrustConfigPaths(config.paths),
+    ],
+    knownSecrets: () => runtimeKnownSecrets(getConfig()),
+    offline: () => getConfig().network?.offline === true,
+  });
 }
 
 /** Host-only composition; shares the production browser admission and folder guards. */

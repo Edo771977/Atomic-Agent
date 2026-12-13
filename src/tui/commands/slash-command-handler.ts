@@ -1,3 +1,4 @@
+import { MEDIA_TEXT_USAGE, parseMediaTextPath } from "./media-text-command.js";
 import { toSlashCommands } from "../menu/menu-registry.js";
 import {
   CODING_MODES,
@@ -33,6 +34,7 @@ export interface SlashDispatchCallbacks {
 
 export interface SlashDispatchResult {
   readonly scenarioCommand?: string;
+  readonly mediaTextPath?: string;
   readonly skillInvocation?: { name: string; input: string };
   /** A plugin command: the caller renders its template and sends it as the message. */
   readonly pluginCommandInvocation?: { name: string; args: string };
@@ -491,6 +493,10 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       return pureActions([], { compactionVerb: "run", ...(instructions ? { compactionInstructions: instructions } : {}) });
     }
     case "scenario": return pureActions([], { scenarioCommand: parsed.args });
+    case "media-text": {
+      const path = parseMediaTextPath(parsed.args);
+      return path === null ? pureActions([], { systemMessage: MEDIA_TEXT_USAGE }) : pureActions([], { mediaTextPath: path });
+    }
     case "goal": {
       const goal = parseGoalCommand(parsed.args);
       return goal.kind === "error"

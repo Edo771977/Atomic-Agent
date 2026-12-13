@@ -1943,7 +1943,7 @@ export function parseUserConfigFile(raw: unknown): UserConfigFile {
       ...parseProjectsConfig(projects, () => USER_CONFIG_DEFAULTS.projects),
       constraints: projectConstraints,
     },
-    tools: parseToolsConfig(toolsShell, () => USER_CONFIG_DEFAULTS.tools, toolsScreen, toolsVerify, toolsLsp, toolsApps),
+    tools: parseToolsConfig(toolsShell, () => USER_CONFIG_DEFAULTS.tools, toolsScreen, toolsVerify, toolsLsp, toolsApps, tools.mediaText),
     browser: parseBrowserConfig(browser, () => USER_CONFIG_DEFAULTS.browser),
     sessions: parseSessionConfig(sessionsRetention, () => USER_CONFIG_DEFAULTS.sessions),
     tracing: parseTracingConfig(

@@ -523,6 +523,7 @@ export function runSlashCommand(
   if (result.projectView) callbacks.onProjectViewRequested?.();
   if (result.goalCommand) callbacks.onGoalCommand?.(result.goalCommand);
   if (result.scenarioCommand !== undefined) callbacks.onScenarioCommand?.(result.scenarioCommand);
+  if (result.mediaTextPath !== undefined) callbacks.onMediaText?.(result.mediaTextPath);
   if (result.enhancePromptText !== undefined) {
     callbacks.onPromptEnhanceRequested?.(result.enhancePromptText);
   }

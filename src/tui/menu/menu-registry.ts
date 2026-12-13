@@ -1090,11 +1090,20 @@ const SCENARIO_MENU: MenuNode = {
     kind: "action", id: "session.scenario", label: "Saved browser scenarios…", group: "session",
     slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>", rank: 46.27 },
   };
-/** The option never reserves a name or adds a menu item on the default path. */
-export function visibleMenu(enabled = getConfig().browser?.scenarios?.enabled === true): readonly MenuNode[] {
-  if (!enabled) return MENU;
+const MEDIA_TEXT_MENU: MenuNode = {
+  kind: "action", id: "session.media-text", label: "Transcribe audio…", group: "session",
+  slash: { name: "media-text", description: "transcribe one local audio file: /media-text <file>", rank: 46.28 },
+};
+
+/** Disabled options leave the menu and slash names available as before. */
+export function visibleMenu(enabled?: boolean): readonly MenuNode[] {
+  const config = enabled === undefined ? getConfig() : undefined;
+  const extras: MenuNode[] = [];
+  if (enabled ?? config?.browser?.scenarios?.enabled === true) extras.push(SCENARIO_MENU);
+  if (config?.tools?.mediaText?.enabled === true) extras.push(MEDIA_TEXT_MENU);
+  if (extras.length === 0) return MENU;
   const index = MENU.findIndex(node => node.id === "session.persona");
-  return [...MENU.slice(0, index), SCENARIO_MENU, ...MENU.slice(index)];
+  return [...MENU.slice(0, index), ...extras, ...MENU.slice(index)];
 }
 
 /** Every node that is also a slash command, in palette order. */

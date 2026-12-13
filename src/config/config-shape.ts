@@ -61,6 +61,7 @@ export const FIXED_CONFIG_BRANCHES: ReadonlySet<string> = new Set([
   "tools.verify",
   "tools.lsp",
   "tools.apps",
+  "tools.mediaText",
   "sessions",
   "sessions.retention",
   "tracing",

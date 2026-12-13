@@ -11,6 +11,11 @@ blocks or non-boolean values fail validation. Restart after changing it. The
 switch exposes human TUI commands only and grants no content trust, scope or
 browser action approval. [Config tests](../browser-scenarios-config.test.ts).
 
+The additive, unversioned tools.mediaText.enabled defaults to false. Restart
+after changing it to show the human-only /media-text command in the terminal.
+The command uses local engines and fresh one-shot approval for each file and
+for any missing model download. [Config tests](../media-text-config.test.ts).
+
 `USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 81; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
 
 The checked primitive-value snapshots live in [user defaults](user-defaults.md) and [operational/helper defaults](operational-defaults.md). Read only the relevant surface for a defaults change.

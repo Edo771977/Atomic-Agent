@@ -783,6 +783,76 @@ describe("handleAppKey", () => {
     expect(onSidebarTaskActivated).toHaveBeenCalledWith("task-id-42");
   });
 
+  it.each([
+    { order: "file-consent", key: "escape" }, { order: "download-consent", key: "escape" },
+    { order: "download", key: "escape" }, { order: "process", key: "escape" },
+    { order: "file-consent", key: "ctrl-c" }, { order: "download-consent", key: "ctrl-c" },
+    { order: "download", key: "ctrl-c" }, { order: "process", key: "ctrl-c" },
+  ] as const)("cancels a media operation with $key during $order", ({ order, key }) => {
+    const state = createInitialTuiState(stubSession());
+    state.localOperation = { id: 1, kind: "media-text" };
+    state.status = "running";
+    if (order.endsWith("consent")) {
+      state.status = "awaiting_approval";
+      state.pendingApproval = pendingRequest({ tool: "media-text." + order.split("-")[0], oneShot: true });
+    }
+    const dispatch = vi.fn(), onAbort = vi.fn(), onQuit = vi.fn(), onApprovalDecision = vi.fn();
+    const handled = handleAppKey(key === "escape" ? "" : "c", emptyKey({ escape: key === "escape", ctrl: key === "ctrl-c" }), {
+      state, dispatch, callbacks: { onApprovalDecision, onAbort, onQuit },
+      ctrlCArmed: true, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+      menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
+    });
+    expect(handled).toBe(true);
+    expect(onAbort).toHaveBeenCalledOnce();
+    expect(dispatch).toHaveBeenCalledWith({ type: "abort_requested" });
+    expect(onQuit).not.toHaveBeenCalled();
+    expect(onApprovalDecision).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { menu: { menuOpen: true }, action: "menu_closed" },
+    { menu: { codingModeMenu: { cursor: 0 } }, action: "coding_mode_menu_closed" },
+  ] as const)("Esc dispatches $action without cancelling the transcription", ({ menu, action }) => {
+    const state = {
+      ...createInitialTuiState(stubSession()),
+      ...menu,
+      localOperation: { id: 1, kind: "media-text" },
+      status: "running",
+    } as const;
+    const dispatch = vi.fn();
+    const onAbort = vi.fn();
+    const handled = handleAppKey("", emptyKey({ escape: true }), {
+      state, dispatch, callbacks: { onApprovalDecision: vi.fn(), onAbort, onQuit: vi.fn() },
+      ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+      menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
+    });
+    expect(handled).toBe(true);
+    expect(dispatch.mock.calls).toEqual([[{ type: action }]]);
+    expect(onAbort).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("leaves Ctrl+C to the selected composer during transcription (awaiting consent: %s)", awaitingConsent => {
+    const state = createInitialTuiState(stubSession());
+    state.localOperation = { id: 1, kind: "media-text" };
+    state.chatFocus = "editor";
+    state.composerHasSelection = true;
+    state.inputValue = "selected draft";
+    state.status = awaitingConsent ? "awaiting_approval" : "running";
+    if (awaitingConsent) state.pendingApproval = pendingRequest({ tool: "media-text.file", oneShot: true });
+    const onAbort = vi.fn();
+    const onApprovalDecision = vi.fn();
+    const dispatch = vi.fn();
+    const handled = handleAppKey("c", emptyKey({ ctrl: true }), {
+      state, dispatch, callbacks: { onApprovalDecision, onAbort, onQuit: vi.fn() },
+      ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+      menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
+    });
+    expect(handled).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(onAbort).not.toHaveBeenCalled();
+    expect(onApprovalDecision).not.toHaveBeenCalled();
+  });
+
   it("Esc while running arms the abort but does not take it", () => {
     const state = createInitialTuiState(stubSession());
     state.status = "running";

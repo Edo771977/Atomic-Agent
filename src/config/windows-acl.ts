@@ -90,17 +90,48 @@ export function restrictWindowsAcl(
 
 /** Check an existing credential without changing its owner or ACL. */
 export function hasOwnerOnlyWindowsAcl(path: string): boolean {
+  return runWindowsAclScript(path, [
+    "$acl = Get-Acl -LiteralPath $path",
+    "$rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])",
+    "if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid -or",
+    "    @($rules | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -ne $sid }).Count -gt 0) { exit 1 }",
+  ]);
+}
+
+const verifyPrivateDirectoryAcl = [
+  "$acl = [IO.Directory]::GetAccessControl($path)",
+  "if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid) { exit 1 }",
+  "$rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])",
+  "foreach ($rule in $rules) { if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference -ne $sid) { exit 1 } }",
+];
+
+/** Attest the inherited ACL of an empty child under private scratch. */
+export function hasOwnerOnlyWindowsDirectoryAcl(path: string): boolean {
+  return runWindowsAclScript(path, verifyPrivateDirectoryAcl);
+}
+
+/** Apply and attest an inheritable current-user ACL on a newly created empty directory. */
+export function restrictWindowsDirectoryAcl(path: string): boolean {
+  return runWindowsAclScript(path, [
+    "$acl = [Security.AccessControl.DirectorySecurity]::new()",
+    "$acl.SetAccessRuleProtection($true, $false)",
+    "$acl.SetOwner($sid)",
+    "$rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')",
+    "$acl.SetAccessRule($rule)",
+    "[IO.Directory]::SetAccessControl($path, $acl)",
+    ...verifyPrivateDirectoryAcl,
+  ]);
+}
+
+function runWindowsAclScript(path: string, commands: readonly string[]): boolean {
   const root = process.env.SystemRoot;
   if (!root) return false;
   const encodedPath = Buffer.from(path, "utf16le").toString("base64");
   const script = [
     "$ErrorActionPreference = 'Stop'",
     "$path = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('" + encodedPath + "'))",
-    "$acl = Get-Acl -LiteralPath $path",
     "$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User",
-    "$rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])",
-    "if ($acl.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid -or",
-    "    @($rules | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -ne $sid }).Count -gt 0) { exit 1 }",
+    ...commands,
   ].join("\n");
   try {
     execFileSync(join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [

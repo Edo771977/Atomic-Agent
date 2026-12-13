@@ -1,5 +1,5 @@
 import { schedulePrivateCacheSweep } from "../sandbox/sandbox-cache-scavenger.js";
-import { createRuntimeScenarioConsumer } from "./composition/runtime-tool-catalog.js";
+import { createRuntimeMediaTextConsumer, createRuntimeScenarioConsumer } from "./composition/runtime-tool-catalog.js";
 import { createMentionFileIndex } from "../mentions/file-index.js";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
@@ -1186,6 +1186,7 @@ export async function createAgentRuntime(
   });
   const turnService = createRuntimeTurnService(config, {
     scenarioApprovals: approvals,
+    mediaTextConsumer: () => createRuntimeMediaTextConsumer(config, dangerous, sessionId => declaredInputs.inputsOf(sessionId)),
     scenarioConsumer: createRuntimeScenarioConsumer(config, browserBackend, dangerous, {
       onDispatch: (name, args, ctx) => sessionReadTaint.noteDispatch(name, args, ctx), dispatchGuard: egressGuard,
     }),
@@ -1422,6 +1423,7 @@ export async function createAgentRuntime(
     createEphemeralSession,
     runTurn,
     runScenario: turnService.runScenario,
+    runMediaText: turnService.runMediaText,
     controlGoal,
     projectState: runtimeProject.projectState,
     projectDecision: runtimeProject.projectDecision,

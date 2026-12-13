@@ -257,6 +257,8 @@ export interface PrivacyShieldStats {
 export interface AgentRuntime {
   /** Local human command only. No model catalog or sidecar endpoint. Owns the ordinary session FIFO. */
   runScenario?(session: SessionState, command: string, presentation: import("./scenario-consumer.js").ScenarioPresentation, signal: AbortSignal): Promise<import("./scenario-consumer.js").ScenarioCommandResult>;
+  /** Human-only local transcription, returning directly to the requesting terminal. */
+  runMediaText?(session: SessionState, path: string, signal: AbortSignal): Promise<import("../tools/os/media-text/media-text-consumer.js").MediaTextConsumerResult>;
   readonly config: AtomicAgentConfig;
   readonly loop: AgentLoop;
   readonly toolRegistry: ToolRegistry;

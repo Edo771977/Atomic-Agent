@@ -1,4 +1,4 @@
-/** Inert host API: no catalog entry, configuration, TUI command or production caller. */
+/** Host API for local transcription of one explicitly selected audio file. */
 import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, win32 } from "node:path";
 import type { ApprovalGate } from "../../../approval/approval-gate.js";
@@ -8,7 +8,7 @@ import { cleanTranscript, ffmpegToWavArgs, readableWithoutFfmpeg, whisperCliArgs
 import type { ModelResolution } from "../../audio/whisper-models.js";
 import type { ToolContext } from "../../tool-registry.js";
 import { frameUntrustedText } from "../../untrusted-tool-output.js";
-import { admitMediaFile, insideMediaRoot, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
+import { admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
 import { mediaKindForPath } from "./media-text.js";
@@ -19,7 +19,14 @@ export interface MediaTextConsumerDependencies extends MediaAdmissionDependencie
   maskOutput: (text: string) => string;
   /** Existing host folder, canonicalized before use. Verify attests both audio
    * request folders and sibling model staging folders; Windows requires ACL checks. */
-  privateTemp: { path: string; verify: (path: string) => Promise<boolean> };
+  privateTemp: {
+    path: string;
+    /** A caller may create the private root lazily after both consents. */
+    prepare?: () => Promise<string>;
+    verify: (path: string) => Promise<boolean>;
+  };
+  /** Creates the destination only after the separate download consent. */
+  prepareDownload?: () => Promise<void>;
   resolveModel: () => ModelResolution | Promise<ModelResolution>;
   /** Lookup only: never install a binary as a side effect. */
   resolveBinaries: () => { whisper: string | null; ffmpeg: string | null };
@@ -107,12 +114,15 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url)) return ask();
     }
     phase = "copia";
-    if (!isAbsolute(deps.privateTemp.path)) return ask();
-    const privateRoot = await realpath(deps.privateTemp.path);
+    const tempPath = deps.privateTemp.prepare ? await deps.privateTemp.prepare() : deps.privateTemp.path;
+    if (!isAbsolute(tempPath)) return ask();
+    const privateRoot = await realpath(tempPath);
     if (insideMediaRoot(await realpath(ctx.workingDir), privateRoot) || !(await lstat(privateRoot)).isDirectory() || !(await deps.privateTemp.verify(privateRoot))) return ask();
     folder = await mkdtemp(join(privateRoot, "media-request-"));
     if (!(await deps.privateTemp.verify(folder))) return ask();
     phase = "download";
+    ctx.signal.throwIfAborted();
+    if (model.kind === "download") await deps.prepareDownload?.();
     const modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, ctx.signal, deps, ctx.workingDir, directory => deps.privateTemp.verify(directory));
     phase = "ammissione";
     await admitMediaFile(name, ctx, deps, pin);
@@ -148,9 +158,10 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const safeFile = deps.maskOutput(relative(ctx.workingDir, name).replaceAll("\\", "/"));
     return { status: output.incomplete ? "ask-human" : "ok", mode: "locale", untrusted: true, file: safeFile,
       ...output, ...(output.incomplete ? { reason: "Testo incompleto: scegli un file più corto." } : {}) };
-  } catch {
+  } catch (error) {
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
     if (processingDeadline !== undefined && performance.now() >= processingDeadline) return ask("Limite di elaborazione di 120 s raggiunto: scegli un file più corto.");
+    if (error instanceof MediaFileTooLargeError) return ask("File troppo grande per il limite di 25 MiB: scegline uno più corto.");
     const reasons = {
       ammissione: "Ammissione del file non verificabile o file cambiato: scegli un normale audio nelle radici della sessione.",
       consenso: "Consenso non ottenuto o scaduto: torna alla persona per una nuova scelta.",

@@ -1,4 +1,5 @@
 import { parseBool, parseBoundedPositiveInt, parseNonNegativeInt, parsePositiveInt } from "./config-primitives.js";
+import { ConfigValidationError } from "./config-validation-error.js";
 import { parseStringArrayOrNull } from "./config-values.js";
 
 /**
@@ -122,9 +123,14 @@ export interface RuntimeToolsConfig {
    */
   lsp?: { enabled: boolean };
   apps?: { enabled: boolean };
+  mediaText?: { enabled: boolean };
 }
 
 export interface UserToolsConfig {
+  mediaText?: {
+    /** Human-only local audio transcription in the terminal. Disabled by default; restart after changing. */
+    enabled: boolean;
+  };
   apps?: {
     /** Register local app tools and the Linux isolated raster preview route. Off by default; restart to rebuild the catalog. Enabling grants neither read scope nor execution approval. */
     enabled: boolean;
@@ -248,6 +254,7 @@ export function createToolsDefaults(): UserToolsConfig {
     // and start-up time a small machine running a local model may lack.
     lsp: { enabled: false },
     apps: { enabled: false },
+    mediaText: { enabled: false },
   };
 }
 
@@ -264,8 +271,17 @@ export function parseToolsConfig(
   rawVerify: Record<string, unknown> = {},
   rawLsp: Record<string, unknown> = {},
   rawApps: Record<string, unknown> = {},
+  rawMediaText?: unknown,
 ): UserToolsConfig {
+  if (rawMediaText !== undefined && (!rawMediaText || typeof rawMediaText !== "object" || Array.isArray(rawMediaText))) {
+    throw new ConfigValidationError("tools.mediaText", "expected an object");
+  }
+  const enabled = (rawMediaText as { enabled?: unknown } | undefined)?.enabled;
+  if (enabled !== undefined && typeof enabled !== "boolean") {
+    throw new ConfigValidationError("tools.mediaText.enabled", "expected a boolean");
+  }
   return {
+    mediaText: { enabled: enabled ?? false },
     shell: {
       // Non-negative rather than positive: `0` is "no default", the
       // behaviour every pre-v67 file had.

@@ -1,4 +1,5 @@
 import { approvalActors, type ApprovalActors } from "../../approval/approval-actors.js";
+import { mediaTextUnavailable, type createMediaTextConsumer } from "../media-text-consumer.js";
 import { SCENARIO_DISABLED, type createScenarioConsumer, type ScenarioPresentation, type ScenarioCommandResult } from "../scenario-consumer.js";
 import { releasePrivacyVault, linkPrivacyVault, pinPrivacyVault, unlinkPrivacyVault, withPrivacyShieldTurn } from "../../privacy/index.js";
 import { SHARED_URL_SEND_SITES } from "../../tools/os/web/url-data-guard.js";
@@ -94,6 +95,7 @@ type RuntimeTraces = ReturnType<typeof createRuntimeTraces>;
 
 export interface RuntimeTurnDependencies {
   scenarioConsumer?: ReturnType<typeof createScenarioConsumer>;
+  mediaTextConsumer?: () => ReturnType<typeof createMediaTextConsumer>;
   scenarioApprovals?: Pick<import("../../approval/approval-gate.js").ApprovalGate, "isolateSessionGrants">;
   /** Host grant lifecycle; absent in narrow embedders means no turn write grant can be minted. */
   turnWriteGrants?: import("../../approval/turn-write-grants.js").TurnWriteGrants;
@@ -1524,18 +1526,15 @@ export function createRuntimeTurnService(
   const runTurn: typeof runTurnInPolicy = (session, userMessage, runOptions) =>
     inSessionPolicy(session, () => runTurnInPolicy(session, userMessage, runOptions));
 
-  /** Human-only operation, with the same FIFO and already-locked body separation as runTurn. */
-  const runScenario = async (session: SessionState, command: string, ui: ScenarioPresentation, signal: AbortSignal): Promise<ScenarioCommandResult> => {
-    // Default off must not load a session, touch a store or construct a browser.
-    if (config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) return { ok: false, text: SCENARIO_DISABLED };
-    return turnController.enqueue({ sessionId: session.id, origin: "tui", signal, run: async () => {
+  /** Human operations share the session FIFO and have no model turn or transcript checkpoint. */
+  const runHumanOperation = <T>(session: SessionState, signal: AbortSignal, run: (fresh: SessionState) => Promise<T>): Promise<T> =>
+    turnController.enqueue({ sessionId: session.id, origin: "tui", signal, run: async () => {
       signal.throwIfAborted();
       if (lifecycle.isShutdown() || lifecycle.isStopping?.()) throw Error("Runtime is stopping.");
       const stored = sessionStore.load(session.id);
       const deferred = stored === null && deps.sessions.ownsDeferredSession?.(session) === true && sessionStore.canAcceptSessionBirth?.(session) === true;
       const fresh = stored ?? (deferred ? session : null);
       if (!fresh || sessionBirthId(fresh) !== sessionBirthId(session) || readFusionWorkerMeta(fresh.metadata) !== null || fresh.metadata?.guest === true) throw Error("Choose an ordinary owning session and retry.");
-      if (!deps.scenarioConsumer) throw Error("Scenario consumer is unavailable; ask the human to restart.");
       const inFlight = turnsInFlight.begin(signal);
       let claimed = false;
       let closeWriteTurn: (() => void) | undefined;
@@ -1548,12 +1547,7 @@ export function createRuntimeTurnService(
         restoreGrants = deps.scenarioApprovals?.isolateSessionGrants(fresh.id);
         closeWriteTurn = deps.turnWriteGrants?.begin(fresh.id, fresh.workingDir, signal);
         return await inSessionPolicy(fresh, () => approvalActors.run({ sessionId: fresh.id, requestedByToken: undefined, steeredByTokens: new Set() },
-          () => turnContext.run({ sessionId: fresh.id, projectFolder: projectFolderOf(fresh) },
-            () => runInBrowserScope({ sessionId: fresh.id, attended: true }, async () => {
-              try { return await deps.scenarioConsumer!.execute(command,
-                { sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh) }, ui, sessionBirthId(fresh)); }
-              finally { keepLiveReadTaint(fresh.id); }
-            }))));
+          () => turnContext.run({ sessionId: fresh.id, projectFolder: projectFolderOf(fresh) }, () => run(fresh))));
       } finally {
         try {
           try { closeWriteTurn?.(); }
@@ -1565,8 +1559,32 @@ export function createRuntimeTurnService(
         finally { inFlight.end(); }
       }
     } });
+
+  const runScenario = async (session: SessionState, command: string, ui: ScenarioPresentation, signal: AbortSignal): Promise<ScenarioCommandResult> => {
+    if (config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) return { ok: false, text: SCENARIO_DISABLED };
+    return runHumanOperation(session, signal, fresh => runInBrowserScope({ sessionId: fresh.id, attended: true }, async () => {
+      if (!deps.scenarioConsumer) throw Error("Scenario consumer is unavailable; ask the human to restart.");
+      try { return await deps.scenarioConsumer.execute(command,
+        { sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh) }, ui, sessionBirthId(fresh)); }
+      finally { keepLiveReadTaint(fresh.id); }
+    }));
   };
-  return { executeTurn, steer, runTurn, runScenario, controlGoal: goals.control };
+
+  const mediaTextEnabled = () => config.tools?.mediaText?.enabled === true && getConfig().tools?.mediaText?.enabled === true;
+  const mediaTextDisabled = () => mediaTextUnavailable("unknown command: /media-text");
+  const runMediaText = async (session: SessionState, path: string, signal: AbortSignal) => {
+    if (!mediaTextEnabled()) return mediaTextDisabled();
+    return runHumanOperation(session, signal, async fresh => {
+      if (!mediaTextEnabled()) return mediaTextDisabled();
+      if (!deps.mediaTextConsumer) return mediaTextUnavailable("Trascrizione indisponibile: riavvia l'agente e riprova.");
+      const result = await deps.mediaTextConsumer().execute(path, {
+        sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh),
+      });
+      signal.throwIfAborted();
+      return result;
+    });
+  };
+  return { executeTurn, steer, runTurn, runScenario, runMediaText, controlGoal: goals.control };
 }
 
 /**
