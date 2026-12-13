@@ -360,6 +360,13 @@ export function codingModeMenuOwnsKey(state: TuiState, key: Key): boolean {
   return key.upArrow || key.downArrow || key.return || key.escape;
 }
 
+function abortMediaText(ctx: AppKeyContext): true {
+  ctx.setCtrlCArmed(false);
+  ctx.callbacks.onAbort();
+  ctx.dispatch({ type: "abort_requested" });
+  return true;
+}
+
 export function handleAppKey(
   input: string,
   key: Key,
@@ -439,14 +446,7 @@ export function handleAppKey(
     handleProjectCardKey(input, key, state.projectCard, ctx, state.status !== "idle");
     return true;
   }
-  // Transcription cannot commit model steps. Stop it directly, even while
-  // its consent prompt owns the keyboard.
-  if (state.localOperation?.kind === "media-text" && (key.escape || key.ctrl && input === "c")) {
-    setCtrlCArmed(false);
-    callbacks.onAbort();
-    dispatch({ type: "abort_requested" });
-    return true;
-  }
+  const mediaTextActive = state.localOperation?.kind === "media-text";
   // Only the visible thread's question is answerable from the
   // keyboard. The reducer never arms `pendingApproval` for another
   // session (a background request surfaces as a notice instead), but
@@ -456,8 +456,17 @@ export function handleAppKey(
   // their ordinary meanings.
   if (
     state.pendingApproval &&
-    state.pendingApproval.sessionId === state.session.sessionId
+    state.pendingApproval.sessionId === state.session.sessionId &&
+    !(mediaTextActive && key.escape && (state.menuOpen || state.codingModeMenu))
   ) {
+    if (mediaTextActive) {
+      // The active consent belongs to the transcription and stops with it.
+      if (key.escape) return abortMediaText(ctx);
+      if (key.ctrl && input === "c") {
+        if (composerOwnsCtrlC(state, ctx.menuLeaderArmed)) return false;
+        return abortMediaText(ctx);
+      }
+    }
     return handleApprovalKey(input, key, state.pendingApproval, ctx);
   }
   // A settled successful self-update parks the UI on a "press any key to
@@ -588,6 +597,7 @@ export function handleAppKey(
     // returned. Mirror the parts of `editorFocus` that can coexist with
     // a live selection.
     if (composerOwnsCtrlC(state, ctx.menuLeaderArmed)) return false;
+    if (mediaTextActive) return abortMediaText(ctx);
     if (ctrlCArmed) {
       callbacks.onAbort();
       callbacks.onQuit();
@@ -640,7 +650,7 @@ export function handleAppKey(
   if (
     key.escape &&
     !ctx.vimClaimsEsc &&
-    (state.status === "running" || Boolean(state.contextCompactions[state.session.sessionId ?? ""])) &&
+    (mediaTextActive || state.status === "running" || Boolean(state.contextCompactions[state.session.sessionId ?? ""])) &&
     !state.slashPaletteOpen &&
     !state.themePickerOpen &&
     !state.sessionPickerOpen &&
@@ -651,6 +661,7 @@ export function handleAppKey(
     // their own useInput, which Ink fires regardless of ours).
     !isPanelModalOpen(state)
   ) {
+    if (mediaTextActive) return abortMediaText(ctx);
     // Scroll-reset keeps its precedence: Esc with the chat scrolled away
     // from the bottom snaps back to the latest reply before doing
     // anything else — the rung this branch now runs ahead of, and the

@@ -34,6 +34,9 @@ export function createMediaTextConsumer(deps: Dependencies) {
       const directories = mediaTextDirectories(deps.stateDir, models, ctx.workingDir, ctx.signal);
       let result: MediaTextConsumerResult;
       try {
+        if (await directories.stateIsInsideProject()) {
+          return mediaTextUnavailable("Avvia da una cartella di progetto: la directory di stato dell’agente è nella cartella di lavoro.");
+        }
         await removeOldMediaModelStages(models, ctx.workingDir, ctx.signal);
         result = await consumeMediaText(path, ctx, {
           approvals: deps.approvals,

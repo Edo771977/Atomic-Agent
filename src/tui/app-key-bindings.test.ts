@@ -809,6 +809,50 @@ describe("handleAppKey", () => {
     expect(onApprovalDecision).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { menu: { menuOpen: true }, action: "menu_closed" },
+    { menu: { codingModeMenu: { cursor: 0 } }, action: "coding_mode_menu_closed" },
+  ] as const)("Esc dispatches $action without cancelling the transcription", ({ menu, action }) => {
+    const state = {
+      ...createInitialTuiState(stubSession()),
+      ...menu,
+      localOperation: { id: 1, kind: "media-text" },
+      status: "running",
+    } as const;
+    const dispatch = vi.fn();
+    const onAbort = vi.fn();
+    const handled = handleAppKey("", emptyKey({ escape: true }), {
+      state, dispatch, callbacks: { onApprovalDecision: vi.fn(), onAbort, onQuit: vi.fn() },
+      ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+      menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
+    });
+    expect(handled).toBe(true);
+    expect(dispatch.mock.calls).toEqual([[{ type: action }]]);
+    expect(onAbort).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("leaves Ctrl+C to the selected composer during transcription (awaiting consent: %s)", awaitingConsent => {
+    const state = createInitialTuiState(stubSession());
+    state.localOperation = { id: 1, kind: "media-text" };
+    state.chatFocus = "editor";
+    state.composerHasSelection = true;
+    state.inputValue = "selected draft";
+    state.status = awaitingConsent ? "awaiting_approval" : "running";
+    if (awaitingConsent) state.pendingApproval = pendingRequest({ tool: "media-text.file", oneShot: true });
+    const onAbort = vi.fn();
+    const onApprovalDecision = vi.fn();
+    const dispatch = vi.fn();
+    const handled = handleAppKey("c", emptyKey({ ctrl: true }), {
+      state, dispatch, callbacks: { onApprovalDecision, onAbort, onQuit: vi.fn() },
+      ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+      menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
+    });
+    expect(handled).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(onAbort).not.toHaveBeenCalled();
+    expect(onApprovalDecision).not.toHaveBeenCalled();
+  });
+
   it("Esc while running arms the abort but does not take it", () => {
     const state = createInitialTuiState(stubSession());
     state.status = "running";

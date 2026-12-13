@@ -121,8 +121,20 @@ Atomic Agent. Nel terminale scrivi `/media-text <file>` con un percorso
 relativo alla cartella di lavoro della sessione. Racchiudi tra virgolette i
 percorsi che contengono spazi, per esempio **/media-text "audio/nota vocale.wav"**.
 
+Per la trascrizione l’accesso è limitato alla cartella di lavoro corrente.
+Le cartelle concesse in precedenza alla sessione restano fuori da questo
+comando. Avvia l’agente da una cartella di progetto che non contenga la
+directory di stato dell’agente. Se, per esempio, la directory di stato è nella
+home, l’avvio dalla home fa rifiutare la richiesta prima del consenso.
+
 L’agente chiede una conferma per leggere il file. Se il modello locale manca
-e il download è disponibile, chiede un secondo consenso per scaricarlo.
+e il download è disponibile, chiede un secondo consenso. Il download esegue un
+GET a un indirizzo fisso del catalogo, con eventuali reindirizzamenti verso
+host autorizzati di Hugging Face. Non consulta i vincoli di progetto
+`allowedEgress` e non invia contenuti del progetto. Per usare un mirror
+`hfEndpoint` o `HF_ENDPOINT`, scarica e installa il modello manualmente, poi
+indica il percorso assoluto del file in `ATOMIC_AGENT_WHISPER_MODEL`.
+
 Servono whisper.cpp e, per i formati da convertire, ffmpeg già installati.
 I limiti sono 25 MiB per il file, 120 s complessivi di elaborazione e 16 KiB
 di testo UTF-8. Puoi interrompere l’operazione dal terminale con Esc o Ctrl+C.

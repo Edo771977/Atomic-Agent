@@ -1708,6 +1708,7 @@ describe("parseUserConfigFile", () => {
       verify: { maxCopyBytes: 2 * 1024 * 1024 * 1024, maxGitObjectBytes: 2 * 1024 * 1024 * 1024 },
       lsp: { enabled: false },
       apps: { enabled: false },
+      mediaText: { enabled: false },
     });
   });
 

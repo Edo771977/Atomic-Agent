@@ -69,6 +69,12 @@ export function mediaTextDirectories(stateDir: string, modelDir: string, project
   let scratch: string | undefined;
   let modelParent: string | undefined;
   return {
+    async stateIsInsideProject() {
+      signal.throwIfAborted();
+      const [workingDir, state] = await Promise.all([realpath(project), realpath(stateDir)]);
+      signal.throwIfAborted();
+      return insideMediaRoot(workingDir, state);
+    },
     async prepare() {
       signal.throwIfAborted();
       const state = await realpath(stateDir);
