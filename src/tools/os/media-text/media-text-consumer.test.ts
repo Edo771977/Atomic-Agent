@@ -1,0 +1,272 @@
+import { join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApprovalGate, type ApprovalRequest } from "../../../approval/approval-gate.js";
+import { requireApproval } from "../../../approval/dangerous-tool.js";
+import { runWithApprovalLedger, type ToolApprovalRecord } from "../../../approval/approval-ledger.js";
+import { approvalRequestPayload } from "../../../sidecar/approval-payload.js";
+import { maskSecrets } from "../../../error-reporting/secret-detector.js";
+import { consumeMediaText, type MediaTextConsumerDependencies } from "./media-text-consumer.js";
+
+const fake = vi.hoisted(() => ({
+  files: new Map<string, { bytes: Buffer; ino: bigint; size?: bigint; kind?: string; target?: string; mtimeNs: bigint; nlink?: bigint }>(),
+  reads: vi.fn(), opened: vi.fn(), closed: vi.fn(), removed: vi.fn(), copied: vi.fn(),
+  run: vi.fn(), download: vi.fn(), onRead: undefined as (() => void) | undefined,
+}));
+vi.mock("./media-text-process.js", () => ({ runMediaProcess: (...args: unknown[]) => fake.run(...args) }));
+vi.mock("./media-text-download.js", () => ({ MEDIA_MODEL_BYTES: 512 * 1024 * 1024, downloadMediaModel: (...args: unknown[]) => fake.download(...args) }));
+vi.mock("node:fs/promises", async () => {
+  const { resolve, dirname } = await import("node:path");
+  const key = (p: string) => resolve(p).toLowerCase();
+  const entry = (p: string) => {
+    const found = fake.files.get(key(p)); if (found) return found;
+    if ([...fake.files.keys()].some(k => k.startsWith(key(p) + (process.platform === "win32" ? "\\" : "/"))) || dirname(p) === p)
+      return { bytes: Buffer.alloc(0), ino: BigInt(key(p).split("").reduce((a, c) => a + c.charCodeAt(0), 0)), kind: "dir", mtimeNs: 1n };
+    throw Object.assign(new Error("missing"), { code: "ENOENT" });
+  };
+  const info = (e: ReturnType<typeof entry>) => ({ dev: 1n, ino: e.ino, size: e.size ?? BigInt(e.bytes.length), mtimeNs: e.mtimeNs, ctimeNs: e.mtimeNs,
+    mode: 0o700n, nlink: "nlink" in e ? e.nlink : 1n, isFile: () => !e.kind || e.kind === "file", isDirectory: () => e.kind === "dir", isSymbolicLink: () => e.kind === "link" });
+  return {
+    lstat: vi.fn(async (p: string) => info(entry(p))),
+    realpath: vi.fn(async (p: string) => { entry(p); return resolve(fake.files.get(key(p))?.target ?? p.replaceAll("PROJEC~1", "project with spaces")); }),
+    open: vi.fn(async (p: string) => { fake.opened(p); const e = entry(p); return {
+      stat: async () => info(e), close: async () => { fake.closed(p); },
+      read: async (b: Buffer, offset: number, length: number, position: number) => {
+        fake.reads(p); fake.onRead?.(); return { bytesRead: e.bytes.copy(b, offset, position, position + length) };
+      } }; }),
+    mkdtemp: vi.fn(async (prefix: string) => { const p = prefix + "random"; fake.files.set(key(p), { bytes: Buffer.alloc(0), ino: 900n, kind: "dir", mtimeNs: 1n }); return p; }),
+    writeFile: vi.fn(async (p: string, b: Buffer) => { fake.copied(p, Buffer.from(b)); fake.files.set(key(p), { bytes: Buffer.from(b), ino: 901n, mtimeNs: 1n }); }),
+    rm: vi.fn(async (p: string) => { fake.removed(p); for (const k of fake.files.keys()) if (k.startsWith(key(p))) fake.files.delete(k); }),
+  };
+});
+const root = resolve("D:/project with spaces"), temp = resolve("D:/private-temp");
+const sentinel = "MEDIA_SENTINEL_CREDENTIAL_928374";
+const fileKey = (p: string) => resolve(p).toLowerCase();
+const put = (p: string, bytes = Buffer.from("RIFF fixture"), extra = {}) => fake.files.set(fileKey(p), { bytes, ino: 10n, mtimeNs: 1n, ...extra });
+let ctx: { sessionId: string; workingDir: string; signal: AbortSignal; stepIndex: number };
+let controller: AbortController, deps: MediaTextConsumerDependencies, prompts: ApprovalRequest[], gate: ApprovalGate;
+let answer: (request: ApprovalRequest, index: number) => void | Promise<void>;
+const ready = { kind: "ready" as const, path: resolve("D:/models/local.bin"), label: "installed" };
+const missing = { kind: "download" as const, path: ready.path, url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/fixture.bin",
+  model: { id: "fixture", file: "fixture.bin", sizeMb: 1, sizeBytes: 12, sha256: "a".repeat(64), note: "fixture" } };
+const call = (path = "memo.wav") => consumeMediaText(path, ctx, deps);
+beforeEach(() => {
+  vi.useFakeTimers(); vi.clearAllMocks(); fake.run.mockReset(); fake.download.mockReset(); fake.files.clear(); fake.onRead = undefined;
+  controller = new AbortController(); ctx = { sessionId: "s", workingDir: root, signal: controller.signal, stepIndex: 0 };
+  put(join(root, "memo.wav")); put(temp, Buffer.alloc(0), { kind: "dir", ino: 30n }); prompts = [];
+  gate = new ApprovalGate({ emit: req => { prompts.push(req); void answer(req, prompts.length); } });
+  answer = req => { gate.resolve({ approvalId: req.approvalId, approved: true }); };
+  deps = { checkRead: vi.fn(async () => null), readRoots: () => [root], protectedInputs: () => [], approvals: gate,
+    maskOutput: value => maskSecrets(value, [{ label: "fixture", value: sentinel }]),
+    privateTemp: { path: temp, verify: vi.fn(async () => true) }, resolveModel: vi.fn(() => ready),
+    resolveBinaries: () => ({ whisper: resolve("D:/bin/whisper.exe"), ffmpeg: resolve("D:/bin/ffmpeg.exe") }),
+    networkAllowed: () => true, allowedDownloadOrigin: url => new URL(url).hostname === "huggingface.co" };
+  fake.run.mockImplementation(async (_cmd, args) => { if (args.includes("-i")) put(args.at(-1), Buffer.from("converted"), { ino: 902n });
+    return { code: 0, stdout: "ordinary transcript\nsecond line", stderr: "" }; }); fake.download.mockResolvedValue(ready.path);
+});
+afterEach(() => { gate.denyPendingForSession("s", "cleanup"); vi.restoreAllMocks(); vi.useRealTimers(); });
+describe("media-text consumer: simulated filesystem, processes, clock and approvals", () => {
+  it.each(["memo.wav", "assets/sub/memo.wav", "音声 con spazi.wav"])("normal WAV accepted: %s; installed model makes zero downloads", async path => {
+    put(join(root, path)); const result = await call(path);
+    expect(result).toMatchObject({ status: "ok", mode: "locale", untrusted: true, file: path, incomplete: false });
+    expect(result.text).toContain("ordinary transcript"); expect(fake.download).not.toHaveBeenCalled();
+    expect(fake.run).toHaveBeenCalledTimes(2); expect(fake.copied).toHaveBeenCalledTimes(1); expect(fake.removed).toHaveBeenCalledTimes(1);
+    expect(fake.run.mock.calls[0]![1]).not.toContain(join(root, path)); expect(fake.closed).toHaveBeenCalledTimes(1);
+  });
+  it("normal internal symlink accepted; guards see both names", async () => {
+    put(join(root, "alias.wav"), Buffer.alloc(0), { kind: "link", target: join(root, "memo.wav"), ino: 11n });
+    expect((await call("alias.wav")).status).toBe("ok");
+    expect(deps.checkRead).toHaveBeenCalledWith("os.fs.read", { path: join(root, "alias.wav") }, ctx);
+    expect(deps.checkRead).toHaveBeenCalledWith("os.fs.read", { path: join(root, "memo.wav") }, ctx);
+  });
+  it.each([["wav", "wav"], ["mp3", "mp3"], ["m4a", "mov"], ["aac", "aac"], ["ogg", "ogg"], ["oga", "ogg"], ["opus", "ogg"],
+    ["flac", "flac"], ["webm", "matroska"], ["mp4", "mov"], ["mov", "mov"], ["mkv", "matroska"], ["wma", "asf"], ["amr", "amr"]])("normal .%s uses fixed %s demuxer and file-only protocol", async (extension, demuxer) => {
+    put(join(root, `normal.${extension}`)); expect((await call(`normal.${extension}`)).status).toBe("ok");
+    const args = fake.run.mock.calls[0]![1] as string[];
+    expect(args.slice(args.indexOf("-protocol_whitelist"), args.indexOf("-protocol_whitelist") + 2)).toEqual(["-protocol_whitelist", "file"]);
+    expect(args.slice(args.indexOf("-f"), args.indexOf("-f") + 2)).toEqual(["-f", demuxer]);
+    expect(args.indexOf("-f")).toBeLessThan(args.indexOf("-i"));
+    expect(fake.run.mock.calls[0]![2].cwd).toContain("media-request-");
+    if (demuxer === "mov") {
+      expect(args.slice(args.indexOf("-enable_drefs"), args.indexOf("-enable_drefs") + 2)).toEqual(["-enable_drefs", "0"]);
+      expect(args.slice(args.indexOf("-use_absolute_path"), args.indexOf("-use_absolute_path") + 2)).toEqual(["-use_absolute_path", "0"]);
+    }
+  });
+  it("synchronous masking past the total deadline cannot publish a transcript", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(0);
+    deps.maskOutput = value => { if (value.includes("ordinary transcript")) now.mockReturnValue(120001); return value; };
+    const result = await call(); expect(result.status).toBe("ask-human"); expect(result.text).toBeUndefined();
+  });
+  it("normal relative path on a different drive accepted", async () => {
+    ctx.workingDir = resolve("E:/project"); deps.readRoots = () => [ctx.workingDir]; put(join(ctx.workingDir, "memo.wav")); expect((await call()).status).toBe("ok");
+  });
+  it("normal Windows 8.3 project alias accepted after native expansion (simulated)", async () => {
+    ctx.workingDir = resolve("D:/PROJEC~1"); deps.readRoots = () => [ctx.workingDir]; put(join(ctx.workingDir, "memo.wav")); expect((await call()).status).toBe("ok");
+  });
+  it.each(["checkRead", "readRoots", "protectedInputs", "approvals", "maskOutput", "privateTemp", "resolveModel", "resolveBinaries", "networkAllowed", "allowedDownloadOrigin"])("missing %s capability asks before reading", async key => {
+    delete (deps as unknown as Record<string, unknown>)[key]; expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("outside scope asks for a scoped file", async () => { put(resolve(root, "../outside.wav")); expect((await call("../outside.wav")).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); });
+  it("absolute input asks for a project-relative choice", async () => { expect((await call(join(root, "memo.wav"))).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); });
+  it("protected lexical input refused before consent and bytes", async () => {
+    deps.protectedInputs = () => [join(root, "memo.wav")]; expect((await call()).status).toBe("ask-human"); expect(prompts).toHaveLength(0); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("protected real destination through internal link refused", async () => {
+    put(join(root, "alias.wav"), Buffer.alloc(0), { kind: "link", target: join(root, "memo.wav"), ino: 11n });
+    deps.protectedInputs = () => [join(root, "memo.wav")]; expect((await call("alias.wav")).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("unverifiable protected path asks the human", async () => { deps.protectedInputs = () => ["relative-protected.wav"]; expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); });
+  it("read guard refusal is not echoed and starts no processes", async () => {
+    deps.checkRead = vi.fn(async () => { throw new Error(sentinel); }); const result = await call(); expect(result.status).toBe("ask-human"); expect(JSON.stringify(result)).not.toContain(sentinel); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("symlink escaping roots refused", async () => {
+    const outside = resolve("D:/elsewhere/audio.wav"); put(outside); put(join(root, "memo.wav"), Buffer.alloc(0), { kind: "link", target: outside });
+    expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("parent directory replaced during consent refused", async () => {
+    answer = req => { put(root, Buffer.alloc(0), { kind: "dir", ino: 999n }); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it.each(["dir", "fifo"])("nonregular %s refused before open", async kind => {
+    put(join(root, "memo.wav"), Buffer.alloc(0), { kind }); expect((await call()).status).toBe("ask-human"); expect(fake.opened).not.toHaveBeenCalled();
+  });
+  it.each(["size", "ino", "mtimeNs"])("file %s changes while consent pending", async field => {
+    answer = req => { put(join(root, "memo.wav"), Buffer.from("RIFF fixture"), { [field]: 999n }); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("growth during descriptor read discards bytes and closes handle", async () => {
+    fake.onRead = () => { fake.files.get(fileKey(join(root, "memo.wav")))!.size = 99n; }; expect((await call()).status).toBe("ask-human"); expect(fake.run).not.toHaveBeenCalled(); expect(fake.closed).toHaveBeenCalledTimes(1);
+  });
+  it("replacement during descriptor read discarded", async () => {
+    fake.onRead = () => { put(join(root, "memo.wav"), Buffer.from("replaced"), { ino: 999n }); }; expect((await call()).status).toBe("ask-human"); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("image explains later phase without vision, reads or processes", async () => {
+    const result = await call("scan.png"); expect(result.reason).toBe("le immagini arriveranno in una fase successiva"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("audio above 25 MiB asks for shorter input", async () => {
+    put(join(root, "memo.wav"), Buffer.alloc(0), { size: 25n * 1024n * 1024n + 1n }); expect((await call()).status).toBe("ask-human"); expect(prompts).toHaveLength(0); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("normal exact 25 MiB metadata admitted for consent", async () => {
+    put(join(root, "memo.wav"), Buffer.alloc(0), { size: 25n * 1024n * 1024n }); answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); }; await call(); expect(prompts).toHaveLength(1);
+  });
+  it("normal exact 25 MiB bytes are read and accepted", async () => {
+    put(join(root, "memo.wav"), Buffer.alloc(25 * 1024 * 1024)); expect((await call()).status).toBe("ok");
+    expect(fake.copied.mock.calls[0]![1].length).toBe(25 * 1024 * 1024);
+  });
+  it("unknown file identity asks the human before opening", async () => {
+    put(join(root, "memo.wav"), Buffer.from("RIFF fixture"), { ino: 0n }); expect((await call()).status).toBe("ask-human"); expect(fake.opened).not.toHaveBeenCalled();
+  });
+  it("file consent shows relative path, bytes, 120 s and local destination; one shot", async () => {
+    await call(); expect(prompts[0]).toMatchObject({ oneShot: true }); expect(prompts[0]!.preview).toContain("memo.wav"); expect(prompts[0]!.preview).toContain("12 byte");
+    expect(prompts[0]!.preview).toContain("120 s"); expect(prompts[0]!.preview).toContain("trascrizione su questo computer, nessun invio al provider"); await call(); expect(prompts).toHaveLength(2);
+  });
+  it("file denial has zero reads and processes", async () => {
+    answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); }; await call(); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it.each(["ammissione", "consenso", "elaborazione", "download"])("fixed stop reason identifies %s and offers human recovery", async phase => {
+    if (phase === "ammissione") deps.checkRead = vi.fn(async () => { throw new Error(sentinel); });
+    if (phase === "consenso") answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); };
+    if (phase === "elaborazione") fake.run.mockResolvedValue({ code: 1, stdout: "", stderr: sentinel });
+    if (phase === "download") { deps.resolveModel = () => missing; fake.download.mockRejectedValue(new Error(sentinel)); }
+    const result = await call(); expect(result.status).toBe("ask-human"); expect(result.reason?.toLowerCase()).toContain(phase); expect(JSON.stringify(result)).not.toContain(sentinel);
+  });
+  it("a different ordinary file remains available after denial", async () => {
+    answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); }; await call();
+    put(join(root, "another.wav")); answer = req => { gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    expect((await call("another.wav")).status).toBe("ok");
+  });
+  it("changed file during download consent has zero audio reads", async () => {
+    deps.resolveModel = () => missing; answer = (req, index) => {
+      if (index === 2) put(join(root, "memo.wav"), Buffer.from("changed"), { ino: 77n }); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.download).not.toHaveBeenCalled();
+  });
+  it("consent expires after five minutes with zero reads", async () => {
+    answer = () => {}; const result = call(); await vi.advanceTimersByTimeAsync(300_001); expect((await result).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(gate.pendingCount()).toBe(0);
+  });
+  it.each(["before", "file-consent", "download-consent"])("cancel at %s: zero reads and processes", async phase => {
+    if (phase === "before") controller.abort(); else { if (phase === "download-consent") deps.resolveModel = () => missing;
+      answer = (req, index) => { if (index === (phase === "file-consent" ? 1 : 2)) controller.abort(); else gate.resolve({ approvalId: req.approvalId, approved: true }); }; }
+    expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("missing model requires separate download consent with origin, size, hash", async () => {
+    deps.resolveModel = () => missing; answer = req => { expect(fake.reads).not.toHaveBeenCalled(); expect(fake.download).not.toHaveBeenCalled(); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    expect((await call()).status).toBe("ok"); expect(prompts).toHaveLength(2); expect(prompts[1]!.preview).toContain(missing.url); expect(prompts[1]!.preview).toContain(missing.model.sha256); expect(prompts[1]!.preview).toContain("12 byte"); expect(fake.download).toHaveBeenCalledTimes(1);
+  });
+  it("download denial consumes no audio bytes and never downloads", async () => {
+    deps.resolveModel = () => missing; answer = (req, index) => { gate.resolve({ approvalId: req.approvalId, approved: index === 1 }); }; expect((await call()).status).toBe("ask-human"); expect(fake.download).not.toHaveBeenCalled(); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it.each(["offline", "origin", "too-large"])("model %s asks to select an installed model", async why => {
+    deps.resolveModel = () => why === "too-large" ? { ...missing, model: { ...missing.model, sizeBytes: 512 * 1024 * 1024 + 1 } } : missing;
+    if (why === "offline") deps.networkAllowed = () => false; if (why === "origin") deps.allowedDownloadOrigin = () => false;
+    expect((await call()).status).toBe("ask-human"); expect(fake.download).not.toHaveBeenCalled(); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it.each(["hash", "oversize", "timeout"])("download %s error returns fixed recovery with cleanup", async why => {
+    deps.resolveModel = () => missing; fake.download.mockRejectedValue(new Error(why + sentinel)); const result = await call(); expect(result.status).toBe("ask-human"); expect(JSON.stringify(result)).not.toContain(sentinel); expect(fake.run).not.toHaveBeenCalled(); expect(fake.removed).toHaveBeenCalled();
+  });
+  it("120 seconds total aborts the process and withholds its late answer", async () => {
+    fake.run.mockImplementationOnce((_cmd, _args, options) => new Promise(resolve => { options.signal.addEventListener("abort", () => resolve({ code: 0, stdout: sentinel, stderr: "" })); }));
+    const pending = call(); await vi.advanceTimersByTimeAsync(120_001); const result = await pending; expect(result).toMatchObject({ status: "ask-human", incomplete: true }); expect(result.text).toBeUndefined(); expect(fake.run.mock.calls[0]![2].signal.aborted).toBe(true); expect(fake.removed).toHaveBeenCalled();
+  });
+  it("late response after cancellation never published", async () => {
+    fake.run.mockImplementationOnce(async () => { controller.abort(); return { code: 0, stdout: sentinel, stderr: sentinel }; }); const result = await call(); expect(result.status).toBe("ask-human"); expect(result.text).toBeUndefined(); expect(JSON.stringify(result)).not.toContain(sentinel); expect(fake.removed).toHaveBeenCalled();
+  });
+  it("16 KiB UTF-8 includes untrusted frame and retains whole lines", async () => {
+    deps.resolveBinaries = () => ({ whisper: "whisper", ffmpeg: null });
+    fake.run.mockResolvedValue({ code: 0, stdout: Array(500).fill("音声 ordinary line ".repeat(4)).join("\n"), stderr: "" }); const result = await call(); expect(result).toMatchObject({ status: "ask-human", incomplete: true }); expect(Buffer.byteLength(result.text!)).toBeLessThanOrEqual(16384); expect(result.text).toContain("END UNTRUSTED"); expect(result.text).not.toContain("…"); expect(result.reason).toContain("corto");
+  });
+  it("sentinel in transcript, filename and engine failure absent from results and approval observers", async () => {
+    deps.resolveBinaries = () => ({ whisper: "whisper", ffmpeg: null });
+    const path = sentinel + ".wav"; put(join(root, path)); fake.run.mockResolvedValue({ code: 0, stdout: sentinel + "\nnormal", stderr: sentinel }); expect(JSON.stringify(await call(path))).not.toContain(sentinel); expect(JSON.stringify(prompts)).not.toContain(sentinel);
+    fake.run.mockRejectedValue(new Error(sentinel)); expect(JSON.stringify(await call())).not.toContain(sentinel); expect(fake.removed).toHaveBeenCalledTimes(2);
+  });
+  it("read guard approvals, actual sidecar payload, pending getters, ledger and simulated trace/history/log sinks mask the sentinel", async () => {
+    const path = `${sentinel}.wav`; put(join(root, path)); const sinks: unknown[] = [], observed: unknown[] = [], ledger: ToolApprovalRecord[] = [];
+    answer = req => { const pending = gate.pendingRequest(req.approvalId); expect(pending).not.toBeNull(); sinks.push(approvalRequestPayload(req, gate), pending);
+      queueMicrotask(() => { gate.resolve({ approvalId: req.approvalId, approved: true }); }); };
+    gate.setPendingObserver({ opened: req => { observed.push(req); }, closed: () => {} });
+    vi.spyOn(console, "warn").mockImplementation((...values) => { sinks.push(values); });
+    vi.spyOn(console, "error").mockImplementation((...values) => { sinks.push(values); });
+    deps.checkRead = async (_tool, args, context) => {
+      await requireApproval({ approvals: gate, approvalRequired: true }, { sessionId: context.sessionId, tool: "os.fs.read", category: "other",
+        reason: String(args.path), preview: String(args.path), askEveryLevel: true }, context.signal, true); return null;
+    };
+    const result = await runWithApprovalLedger(ledger, () => call(path)); expect(result.status).toBe("ok");
+    expect(observed.length).toBeGreaterThan(0); sinks.push(result, ledger, prompts, observed); expect(JSON.stringify(sinks)).not.toContain(sentinel);
+    expect(prompts.filter(req => req.tool === "media-text.file")).toHaveLength(1);
+  });
+  it("unverified private folder asks without copying or running", async () => {
+    deps.privateTemp.verify = async () => false; expect((await call()).status).toBe("ask-human"); expect(fake.copied).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("hardlink provenance cannot be checked without indexing: asks for a regular private copy", async () => {
+    put(join(root, "memo.wav"), Buffer.from("RIFF fixture"), { nlink: 2n }); expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it("normal audio with unrelated protected file is accepted", async () => {
+    put(join(root, "protected.txt"), Buffer.from("private"), { ino: 99n }); deps.protectedInputs = () => [join(root, "protected.txt")]; expect((await call()).status).toBe("ok");
+  });
+  it.each(["read", "copy", "convert", "transcribe", "download"])("cancel during %s cleans private copy and never publishes text", async phase => {
+    if (phase === "read") fake.onRead = () => controller.abort();
+    if (phase === "copy") fake.copied.mockImplementationOnce(() => controller.abort());
+    if (phase === "download") { deps.resolveModel = () => missing; fake.download.mockImplementationOnce(async () => { controller.abort(); return ready.path; }); }
+    if (phase === "convert") fake.run.mockImplementationOnce(async () => { controller.abort(); return { code: 0, stdout: sentinel, stderr: "" }; });
+    if (phase === "transcribe") fake.run.mockImplementationOnce(async (_cmd, args) => { put(args.at(-1)); return { code: 0, stdout: "", stderr: "" }; }).mockImplementationOnce(async () => { controller.abort(); return { code: 0, stdout: sentinel, stderr: "" }; });
+    const result = await call(); expect(result.status).toBe("ask-human"); expect(result.text).toBeUndefined(); expect(fake.removed).toHaveBeenCalled();
+    if (["read", "copy", "download"].includes(phase)) expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("private copy removed on conversion error", async () => {
+    fake.run.mockResolvedValue({ code: 1, stdout: sentinel, stderr: sentinel }); const result = await call(); expect(result.status).toBe("ask-human"); expect(fake.removed).toHaveBeenCalledTimes(1); expect(JSON.stringify(result)).not.toContain(sentinel);
+  });
+  it("conversion reaching its byte ceiling asks for shorter audio", async () => {
+    fake.run.mockImplementationOnce(async (_cmd, args) => { put(args.at(-1), Buffer.alloc(0), { size: 25n * 1024n * 1024n }); return { code: 0, stdout: "", stderr: "" }; });
+    expect((await call()).status).toBe("ask-human"); expect(fake.run).toHaveBeenCalledTimes(1); expect(fake.removed).toHaveBeenCalled();
+  });
+  it("both processes share the single total deadline", async () => {
+    fake.run.mockImplementationOnce(async (_cmd, args) => { await new Promise(resolve => setTimeout(resolve, 119000)); put(args.at(-1)); return { code: 0, stdout: "", stderr: "" }; });
+    fake.run.mockImplementationOnce((_cmd, _args, options) => new Promise(resolve => {
+      options.signal.addEventListener("abort", () => resolve({ code: 0, stdout: sentinel, stderr: "" })); }));
+    const pending = call(); await vi.advanceTimersByTimeAsync(0); await vi.advanceTimersByTimeAsync(119000);
+    expect(fake.run).toHaveBeenCalledTimes(2); await vi.advanceTimersByTimeAsync(1001); const result = await pending;
+    expect(result.status).toBe("ask-human"); expect(result.text).toBeUndefined(); expect(fake.run.mock.calls[0]![2].signal).toBe(fake.run.mock.calls[1]![2].signal);
+  });
+  it("normal WAV works without ffmpeg; unsupported conversion returns to human", async () => {
+    deps.resolveBinaries = () => ({ whisper: "whisper", ffmpeg: null }); expect((await call()).status).toBe("ok"); put(join(root, "memo.mp3")); expect((await call("memo.mp3")).status).toBe("ask-human");
+  });
+});
