@@ -1,0 +1,339 @@
+{
+  "actualDateRome": "2026-12-13",
+  "requestedReportFilename": "upstream-import-2026-12-27.md",
+  "initialMain": "fedc8b330135e6849a210b8ab4d86ac161598c9e",
+  "baseMain": "0173afad59444fc926568efb3ab95a5e6e40d0ad",
+  "featureCommit": "b9c07f2c06b06e2be94e5ac0d748866c2460c18f",
+  "proposalReadOnly": "codex/night22-proposal-report@a60ad1816ddb8a2ea78ee96aa6126665cfb71e0f",
+  "sourceFilesSha256": {
+    "src/runtime/scenario-consumer.ts": "1f7fa18443692465975ae86a3b7125569f0a5f0b81519f5bcf1941d58ba8c568",
+    "src/runtime/composition/runtime-turn-service.ts": "c22bd47ed1737015a27f4544063805b2afcd019842edda317ca2edd1f678d082",
+    "src/runtime/composition/runtime-tool-catalog.ts": "a5706364d7ee3b50b95551bfacfa81af878064a9006f21f4e417ab4b2479c928",
+    "src/tools/browser/scenario-replay.ts": "e17b6ece23491ee8109ee23cd3718ded9be748d2dad8c2d210ee72e5f21c40b9",
+    "src/tools/browser/scenario-store.ts": "85f94ac9b08a3dcb945f647449513f12bfce4e67f998347ed356c73582890401",
+    "src/tui/scenario-private-input.tsx": "6d96a877dc57f79168ab2cd7db5d5925406e10b5196207e846099ac91a9376ae",
+    "src/tui/chat-orchestrator.ts": "5785eeeba98ef79dfa8e778494d8cf50674a96509b8607aa194b0f0a970c27f8",
+    "src/tui/agent-event-reducer.ts": "6656dcd6de17784fa35a6e29f0737f74e18a3a3a042e39fabfb1e2002e04804f",
+    "src/config/browser-config.ts": "95595d5570e33ca5ad08a573bfdf9f5efa842ba9f68b95ea5030078724f90557",
+    "src/config/config-shape.ts": "ab59297c7e84eac6bcadc00461abc27dfc6b3285ebb879c3e91da190024773fb"
+  },
+  "testFirst": {
+    "main": {
+      "type": "simulata",
+      "passed": 0,
+      "failed": 7,
+      "skipped": 0,
+      "failures": [
+        "keeps scenario replay disabled for old files and explicit disable; admits explicit opt-in",
+        "rejects malformed scenario opt-in null and accepts ordinary boolean",
+        "rejects malformed scenario opt-in true and accepts ordinary boolean",
+        "rejects malformed scenario opt-in undefined and accepts ordinary boolean",
+        "rejects malformed scenario opt-in \"yes\" and accepts ordinary boolean",
+        "rejects malformed scenario opt-in {\"enabled\":\"true\"} and accepts ordinary boolean",
+        "rejects malformed scenario opt-in {\"enabled\":null} and accepts ordinary boolean"
+      ]
+    },
+    "mainNote": "Consumer module absent: one suite could not collect; seven config assertions failed. Do not count import failure as executed tests.",
+    "tui": {
+      "type": "simulata",
+      "passed": 2,
+      "failed": 4,
+      "skipped": 0,
+      "failures": [
+        "routes /scenario list only to the human callback",
+        "routes /scenario save file with spaces città.json only to the human callback",
+        "routes /scenario trust ordinary only to the human callback",
+        "routes /scenario replay ordinary only to the human callback"
+      ]
+    },
+    "presentationLimit": {
+      "type": "simulata",
+      "passed": 23,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "keeps the complete replay presentation, including its metadata, within 16 KiB"
+      ]
+    },
+    "tuiLifecycle": {
+      "type": "simulata",
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "marks a human scenario active for normal stop keys, then clears approval/running state"
+      ]
+    }
+  },
+  "verification": {
+    "final-simulated": {
+      "type": "simulata",
+      "passed": 2410,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "birth-final": {
+      "type": "simulata",
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "regression": {
+      "type": "simulata",
+      "passed": 648,
+      "failed": 3,
+      "skipped": 0,
+      "failures": [
+        "browser block in config.json defaults to empty domain lists, so an older file blocks and gates nothing",
+        "browser block in config.json reads both lists as given",
+        "browser block in config.json null reads as an empty list"
+      ]
+    },
+    "lifecycle-green": {
+      "type": "simulata",
+      "passed": 281,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "output-bound-green": {
+      "type": "simulata",
+      "passed": 31,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "session-birth-red": {
+      "type": "simulata",
+      "passed": 26,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "does not inherit content trust when a session id is reused by another birth"
+      ]
+    },
+    "report-prompt": {
+      "type": "simulata",
+      "passed": 467,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "existing-scenarios": {
+      "type": "eseguita",
+      "passed": 98,
+      "failed": 0,
+      "skipped": 0,
+      "failures": [],
+      "fileProofTypes": {
+        "scenario-contract.test.ts": "simulata",
+        "scenario-store-screen-contract.test.ts": "simulata",
+        "scenario-store.test.ts": "eseguita",
+        "scenario-replay.test.ts": "eseguita",
+        "scenario-replay-approval.test.ts": "eseguita"
+      }
+    }
+  },
+  "regressionInitialNote": "Initial 648 passed / 3 failed default-browser object expectations; intentional exact pin update includes scenarios:false. Later full config suite found the missing fixed-branch classification; corrected, then rerun. No assertion weakened.",
+  "mutations": {
+    "type": "simulata",
+    "baseline": {
+      "name": "baseline",
+      "exit": 0,
+      "passed": 65,
+      "failed": 0,
+      "killed": false,
+      "failures": []
+    },
+    "introduced": 15,
+    "killed": 15,
+    "survived": 0,
+    "summary": "upstream-import-2026-12-13-night23-mutations.json",
+    "initialRun": "12 distinct introduced/12 killed; final run repeats them plus two additional guards. No compile/import/timeout counts."
+  },
+  "nativeIdentitySeries": {
+    "type": "eseguita",
+    "requested": 20,
+    "completed": 3,
+    "results": [
+      {
+        "repetition": 1,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 2,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      },
+      {
+        "repetition": 3,
+        "type": "eseguita",
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failures": [],
+        "counts": {
+          "pageHttp": 2,
+          "blockedSpyHttp": 0,
+          "positiveSpyHttp": 1,
+          "ownedProcesses": 12,
+          "residualProcesses": 0,
+          "reusedPids": 0
+        }
+      }
+    ],
+    "allPassed": false,
+    "platform": "Windows; Chromium agent-owned, loopback fixture servers, PID plus CreationDate, 8.3 ShortPath and SUBST drive"
+  },
+  "earlierNativeFailures": {
+    "type": "eseguita",
+    "firstFixture": "Setup corrected before valid measurement (UserConfigFile has no tasks block; typed sinks are functions).",
+    "handleProbe": "kill(pid,0) succeeded on terminated Windows process handles; replaced by OS live inventory.",
+    "pidOnlySeries": {
+      "completed": 13,
+      "passingRepetitions": 12,
+      "failedRepetition": 13,
+      "observedPids": 1,
+      "attribution": "Unknown: prior probe did not retain process birth; not retroactively called a false positive."
+    },
+    "assertions": "Zero live owned process identities and original 30 s test timeout retained; no production browser teardown changed.",
+    "identitySeriesBeforeBirthGuard": {
+      "completed": 20,
+      "passed": 20,
+      "residualOwnedIdentities": 0,
+      "observedReusedPids": 1
+    },
+    "postBirthRepeat": {
+      "completed": 6,
+      "passedRepetitions": 5,
+      "failedRepetition": 6,
+      "reason": "30 s test deadline; observed residual identities 0; load attribution not established"
+    }
+  },
+  "upstream": {
+    "type": "eseguita",
+    "before": {
+      "fork": "fedc8b330135e6849a210b8ab4d86ac161598c9e",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "after": {
+      "fork": "0173afad59444fc926568efb3ab95a5e6e40d0ad",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      }
+    },
+    "newCommits": []
+  },
+  "gates": {
+    "type": "eseguita",
+    "lint": "passed",
+    "imports": "3099 modules, 12948 edges, zero cycles/exceptions",
+    "testTypes": "659 explicit debt diagnostics; no new errors",
+    "docs": "passed; final metadata updates rechecked"
+  },
+  "notExecuted": {
+    "type": "non eseguita",
+    "checks": [
+      "entire local Vitest suite (direct main base; no stacked PR dependency)",
+      "native Linux/macOS consumer",
+      "model tool, sidecar endpoint, screen integration (not implemented in this subwave)"
+    ]
+  },
+  "limits": [
+    "#555: HTTP guards do not prove zero TCP/SNI; no attribution reopened",
+    "Live pages can change between inspections",
+    "Partially performed actions are not rolled back; no automatic step retry"
+  ],
+  "mergeTree": {
+    "type": "eseguita",
+    "main": "clean (includes merged 588/589)",
+    "588": "merged by owner",
+    "589": "merged by owner",
+    "437": "same three conflicted paths as main/#437: docs/user/upstream-2026-11-triage.md, src/agent/agent-loop.ts, src/tui/tui-command.ts",
+    "ownPRs": 2,
+    "betweenOwnPRs": "clean"
+  },
+  "githubBeforePublish": {
+    "type": "eseguita",
+    "588": {
+      "head": "05b01db956a8674709f94244f094653ccac9b8cb",
+      "workflows": {
+        "Test": "success",
+        "LSP read isolation": "success",
+        "Self-host image": "success",
+        "Bubblewrap isolation": "success"
+      }
+    },
+    "589": {
+      "head": "a60ad1816ddb8a2ea78ee96aa6126665cfb71e0f",
+      "workflows": {
+        "Test": "success",
+        "LSP read isolation": "success",
+        "Prompt regression": "skipped"
+      }
+    },
+    "437": {
+      "head": "56ab053911caf3228d407f1551e2fe692279072d",
+      "workflows": {
+        "Test": "failure",
+        "TUI (real terminal)": "success",
+        "Self-host image": "success",
+        "Bubblewrap isolation": "success"
+      }
+    }
+  },
+  "githubAfterPublish": {
+    "type": "non eseguita",
+    "status": "not-pushed-yet"
+  },
+  "mergedByThisChat": false,
+  "prerequisites": {
+    "type": "eseguita",
+    "588": {
+      "merged": true,
+      "at": "2026-12-13T08:41:17Z"
+    },
+    "589": {
+      "merged": true,
+      "at": "2026-12-13T08:41:57Z"
+    },
+    "mergedBy": "owner; never this activity"
+  }
+}

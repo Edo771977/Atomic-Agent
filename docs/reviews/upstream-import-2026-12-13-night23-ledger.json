@@ -1,0 +1,139 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-13",
+    "requestedReportFilename": "upstream-import-2026-12-27.md",
+    "baseMain": "0173afad59444fc926568efb3ab95a5e6e40d0ad",
+    "path": null,
+    "reason": "Night 23: owner selected browser scenario candidate 2; human TUI consumer proposed in a separate main-based security PR, default off. Other operational rows inherited unchanged from main.",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-13-night22-ledger.json",
+    "previousLedgerGitRef": "0173afad59444fc926568efb3ab95a5e6e40d0ad",
+    "previousLedgerSha256": "a50f75c91542ab6ac5a10891253ef23ad3daafc5d6ee6ac7a45c6c60b9a1eaf7",
+    "identitySource": "docs/reviews/upstream-import-2026-12-12-ledger.json",
+    "identitySourceGitRef": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "identitySourceSha256": "c3b1b8973ec725da02bd0b6dc58b0929f94281e192fd19b0d073c625d210eb07",
+    "inheritedEntries": 355,
+    "excluded475": 15,
+    "identityCountsMeasuredAtSource": {
+      "già-nel-fork": 184,
+      "esclusa-475": 15,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 7
+    },
+    "previousMetadataCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "countDiscrepancy": "Full identity source: 184/149/7; inherited delta metadata: 186/149/5. Historical metadata is preserved, not certified or silently normalized.",
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "defaultChanged": false,
+    "productionChanged": false,
+    "coordinationOnly587": true,
+    "proposedProductionChangePullRequest": 588
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): os.code.lsp isolato rifiuta su Windows; tools.lsp.enabled spento per un confine stretto. initialize confinato 0/20 prima di tsserver con Node installato (libuv 1.52.1). Riapertura: runtime di sistema con libuv >= 1.53 e due serie A2 20+20."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): app_open resta rifiutato su Windows; rendering confinato 0/20. Riaprire solo dopo #1905 Windows e un rendering confinato positivo."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "API host e fix #579 presenti; seguito CJK proposto in #588: sottostringhe cinesi semplificate/tradizionali e giapponesi normalizzate, confini latini invariati; consumer, testo, tasti e recorder restano rinviati."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    },
+    {
+      "item": "#1691 replay browser",
+      "state": "consumer opt-in proposto, default off",
+      "limit": "Candidata 2 decisa dal proprietario: /scenario list/save/trust/replay nella TUI, trust per contenuto/sessione/nascita e approvazioni vive, input privato. Nessun tool modello, endpoint sidecar, screen o recorder. Resta il limite #555."
+    }
+  ],
+  "estimatesOnlyInProgress": {},
+  "prerequisites": {
+    "1A": "requires stable production A2, not merely merging doc/test #583",
+    "1B": "requires rendering plus spy positive; B failed JPEG 20/20"
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "closed": [
+      "#1905 Windows",
+      "#2047 renderer Windows"
+    ],
+    "reopen": {
+      "1905 Windows": "system runtime with libuv >= 1.53, working confined child pipes, verified executable identity, then two consecutive 20+20 A2 series",
+      "2047 renderer Windows": "after #1905 Windows reopens and a positive confined render is measured"
+    }
+  }
+}

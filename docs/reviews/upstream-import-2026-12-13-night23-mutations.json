@@ -1,0 +1,175 @@
+{
+  "baseline": {
+    "name": "baseline",
+    "exit": 0,
+    "passed": 65,
+    "failed": 0,
+    "killed": false,
+    "failures": []
+  },
+  "introduced": 15,
+  "killed": 15,
+  "results": [
+    {
+      "name": "consumer-default",
+      "exit": 1,
+      "passed": 60,
+      "failed": 5,
+      "killed": true,
+      "failures": [
+        "disabled list has zero access and an activation message (default/main parity)",
+        "disabled save flow.json has zero access and an activation message (default/main parity)",
+        "disabled trust ordinary has zero access and an activation message (default/main parity)",
+        "disabled replay ordinary has zero access and an activation message (default/main parity)",
+        "disabled bad has zero access and an activation message (default/main parity)"
+      ]
+    },
+    {
+      "name": "project-scope",
+      "exit": 1,
+      "passed": 63,
+      "failed": 2,
+      "killed": true,
+      "failures": [
+        "save refuses scope with human recovery, then accepts ordinary input",
+        "save refuses symlink with human recovery, then accepts ordinary input"
+      ]
+    },
+    {
+      "name": "protected-input",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "save refuses protected with human recovery, then accepts ordinary input"
+      ]
+    },
+    {
+      "name": "file-revision",
+      "exit": 1,
+      "passed": 61,
+      "failed": 4,
+      "killed": true,
+      "failures": [
+        "save refuses replaced with human recovery, then accepts ordinary input",
+        "save refuses grew with human recovery, then accepts ordinary input",
+        "save refuses replaced-during-read with human recovery, then accepts ordinary input",
+        "save refuses grew-during-read with human recovery, then accepts ordinary input"
+      ]
+    },
+    {
+      "name": "screen-refusal",
+      "exit": 1,
+      "passed": 63,
+      "failed": 2,
+      "killed": true,
+      "failures": [
+        "save refuses screen with human recovery, then accepts ordinary input",
+        "refuses screen content before trust and browser creation, then permits ordinary replay"
+      ]
+    },
+    {
+      "name": "memory-posture",
+      "exit": 1,
+      "passed": 63,
+      "failed": 2,
+      "killed": true,
+      "failures": [
+        "incognito refuses before any access and permits ordinary recovery",
+        "memory refuses before any access and permits ordinary recovery"
+      ]
+    },
+    {
+      "name": "fresh-import-trust",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "imports from a project subfolder with spaces/Unicode, revokes trust, lists metadata, trusts and replays"
+      ]
+    },
+    {
+      "name": "step-denial",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "refuses offline URL admission before navigate and accepts ordinary use"
+      ]
+    },
+    {
+      "name": "agent-ownership",
+      "exit": 1,
+      "passed": 63,
+      "failed": 2,
+      "killed": true,
+      "failures": [
+        "refuses personal browser ownership and accepts the agent fixture",
+        "refuses policy browser ownership and accepts the agent fixture"
+      ]
+    },
+    {
+      "name": "host-secret-mask",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "bounds Unicode output to 16 KiB with whole lines and central host-secret masking"
+      ]
+    },
+    {
+      "name": "step-ceiling",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "enforces 200 steps while permitting exactly 200 ordinary steps"
+      ]
+    },
+    {
+      "name": "private-stale-answer",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "keeps answers outside the public snapshot and rejects stale/cancelled answers"
+      ]
+    },
+    {
+      "name": "presentation-ceiling",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "keeps the complete replay presentation, including its metadata, within 16 KiB"
+      ]
+    },
+    {
+      "name": "human-turn-ui",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "marks a human scenario active for normal stop keys, then clears approval/running state"
+      ]
+    },
+    {
+      "name": "session-birth-trust",
+      "exit": 1,
+      "passed": 64,
+      "failed": 1,
+      "killed": true,
+      "failures": [
+        "does not inherit content trust when a session id is reused by another birth"
+      ]
+    }
+  ]
+}
