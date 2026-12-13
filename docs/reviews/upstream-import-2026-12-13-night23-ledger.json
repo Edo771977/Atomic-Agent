@@ -117,7 +117,8 @@
     {
       "item": "#1691 replay browser",
       "state": "consumer opt-in proposto, default off",
-      "limit": "Candidata 2 decisa dal proprietario: /scenario list/save/trust/replay nella TUI, trust per contenuto/sessione/nascita e approvazioni vive, input privato. Nessun tool modello, endpoint sidecar, screen o recorder. Resta il limite #555."
+      "limit": "Candidata 2 decisa dal proprietario: /scenario list/save/trust/replay nella TUI, trust per contenuto/sessione/nascita e approvazioni vive, input privato. Nessun tool modello, endpoint sidecar, screen o recorder. Resta il limite #555.",
+      "forkPr": 591
     }
   ],
   "estimatesOnlyInProgress": {},

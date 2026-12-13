@@ -112,6 +112,14 @@ dopo il guard aggiuntivo della nascita di sessione ha avuto un timeout al giro 6
 non è provata. Non si aumenta il timeout. Le verifiche di stabilità sul sorgente
 finale e i conteggi sono riportati nell'evidenza, senza cancellare questi fallimenti.
 
+**Serie conclusiva sul sorgente definitivo #591 (`b9c07f2c06`), eseguita:**
+20/20 ripetizioni complete, 40/40 verifiche native passate, zero fallimenti.
+Per giro: 2 HTTP alla pagina propria, 0 HTTP bloccati alla spia e 1 controllo
+positivo; aggregato 40 / 0 / 20. Zero identità di processo proprie residue,
+sentinel assente da tutti i sink controllati. Dopo i controlli host pesanti la
+serie gira da sola, con gli stessi assert e timeout di 30 s; nessun processo o
+test preesistente è modificato. La bozza può passare alla revisione.
+
 Stato finale delle verifiche e delle 20 ripetizioni: vedere
 [evidenza della notte](upstream-import-2026-12-13-night23-evidence.json).
 I gate lint, imports:check, typecheck:tests e docs:check sono prove **eseguite**;
@@ -136,11 +144,11 @@ Stato PR osservato (il proprietario ha unito #588/#589, questa attività nessuna
 | PR | Livello / base | Ordine e CI GitHub reale |
 |---|---|---|
 | #437 | titolo storico senza livello / main | Fuori perimetro. Workflow Test failure; TUI, Self-host e Bubblewrap success. |
-| #590 | [sicurezza] / main | Nucleo media-text inerte comparso durante il lavoro, fuori perimetro. Ramo letto soltanto per merge-tree; nessun codice importato. Snapshot: Test in corso, LSP/Self-host/Bubblewrap success. |
+| #590 | [sicurezza] / main | Nucleo media-text inerte comparso durante il lavoro, fuori perimetro. Ramo letto soltanto per merge-tree; nessun codice importato. Snapshot: Test/LSP/Self-host/Bubblewrap success. |
 | #588 | [sicurezza] / main | Ora unita dal proprietario; Test, LSP, Self-host e Bubblewrap success all'head `05b01db956`. |
 | #589 | [doc/test] / main | Ora unita dal proprietario; Test e LSP success, Prompt regression skipped all'head `a60ad1816d`. |
 | #591 consumer notte 23 | [sicurezza] / main diretta | Dopo i prerequisiti ora uniti. Pubblicata in bozza durante la stabilità finale; snapshot: Test in corso, LSP/Self-host/Bubblewrap/TUI success. Stato CI dopo push nell'evidenza e nella PR. |
-| Rapporto notte 23 | [doc/test] / main diretta | Report e ledger indipendenti dal codice della proposta. Ordine di revisione: consumer, poi rapporto; nessuna PR impilata. |
+| #592 rapporto notte 23 | [doc/test] / main diretta | Report e ledger indipendenti dal codice della proposta. Snapshot all'head `aba449d0c0`: LSP success, Test in corso. Ordine di revisione: #591 → #592, nessuna PR impilata. La CI dell'ultimo commit di metadati viene riletta e riportata nella descrizione PR; uno snapshot precedente non certifica un nuovo head. |
 
 `git merge-tree --write-tree` **eseguito**: pulito con main (che include #588/#589)
 e con #590; pulito anche tra le due PR proprie. Con
