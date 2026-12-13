@@ -48,17 +48,13 @@ async function parents(path: string): Promise<Pin[]> {
 }
 
 /** Both spelling and canonical target must be scoped. No general file index. */
-export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission): Promise<MediaAdmission> {
+async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission): Promise<MediaAdmission> {
   ctx.signal.throwIfAborted();
   const roots = deps.readRoots(ctx); if (!roots.length || !roots.every(isAbsolute)) return refused();
   if (!roots.some(root => insideMediaRoot(root, name))) return refused();
   const real = await realpath(name);
   const canonicalRoots = await Promise.all(roots.map(root => realpath(root)));
   if (!canonicalRoots.some(root => insideMediaRoot(root, real))) return refused();
-  for (const path of [name, real]) {
-    if (await deps.checkRead("os.fs.read", { path }, ctx) !== null) return refused();
-    ctx.signal.throwIfAborted();
-  }
   const namedInfo = await lstat(name, { bigint: true });
   const info = await lstat(real, { bigint: true });
   if ((!namedInfo.isFile() && !namedInfo.isSymbolicLink()) || !info.isFile() || info.ino === 0n || info.nlink !== 1n || info.size < 0n || info.size > BigInt(MEDIA_AUDIO_BYTES)) return refused();
@@ -80,6 +76,17 @@ export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmi
   }
   if (!equalPath(real, await realpath(name))) return refused();
   ctx.signal.throwIfAborted(); return { name, real, info, pins };
+}
+
+/** Refuse protected/changed files before a read guard can ask a futile question.
+ * Every guard await is followed by the same live inspection, without another prompt. */
+export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission): Promise<MediaAdmission> {
+  let admitted = await inspectMediaFile(name, ctx, deps, previous);
+  for (const path of [name, admitted.real]) {
+    if (await deps.checkRead("os.fs.read", { path }, ctx) !== null) return refused();
+    admitted = await inspectMediaFile(name, ctx, deps, admitted);
+  }
+  return admitted;
 }
 
 /** Open only after consent, then read the admitted identity from this descriptor. */

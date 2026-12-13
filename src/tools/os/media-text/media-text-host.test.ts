@@ -62,18 +62,19 @@ describe.skipIf(!host)("media-text native boundaries (executed only with ATOMIC_
       const url = `http://127.0.0.1:${address.port}/model`, policy = { networkAllowed: () => true, allowedDownloadOrigin: (u: string) => new URL(u).origin === new URL(url).origin };
       const offer = { kind: "download" as const, path: join(f.models, "installed.bin"), url,
         model: { id: "owned-fixture", file: "installed.bin", sizeMb: 1, sizeBytes: bytes.length, sha256: digest, note: "test" } };
+      const verifyPrivateDirectory = async (path: string) => (await lstat(path)).isDirectory() && relative(path, await realpath(path)) === "";
       const valid = join(f.scratch, "valid"); await mkdir(valid);
-      expect(await downloadMediaModel(offer, valid, ctx.signal, policy, f.project)).toBe(offer.path);
+      expect(await downloadMediaModel(offer, ctx.signal, policy, f.project, verifyPrivateDirectory)).toBe(await realpath(offer.path));
       expect(await readdir(valid)).toEqual([]); expect((await lstat(offer.path)).size).toBe(bytes.length); expect(requests).toBe(1);
       const invalid = join(f.scratch, "bad-hash"); await mkdir(invalid);
-      await expect(downloadMediaModel({ ...offer, path: join(f.models, "bad.bin"), model: { ...offer.model, sha256: "0".repeat(64) } }, invalid, ctx.signal, policy, f.project)).rejects.toThrow();
+      await expect(downloadMediaModel({ ...offer, path: join(f.models, "bad.bin"), model: { ...offer.model, sha256: "0".repeat(64) } }, ctx.signal, policy, f.project, verifyPrivateDirectory)).rejects.toThrow();
       expect(await readdir(invalid)).toEqual([]); expect(await readdir(f.models)).toEqual(["installed.bin"]); expect(requests).toBe(2);
       const oversize = join(f.scratch, "oversize"); await mkdir(oversize);
-      await expect(downloadMediaModel({ ...offer, path: join(f.models, "large.bin"), model: { ...offer.model, sizeBytes: bytes.length - 1 } }, oversize, ctx.signal, policy, f.project)).rejects.toThrow();
+      await expect(downloadMediaModel({ ...offer, path: join(f.models, "large.bin"), model: { ...offer.model, sizeBytes: bytes.length - 1 } }, ctx.signal, policy, f.project, verifyPrivateDirectory)).rejects.toThrow();
       expect(await readdir(oversize)).toEqual([]); expect(requests).toBe(3);
       const offline = join(f.scratch, "offline"); await mkdir(offline);
-      await expect(downloadMediaModel(offer, offline, ctx.signal, { ...policy, networkAllowed: () => false }, f.project)).rejects.toThrow();
-      expect(requests).toBe(3); expect(await readdir(offline)).toEqual([]);
+      await expect(downloadMediaModel(offer, ctx.signal, { ...policy, networkAllowed: () => false }, f.project, verifyPrivateDirectory)).rejects.toThrow();
+      expect(requests).toBe(3); expect(await readdir(offline)).toEqual([]); expect(await readdir(f.models)).toEqual(["installed.bin"]);
     } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
   });
 });

@@ -27,9 +27,14 @@ roots and pass `checkRead` as `os.fs.read`. Protected files and directory roots
 are checked in both forms. The file must have a verifiable regular-file identity
 and one hard link: without scanning protected directories, additional links have
 unverifiable provenance, so the person is asked for a normal standalone copy.
+Protected-input and identity checks run before `checkRead`, preventing approval
+questions for files this consumer must refuse. The same inspection runs after
+each guard await, so changing a file or protected-input list cannot escape it.
 Internal symbolic links are supported; escaping links are refused. Native
 realpath handles Windows case and 8.3 aliases. Parent identities and
 dev/inode/size/mtime/ctime are rechecked around consent and descriptor reads.
+Windows `.` and `..` path components are ordinary relative traversal subject to
+those same admission rules; other components ending in a dot or space are refused.
 This is scope discipline, not isolation against compromised same-account code.
 
 File consent is explicit and one-shot at every approval level. It shows relative
@@ -41,8 +46,10 @@ decision errors while the gate retains its semantic policy targets privately.
 Only after consent does the consumer open the pinned canonical file and read
 bounded bytes through that descriptor. The engine gets a random-named private
 copy, never the project pathname. The supplied private folder must already exist
-outside the project, without a symlink redirection. The host must attest both it
-and each new request directory. POSIX modes alone do not attest Windows privacy:
+outside the project. Its host spelling is canonicalized first, so macOS `/var`
+and Windows short TEMP aliases work; scope and privacy checks use the resolved
+destination. The host must attest it, each audio request directory, and every
+model staging directory created beside the model. POSIX modes alone do not attest Windows privacy:
 the future Windows caller must verify the inherited owner-only ACL. Copies use
 exclusive creation and mode 0600; request directories and model partials are
 removed on success, error, denial, timeout and cancellation. Cleanup failure has
@@ -56,8 +63,13 @@ returns to the human instead of silently transcribing a truncated conversion.
 Conversion and transcription share one 120 s processing deadline, including
 descriptor read and private-copy creation. The runner implements the shared
 `RunProcess` argv/result contract, with no shell, a 1 MiB raw capture safety bound
-and owned process-tree termination. It waits for native close before cleanup.
+and owned process-tree termination. It normally waits for native close before cleanup.
 The old `runProcess` helper's limits and behavior are unchanged.
+
+After stop, inherited pipes cannot delay cleanup indefinitely: after the bounded
+kill attempt, a one-second grace destroys stdout/stderr and returns a fixed stopped
+result. The complete stop bound is six seconds on Windows (five for taskkill plus
+one for pipes) and one second on POSIX. Late close/data events publish no text.
 
 Conversion fixes a demuxer for every supported extension and allows only the
 `file` protocol; it never autodetects a playlist or concat input. MOV external
@@ -70,6 +82,8 @@ An installed model does not start the download transport. A missing model asks
 for a separate one-shot approval naming source URL, exact size and SHA-256.
 Offline, forbidden origins and offers above 512 MiB return to the human before
 any download. A model download has a separate ten-minute deadline.
+Installed-binary lookup and the ffmpeg-or-WAV requirement run before model
+resolution and before any model download consent, avoiding unusable downloads.
 
 [media-text-download.ts](media-text-download.ts) reuses `downloadFile` through a
 one-request loopback relay. The shared downloader follows redirects and has no
@@ -79,8 +93,12 @@ No global fetch/dispatcher is replaced, ambient bearer tokens are not forwarded,
 and the relay serves only this request's model, never a project file. Live policy
 is checked on redirects, streaming and before publication. Downloaded bytes are
 hashed through a verified descriptor, then renamed atomically into the
-host-resolved existing model directory outside the project. A different volume
-or changed parent asks the human; there is no non-atomic copy fallback.
+canonical model directory outside the project. A private `mkdtemp` stage is
+created beside the destination, attested by the host and pinned by identity, so
+the audio temporary directory may be on another volume. Parent and stage identity
+are checked around the transfer and publication; host aliases are canonicalized
+and rechecked before rename. The entire stage, including all partials, is removed
+on success or failure. There is no non-atomic copy fallback.
 
 ## Result and validation
 

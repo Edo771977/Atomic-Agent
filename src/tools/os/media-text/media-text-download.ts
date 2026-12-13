@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, realpath, rename, rm } from "node:fs/promises";
+import { lstat, mkdtemp, open, realpath, rename, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { downloadFile } from "../../../local-llm/downloads/download-file.js";
 import type { ModelResolution } from "../../audio/whisper-models.js";
 import { insideMediaRoot } from "./media-text-admission.js";
@@ -53,11 +53,12 @@ export async function* boundedModelChunks(response: Response, maxBytes: number, 
 /** A private loopback relay keeps download-file's retries/partials unchanged,
  * while enforcing per-hop origins and streaming byte limits without global fetch
  * mutation. It exposes only this one request's model, never any user file. */
-export async function downloadMediaModel(model: Extract<ModelResolution, { kind: "download" }>, folder: string, turnSignal: AbortSignal,
-  policy: DownloadPolicy, project: string): Promise<string> {
+export async function downloadMediaModel(model: Extract<ModelResolution, { kind: "download" }>, turnSignal: AbortSignal,
+  policy: DownloadPolicy, project: string, verifyPrivateDirectory: (path: string) => Promise<boolean>): Promise<string> {
   const expiry = new AbortController(), timer = setTimeout(() => expiry.abort(), MODEL_MS);
   const signal = AbortSignal.any([turnSignal, expiry.signal]);
-  const staged = join(folder, "model.download"), token = `/${randomBytes(24).toString("hex")}`;
+  const token = `/${randomBytes(24).toString("hex")}`;
+  let folder: string | undefined;
   let used = false; const active = new Set<Promise<void>>();
   const relay = createServer((req, res) => {
     const serve = async (): Promise<void> => {
@@ -77,15 +78,28 @@ export async function downloadMediaModel(model: Extract<ModelResolution, { kind:
   try {
     signal.throwIfAborted(); allowed(model.url, policy);
     if (!Number.isSafeInteger(model.model.sizeBytes) || model.model.sizeBytes <= 0 || model.model.sizeBytes > MEDIA_MODEL_BYTES || !/^[a-f0-9]{64}$/.test(model.model.sha256) ||
-        !isAbsolute(model.path) || insideMediaRoot(await realpath(project), await realpath(dirname(model.path))) ||
-        relative(dirname(model.path), await realpath(dirname(model.path))) !== "") return fail();
-    const parentPin = await lstat(dirname(model.path), { bigint: true });
+        !isAbsolute(model.path) || typeof verifyPrivateDirectory !== "function") return fail();
+    const parent = await realpath(dirname(model.path)), destination = join(parent, basename(model.path));
+    if (insideMediaRoot(await realpath(project), parent)) return fail();
+    const parentPin = await lstat(parent, { bigint: true }); if (!parentPin.isDirectory()) return fail();
+    // Same parent means the stage and publication are on the same volume, even
+    // when the audio request directory lives on tmpfs or another Windows drive.
+    folder = await mkdtemp(join(parent, ".media-model-"));
+    const stagePin = await lstat(folder, { bigint: true });
+    if (!stagePin.isDirectory() || stagePin.dev !== parentPin.dev || !(await verifyPrivateDirectory(folder))) return fail();
+    const checkStage = async (): Promise<void> => {
+      const current = await lstat(folder!, { bigint: true });
+      if (!current.isDirectory() || current.dev !== stagePin.dev || current.ino !== stagePin.ino ||
+          relative(folder!, await realpath(folder!)) !== "" || relative(parent, dirname(folder!)) !== "") return fail();
+    };
+    await checkStage(); signal.throwIfAborted();
+    const staged = join(folder, "model.download");
     await new Promise<void>((resolve, reject) => { relay.once("error", reject); relay.listen(0, "127.0.0.1", resolve); });
     signal.addEventListener("abort", abort, { once: true }); signal.throwIfAborted();
     const address = relay.address(); if (!address || typeof address === "string") return fail();
     await downloadFile(`http://127.0.0.1:${address.port}${token}`, staged, { signal, connections: 1, maxRetries: 0,
       deadlineAt: Date.now() + MODEL_MS, giveUpAfterMs: 1, stallTimeoutMs: 10_000 });
-    signal.throwIfAborted();
+    signal.throwIfAborted(); await checkStage();
     const info = await lstat(staged, { bigint: true });
     if (!info.isFile() || info.size !== BigInt(model.model.sizeBytes)) return fail();
     const handle = await open(staged, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -101,15 +115,18 @@ export async function downloadMediaModel(model: Extract<ModelResolution, { kind:
       if (after.size !== opened.size || after.mtimeNs !== opened.mtimeNs || after.ctimeNs !== opened.ctimeNs || digest.digest("hex") !== model.model.sha256) return fail();
     } finally { await handle.close(); }
     signal.throwIfAborted(); allowed(model.url, policy);
-    const parentAfter = await lstat(dirname(model.path), { bigint: true });
-    if (relative(dirname(model.path), await realpath(dirname(model.path))) !== "" || parentPin.dev !== parentAfter.dev || parentPin.ino !== parentAfter.ino) return fail();
-    // Same-volume rename is atomic. EXDEV returns to the human; never copy-publish.
-    await rename(staged, model.path); return model.path;
+    const parentAfter = await lstat(parent, { bigint: true });
+    if (relative(parent, await realpath(dirname(model.path))) !== "" || parentPin.dev !== parentAfter.dev || parentPin.ino !== parentAfter.ino) return fail();
+    await checkStage(); signal.throwIfAborted();
+    await rename(staged, destination); return destination;
   } catch { return fail(); }
   finally {
     clearTimeout(timer); expiry.abort(); signal.removeEventListener("abort", abort); relay.closeAllConnections();
     if (relay.listening) await new Promise<void>(resolve => relay.close(() => resolve()));
     await Promise.allSettled([...active]);
-    for (const path of [staged, `${staged}.part`, `${staged}.part.json`, `${staged}.tmp`]) await rm(path, { force: true });
+    // The entire private stage owns download-file's .part/.part.json/.tmp files.
+    if (folder !== undefined) {
+      try { await rm(folder, { recursive: true, force: true }); } catch { return fail(); }
+    }
   }
 }

@@ -17,7 +17,8 @@ type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIn
 export interface MediaTextConsumerDependencies extends MediaAdmissionDependencies {
   approvals: ApprovalGate;
   maskOutput: (text: string) => string;
-  /** Existing host-owned folder, outside the project. Windows requires ACL attestation. */
+  /** Existing host folder, canonicalized before use. Verify attests both audio
+   * request folders and sibling model staging folders; Windows requires ACL checks. */
   privateTemp: { path: string; verify: (path: string) => Promise<boolean> };
   resolveModel: () => ModelResolution | Promise<ModelResolution>;
   /** Lookup only: never install a binary as a side effect. */
@@ -81,11 +82,14 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     if (!deps || ![deps.checkRead, deps.readRoots, deps.protectedInputs, deps.maskOutput, deps.resolveModel, deps.resolveBinaries,
       deps.networkAllowed, deps.allowedDownloadOrigin, deps.privateTemp?.verify].every(fn => typeof fn === "function") || !deps.approvals?.request) return ask();
     if (typeof path !== "string" || !path || path.length > 32768 || isAbsolute(path) || win32.isAbsolute(path) || /[\x00-\x1f]/.test(path) ||
-        (process.platform === "win32" && (path.includes(":") || path.split(/[\\/]/).some(part => /[. ]$/.test(part))))) return ask();
+        (process.platform === "win32" && (path.includes(":") || path.split(/[\\/]/).some(part => part !== "." && part !== ".." && /[. ]$/.test(part))))) return ask();
     const kind = mediaKindForPath(path);
     if (kind === "image") return ask("le immagini arriveranno in una fase successiva");
     if (kind !== "audio") return ask("Scegli un file audio supportato relativo al progetto.");
     const name = resolve(ctx.workingDir, path), pin = await admitMediaFile(name, ctx, deps);
+    const binaries = deps.resolveBinaries(); ctx.signal.throwIfAborted();
+    if (!binaries.whisper) return ask("Motore locale non disponibile: installa whisper.cpp e torna alla persona.");
+    if (!binaries.ffmpeg && !readableWithoutFfmpeg(path)) return ask("Conversione locale non disponibile: scegli un WAV oppure installa ffmpeg.");
     phase = "consenso";
     await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider`, name);
     phase = "ammissione";
@@ -103,17 +107,15 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url)) return ask();
     }
     phase = "copia";
-    const privateRoot = deps.privateTemp.path;
-    if (!isAbsolute(privateRoot) || insideMediaRoot(await realpath(ctx.workingDir), await realpath(privateRoot)) ||
-        relative(privateRoot, await realpath(privateRoot)) !== "" || !(await lstat(privateRoot)).isDirectory() || !(await deps.privateTemp.verify(privateRoot))) return ask();
+    if (!isAbsolute(deps.privateTemp.path)) return ask();
+    const privateRoot = await realpath(deps.privateTemp.path);
+    if (insideMediaRoot(await realpath(ctx.workingDir), privateRoot) || !(await lstat(privateRoot)).isDirectory() || !(await deps.privateTemp.verify(privateRoot))) return ask();
     folder = await mkdtemp(join(privateRoot, "media-request-"));
     if (!(await deps.privateTemp.verify(folder))) return ask();
     phase = "download";
-    const modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, folder, ctx.signal, deps, ctx.workingDir);
+    const modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, ctx.signal, deps, ctx.workingDir, directory => deps.privateTemp.verify(directory));
     phase = "ammissione";
     await admitMediaFile(name, ctx, deps, pin);
-    const binaries = deps.resolveBinaries();
-    if (!binaries.whisper || (!binaries.ffmpeg && !readableWithoutFfmpeg(path))) return ask();
     const deadline = new AbortController(); timer = setTimeout(() => deadline.abort(), PROCESS_MS);
     processingDeadline = performance.now() + PROCESS_MS;
     const signal = AbortSignal.any([ctx.signal, deadline.signal]), processing = { ...ctx, signal };

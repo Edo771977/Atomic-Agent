@@ -8,11 +8,15 @@ export const runMediaProcess = (cmd: string, args: readonly string[], options: P
   const stopped = (): ProcessResult => ({ code: null, stdout: "", stderr: "", error: "Elaborazione locale interrotta." });
   if (options.signal.aborted) { resolve(stopped()); return; }
   const child = spawn(cmd, [...args], { shell: false, windowsHide: true, cwd: options.cwd, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
-  let stopping = false, size = 0, closed = false;
+  let stopping = false, size = 0, closed = false, settled = false;
+  let closeGrace: ReturnType<typeof setTimeout> | undefined;
   let treeStopped: Promise<void> = Promise.resolve();
   const stdout: Buffer[] = [], stderr: Buffer[] = [];
   const stop = (): void => {
-    if (stopping || closed) return; stopping = true; stdout.length = 0; stderr.length = 0;
+    if (stopping || closed || settled) return; stopping = true; stdout.length = 0; stderr.length = 0;
+    // taskkill has at most 5 s; allow one further second for inherited pipes.
+    // On POSIX the group kill is synchronous, so only the pipe grace is needed.
+    closeGrace = setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); complete(null); }, process.platform === "win32" ? 6000 : 1000);
     if (!child.pid) { child.kill("SIGKILL"); return; }
     if (process.platform === "win32") {
       // Use the system binary, never a project executable found on PATH.
@@ -31,9 +35,14 @@ export const runMediaProcess = (cmd: string, args: readonly string[], options: P
   child.stdout.on("data", (chunk: Buffer) => capture(stdout, chunk)); child.stderr.on("data", (chunk: Buffer) => capture(stderr, chunk));
   const timer = setTimeout(stop, options.timeoutMs);
   options.signal.addEventListener("abort", stop, { once: true });
+  const complete = (code: number | null): void => {
+    if (settled) return; settled = true; clearTimeout(timer); if (closeGrace !== undefined) clearTimeout(closeGrace);
+    options.signal.removeEventListener("abort", stop);
+    resolve(stopping || options.signal.aborted ? stopped() : { code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: "" });
+  };
   const finish = (code: number | null): void => {
-    if (closed) return; closed = true; clearTimeout(timer); options.signal.removeEventListener("abort", stop);
-    void treeStopped.then(() => resolve(stopping || options.signal.aborted ? stopped() : { code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: "" }));
+    if (closed || settled) return; closed = true; clearTimeout(timer);
+    void treeStopped.then(() => complete(code));
   };
   child.on("error", () => { stopping = true; });
   child.on("close", finish);
