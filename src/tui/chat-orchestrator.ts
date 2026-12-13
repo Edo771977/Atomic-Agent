@@ -2788,15 +2788,13 @@ export class ChatOrchestrator {
     this.currentController?.abort();
   }
 
-  /** `/goal …` (ATO-451); the decisions live in `goal/goal-commands.ts`. */
+  /** Human-only commands; factory-owned deferred chats remain in memory. */
   async scenarioCommand(command: string, requestParameter: ScenarioPresentation["requestParameter"]): Promise<void> {
     if (this.quitting) return;
     if (this.runtime.config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) { this.notify(SCENARIO_DISABLED); return; }
     if (!this.runtime.runScenario) { this.notify("Scenario commands are unavailable. Restart the application and retry."); return; }
     if (this.scenarioController || this.currentController || this.session && this.runtime.turnController.isBusy(this.session.id)) { this.notify("A turn is running. Stop it or wait, then retry the scenario command."); return; }
     const session = this.ensureSession();
-    // A deferred session needs an ordinary owner row before it can acquire its turn.
-    if (!this.runtime.sessionStore.load(session.id)) this.runtime.sessionStore.save(session);
     const controller = new AbortController(); this.scenarioController = controller;
     const operationId = ++this.scenarioSerial;
     this.bus.emit({ type: "scenario_operation_started", sessionId: session.id, operationId });

@@ -24,12 +24,25 @@ masking. Store privacy checks receive the actual session context.
 The private replay registry receives the runtime's real read check, egress guard,
 read-taint dispatch callback, untrusted-output callback, approval gate, live
 credential masking catalog and agent-owned Playwright backend. Parameters enter
-only a private Ink view, with no default, composer, event-bus, history, log or trace
-sink. The turn owns cancellation, native session marking, read-taint persistence
-and cleanup; it does not call inference or recursively enqueue executeTurn.
-Browser grants/denials are cleared at the operation boundary; content trust stays
-separate and session-local. No `screenLinux` dependency is passed: screen steps
-are refused before trust or browser startup.
+a private Ink view, with no saved default, composer history or input event-bus
+sink. Secret parameters are masked in results, trace, logs and approvals;
+non-secret parameters may appear in tool traces, page output and approval previews.
+The turn owns cancellation, saved-session marking, read-taint and cleanup; replay
+steps call no inference and do not recursively enqueue executeTurn.
+Prior session grants, read roots, write-turn receipts and denials are suspended
+under the FIFO and restored on every exit, unless explicitly revoked in the
+meantime (for example by leaving the chat). Operation-local decisions are discarded.
+Only this consumer scopes browser approval requests as askEveryLevel/oneShot:
+levels, smart review and session grants cannot approve sensitive replay steps.
+Ordinary admitted navigation adds no question; standalone replay is unchanged.
+Factory-owned deferred chats keep their actual object/id/birth in memory, under
+the same FIFO and signal, without creating a row or trace. A store tombstone,
+changed birth or copied object cannot authorize this path. Saved chats retain
+the native database turn mark. Privacy and read-taint use the actual session.
+The store's exact fixed archive path skips only project read scope, retaining
+state-secret checks and the store's protected-input and identity guards; no state
+directory root is granted. Content trust stays separate and session-local.
+No `screenLinux` dependency is passed: screen steps are refused before trust or browser startup.
 
 The replay retains the fixed 200-step/60-second/16-KiB/five-minute input ceilings.
 Returned page text is masked and explicitly untrusted. A live page can change
@@ -283,7 +296,7 @@ Its debug/snapshot masking catalog includes short secrets and encoded forms,
 without registering any replay value in the process-wide secret registry.
 Closing the replay context releases its values and pages; unrelated sessions,
 their logs and normal browser context remain unchanged. No transcript, trace,
-durable memory or screenshot receives the values.
+durable memory or screenshot receives these secret values.
 
 The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
 is supported as a native local file only: the existing URL decoder, read/input guard,

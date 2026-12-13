@@ -103,3 +103,21 @@ it("does not inherit content trust when a session id is reused by another birth"
   const result = await consumer.execute("list", ctx, ui(), "birth-two");
   expect(result.text).toContain("not trusted"); expect(factories.store).toHaveBeenCalledTimes(2);
 });
+
+it.each([5, 1])("requires human browser decisions at level %i without smart-review inference", async level => {
+  const requests: any[] = [], review = vi.fn(async () => ({ risk: "low" as const, reason: "fixture" }));
+  const gate = new ApprovalGate({ level: level as 1 | 5, emit: request => { requests.push(request); gate.resolve({ approvalId: request.approvalId, approved: true, grant: "category" }); } });
+  gate.setRiskReviewer({ enabled: () => true, review }); deps.approval.approvals = gate;
+  run.mockImplementationOnce(async () => {
+    for (const category of ["browser_commit", "browser_offsite"] as const) await gate.request({ sessionId: ctx.sessionId, tool: "browser.click", category, reason: "ordinary", affectedResources: ["fixture.test"] });
+    return { completed: 2, hash: "a".repeat(64), text: "ordinary", untrusted: true };
+  });
+  expect((await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui())).ok).toBe(true);
+  expect(requests.map(r => r.category)).toEqual(["browser_commit", "browser_offsite"]);
+  expect(requests.every(r => r.oneShot && r.askEveryLevel)).toBe(true); expect(review).not.toHaveBeenCalled(); expect(gate.sessionGrants(ctx.sessionId)).toEqual({ categories: [], shapes: [] });
+});
+it("does not add approval questions for ordinary admitted navigation or change unrelated callers", async () => {
+  const emit = vi.fn(), gate = new ApprovalGate({ level: 5, emit }); deps.approval.approvals = gate;
+  expect((await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui())).ok).toBe(true); expect(emit).not.toHaveBeenCalled();
+  expect((await gate.request({ sessionId: ctx.sessionId, tool: "browser.click", category: "browser_commit", reason: "ordinary standalone" })).approved).toBe(true); expect(emit).not.toHaveBeenCalled();
+});

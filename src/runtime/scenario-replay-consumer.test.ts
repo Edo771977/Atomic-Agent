@@ -99,3 +99,12 @@ it("enforces the fixed 60-second execution ceiling and cleans up a blocked backe
   await vi.advanceTimersByTimeAsync(SCENARIO_REPLAY_LIMITS.totalMs); await rejected;
   expect(child.click).not.toHaveBeenCalled(); expect(child.shutdown).toHaveBeenCalled();
 });
+
+it("ordinary non-secret parameters may appear in approval previews and the returned page", async () => {
+  scenario.params = [{ name: "city", secret: false }];
+  scenario.steps = [{ kind: "navigate", url }, { kind: "type", target: { role: "textbox", name: "City" }, param: "city", pressEnter: true }];
+  child.describeRef.mockResolvedValue({ role: "textbox", name: "City", tag: "input", type: "text", inputType: "text", inForm: true, editable: true, pageUrl: url });
+  child.snapshot.mockImplementation(async () => ({ url, title: "ordinary", digest: "snapshot", refs: ["e9"], text: '- textbox [ref=e9]: City\n' + (child.type.mock.calls.length ? sentinel : "") }));
+  const result = await run(); expect(result.text).toContain(sentinel); expect(sinks.some(value => JSON.stringify(value).includes(sentinel))).toBe(true);
+  expect(requests.some(r => r.category === "browser_commit" && r.preview?.includes(sentinel))).toBe(true);
+});

@@ -84,6 +84,7 @@ import { liveProjectInputsFrom } from "./runtime-project.js";
 import { currentPolicyAllows, currentProviderPolicy } from "../../llm/provider-policy.js";
 import {
   confineReads,
+  canonical,
   createCommandReadCheck,
   createReadTargetCheck,
   localPageCheck,
@@ -136,6 +137,9 @@ function runtimeReadConfinement(
 export function createRuntimeScenarioConsumer(config: AtomicAgentConfig, backend: BrowserBackend, approval: DangerousToolOptions,
   hooks: Required<Pick<ToolRegistryOptions, "onDispatch" | "dispatchGuard">>) {
   const confinement = runtimeReadConfinement(config, approval);
+  const normalRead = createReadTargetCheck(confinement);
+  const storeRead = createReadTargetCheck({ ...confinement, readScope: () => "unrestricted" });
+  const storeFile = () => join(canonical(config.paths.stateDir), "scenarios", "store.json");
   return createScenarioConsumer({
     enabled: () => config.browser.scenarios?.enabled === true && getConfig().browser.scenarios?.enabled === true,
     browserEnabled: () => getConfig().browser.enabled,
@@ -144,7 +148,9 @@ export function createRuntimeScenarioConsumer(config: AtomicAgentConfig, backend
     readRoots: ctx => [ctx.workingDir, ...(ctx.readRoots ?? []), join(config.paths.stateDir, "scenarios")],
     protectedInputs: () => [...getStateSecretPaths(getConfig().paths), ...getStateSecretDirectories(config.paths.stateDir)],
     approval: { ...approval, trustConfigPaths: getTrustConfigPaths(config.paths) },
-    checkRead: createReadTargetCheck(confinement),
+    checkRead: (tool, args, ctx, targetTool) =>
+      tool === "scenario.store" && args.path === storeFile() && targetTool === "os.fs.read"
+        ? storeRead(tool, args, ctx, targetTool) : normalRead(tool, args, ctx, targetTool),
     backend: () => backend as PlaywrightBackend,
     policy: () => ({ blockedDomains: getConfig().browser.blockedDomains, allowedDomains: getConfig().browser.allowedDomains,
       userProfile: getConfig().browser.connect === "user-chrome", localPages: localPageCheck(confinement), urlDataGuard: getConfig().http.urlDataGuard }),

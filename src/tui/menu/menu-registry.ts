@@ -1,3 +1,4 @@
+import { getConfig } from "../../config/index.js";
 import type { TuiSection } from "../section.js";
 import type { TuiTab } from "../tui-state.js";
 
@@ -505,10 +506,6 @@ export const MENU: readonly MenuNode[] = [
       // After /plugins and before /worker, the order the registry gives them.
       rank: 46.25,
     },
-  },
-  {
-    kind: "action", id: "session.scenario", label: "Saved browser scenarios…", group: "session",
-    slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>", rank: 46.27 },
   },
   {
     kind: "action", id: "session.persona", label: "Personas…", group: "session",
@@ -1089,38 +1086,49 @@ export const MENU: readonly MenuNode[] = [
   },
 ];
 
+const SCENARIO_MENU: MenuNode = {
+    kind: "action", id: "session.scenario", label: "Saved browser scenarios…", group: "session",
+    slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>", rank: 46.27 },
+  };
+/** The option never reserves a name or adds a menu item on the default path. */
+export function visibleMenu(enabled = getConfig().browser?.scenarios?.enabled === true): readonly MenuNode[] {
+  if (!enabled) return MENU;
+  const index = MENU.findIndex(node => node.id === "session.persona");
+  return [...MENU.slice(0, index), SCENARIO_MENU, ...MENU.slice(index)];
+}
+
 /** Every node that is also a slash command, in palette order. */
-export function toSlashCommands(): readonly MenuSlash[] {
-  return MENU.flatMap((node) => (node.slash ? [node.slash] : [])).sort(
+export function toSlashCommands(enabled?: boolean): readonly MenuSlash[] {
+  return visibleMenu(enabled).flatMap((node) => (node.slash ? [node.slash] : [])).sort(
     (a, b) => a.rank - b.rank,
   );
 }
 
 /** Children of a submenu, in registry order. */
 export function menuChildren(parentId: string): readonly MenuNode[] {
-  return MENU.filter((node) => node.parent === parentId);
+  return visibleMenu().filter((node) => node.parent === parentId);
 }
 
 /** Top-level nodes of a group — submenu children are excluded. */
 export function menuRoots(group: MenuGroup): readonly MenuNode[] {
-  return MENU.filter(
+  return visibleMenu().filter(
     (node) => node.group === group && node.parent === undefined,
   );
 }
 
 /** Resolve a node by id. */
 export function menuNodeById(id: string): MenuNode | null {
-  return MENU.find((node) => node.id === id) ?? null;
+  return visibleMenu().find((node) => node.id === id) ?? null;
 }
 
 /** Resolve the node bound to a `ctrl+g` chord key. */
 export function menuNodeByChord(key: string): MenuNode | null {
-  return MENU.find((node) => node.chord === key) ?? null;
+  return visibleMenu().find((node) => node.chord === key) ?? null;
 }
 
 /** The destination that owns a debug tab, for breadcrumbs and status text. */
 export function menuPlaceByTab(tab: TuiTab): MenuPlaceNode | null {
-  for (const node of MENU) {
+  for (const node of visibleMenu()) {
     if (node.kind === "place" && node.tab === tab) return node;
   }
   return null;

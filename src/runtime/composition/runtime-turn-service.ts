@@ -94,12 +94,13 @@ type RuntimeTraces = ReturnType<typeof createRuntimeTraces>;
 
 export interface RuntimeTurnDependencies {
   scenarioConsumer?: ReturnType<typeof createScenarioConsumer>;
-  scenarioApprovals?: Pick<import("../../approval/approval-gate.js").ApprovalGate, "clearSessionGrants" | "clearUntrustedContent">;
+  scenarioApprovals?: Pick<import("../../approval/approval-gate.js").ApprovalGate, "isolateSessionGrants">;
   /** Host grant lifecycle; absent in narrow embedders means no turn write grant can be minted. */
   turnWriteGrants?: import("../../approval/turn-write-grants.js").TurnWriteGrants;
   sessions: {
     sessionStore: Pick<SessionStore, "save" | "load" | "beginTurn" | "releaseTurn" | "finishTurn" | "checkpointTurn">
-      & Partial<Pick<SessionStore, "loadHeadlessResume">>;
+      & Partial<Pick<SessionStore, "loadHeadlessResume" | "canAcceptSessionBirth">>;
+    ownsDeferredSession?: (state: SessionState) => boolean;
     turnContext: RuntimeTraces["turnContext"];
     turnRequests: Map<string, string>;
     /**
@@ -1530,17 +1531,21 @@ export function createRuntimeTurnService(
     return turnController.enqueue({ sessionId: session.id, origin: "tui", signal, run: async () => {
       signal.throwIfAborted();
       if (lifecycle.isShutdown() || lifecycle.isStopping?.()) throw Error("Runtime is stopping.");
-      const fresh = sessionStore.load(session.id);
+      const stored = sessionStore.load(session.id);
+      const deferred = stored === null && deps.sessions.ownsDeferredSession?.(session) === true && sessionStore.canAcceptSessionBirth?.(session) === true;
+      const fresh = stored ?? (deferred ? session : null);
       if (!fresh || sessionBirthId(fresh) !== sessionBirthId(session) || readFusionWorkerMeta(fresh.metadata) !== null || fresh.metadata?.guest === true) throw Error("Choose an ordinary owning session and retry.");
       if (!deps.scenarioConsumer) throw Error("Scenario consumer is unavailable; ask the human to restart.");
       const inFlight = turnsInFlight.begin(signal);
       let claimed = false;
       let closeWriteTurn: (() => void) | undefined;
+      let restoreGrants: (() => void) | undefined;
       try {
-        if (!sessionStore.beginTurn(fresh.id)) throw Error("Session turn could not be acquired; ask the human to retry when it is available.");
-        claimed = true;
-        deps.scenarioApprovals?.clearSessionGrants(fresh.id);
-        deps.scenarioApprovals?.clearUntrustedContent(fresh.id);
+        if (!deferred) {
+          if (!sessionStore.beginTurn(fresh.id)) throw Error("Session turn could not be acquired; ask the human to retry when it is available.");
+          claimed = true;
+        }
+        restoreGrants = deps.scenarioApprovals?.isolateSessionGrants(fresh.id);
         closeWriteTurn = deps.turnWriteGrants?.begin(fresh.id, fresh.workingDir, signal);
         return await inSessionPolicy(fresh, () => approvalActors.run({ sessionId: fresh.id, requestedByToken: undefined, steeredByTokens: new Set() },
           () => turnContext.run({ sessionId: fresh.id, projectFolder: projectFolderOf(fresh) },
@@ -1551,8 +1556,11 @@ export function createRuntimeTurnService(
             }))));
       } finally {
         try {
-          closeWriteTurn?.();
-          if (claimed) { deps.scenarioApprovals?.clearSessionGrants(fresh.id); sessionStore.releaseTurn(fresh.id, { status: fresh.status, lastError: fresh.lastError }); }
+          try { closeWriteTurn?.(); }
+          finally {
+            restoreGrants?.();
+            if (claimed) sessionStore.releaseTurn(fresh.id, { status: fresh.status, lastError: fresh.lastError });
+          }
         }
         finally { inFlight.end(); }
       }

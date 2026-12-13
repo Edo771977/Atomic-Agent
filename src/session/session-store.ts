@@ -1639,6 +1639,12 @@ export class SessionStore {
     return deleted;
   }
 
+  /** Read-only host admission for a factory-owned deferred session; never revives a deleted birth. */
+  canAcceptSessionBirth(state: SessionState): boolean {
+    // load() can also return null for an unreadable row: it is not a new chat.
+    return this.selectStmt.get(state.id) === undefined && this.acceptSessionBirth(state);
+  }
+
   /** Timestamps are descriptive; only the opaque birth identity authorizes writes. */
   private acceptSessionBirth(state: SessionState): boolean {
     const birthId = sessionBirthId(state);

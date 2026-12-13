@@ -39,12 +39,13 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: ProcessIdentity[] = [];
   try {
     runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
-    const active = runtime, session = active.createSession(), signal = new AbortController().signal;
+    const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
     const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => sentinel };
     writeFileSync(join(project, "flow città.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-13T00:00:00.000Z", params: [{ name: "city", secret: true }], steps: [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Continue" } }, { kind: "type", target: { role: "textbox", name: "City" }, param: "city" }] }));
     const command = (text: string) => active.runScenario!(session, text, ui, signal);
     expect((await command('save "flow città.json"')).ok).toBe(true); expect((await command("list")).text).toContain("not trusted");
     expect((await command("trust ordinary")).ok).toBe(true); expect((await command("list")).text).toContain("trusted in this session");
+    expect(active.sessionStore.load(session.id)).toBeNull();
     const result = await command("replay ordinary"); expect(result.ok, result.text).toBe(true); expect(result.text).toContain("3 steps completed"); expect(result.text).toContain("Completed"); expect(hits).toBeGreaterThan(0);
     const pid = (backend as unknown as { spawnedProc: { pid: number } | null }).spawnedProc?.pid; expect(pid).toBeDefined(); owned = processTree(pid!);
     writeFileSync(join(project, "blocked.json"), JSON.stringify({ version: 1, name: "blocked", createdAt: "2026-12-13T00:00:00.000Z", params: [], steps: [{ kind: "navigate", url: spyUrl }] }));
@@ -55,6 +56,15 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
     for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from(sentinel)), file).toBe(false);
     expect(active.toolRegistry.list().some(tool => tool.name.startsWith("scenario."))).toBe(false);
     expect(getConfig().browser.scenarios?.enabled).toBe(true);
+    expect(active.sessionStore.load(session.id)).toBeNull();
+    // A real deletion cannot turn a former deferred birth into a fresh owner.
+    active.sessionStore.save(session);
+    expect(active.sessionStore.canAcceptSessionBirth(session)).toBe(false);
+    expect(JSON.stringify(active.sessionStore.load(session.id))).not.toContain(sentinel);
+    for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from(sentinel)), file).toBe(false);
+    active.sessionStore.delete(session.id);
+    await expect(command("list")).rejects.toThrow(/session/i);
+    expect(active.sessionStore.load(session.id)).toBeNull();
   } finally {
     await runtime?.shutdown(); await backend.shutdown();
     server.closeAllConnections(); spy.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); await new Promise<void>(resolve => spy.close(() => resolve()));

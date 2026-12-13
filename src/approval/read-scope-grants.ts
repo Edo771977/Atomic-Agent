@@ -31,6 +31,11 @@ import { isInside } from "./fanout-scope.js";
  */
 export class ReadScopeGrants {
   private readonly rootsBySession = new Map<string, string[]>();
+  /** Suspend the exact entry while a host operation owns the session FIFO. */
+  isolate(sessionId: string): () => void {
+    const previous = this.rootsBySession.get(sessionId); this.rootsBySession.delete(sessionId);
+    return (restoreOriginal = true) => { this.rootsBySession.delete(sessionId); if (restoreOriginal && previous) this.rootsBySession.set(sessionId, previous); };
+  }
 
   /**
    * Remember that `sessionId` may read under `dir`. A directory already

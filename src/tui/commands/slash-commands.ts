@@ -32,14 +32,11 @@ export interface SlashCommandDef {
  * To add a command, add the node to `MENU`. The handler-side dispatch in
  * `slash-command-handler.ts` still knows how to action each name.
  */
-export const SLASH_COMMANDS: readonly SlashCommandDef[] = toSlashCommands().map(
-  ({ name, description, aliases, keywords }) => ({
-    name,
-    description,
-    ...(aliases ? { aliases } : {}),
-    ...(keywords ? { keywords } : {}),
-  }),
-);
+function commandProjection({ name, description, aliases, keywords }: ReturnType<typeof toSlashCommands>[number]): SlashCommandDef {
+  return { name, description, ...(aliases ? { aliases } : {}), ...(keywords ? { keywords } : {}) };
+}
+export const SLASH_COMMANDS: readonly SlashCommandDef[] = toSlashCommands(false).map(commandProjection);
+const availableCommands = (): readonly SlashCommandDef[] => toSlashCommands().map(commandProjection);
 
 /**
  * Everything the palette offers beyond the built-ins: enabled skills (the
@@ -95,7 +92,8 @@ export function pluginSlashCommands(rows: readonly PluginCommandRow[], taken: re
  * and Enter keeps running what was typed.
  */
 export function filterSlashCommands(query: string, skills: readonly SlashCommandDef[] = []): readonly SlashCommandDef[] {
-  const commands = skills.length ? [...SLASH_COMMANDS, ...skills] : SLASH_COMMANDS;
+  const builtins = availableCommands();
+  const commands = skills.length ? [...builtins, ...skills] : builtins;
   const q = query.trim().toLowerCase();
   if (q.length === 0) return commands;
   const best = (candidates: readonly string[]): number =>
@@ -117,7 +115,7 @@ export function filterSlashCommands(query: string, skills: readonly SlashCommand
 /** Resolve an alias or canonical name to the registry entry. */
 export function resolveSlashCommand(name: string, skills: readonly SlashCommandDef[] = []): SlashCommandDef | null {
   const needle = name.trim().toLowerCase();
-  for (const cmd of SLASH_COMMANDS) {
+  for (const cmd of availableCommands()) {
     if (cmd.name === needle) return cmd;
     if (cmd.aliases?.includes(needle)) return cmd;
   }

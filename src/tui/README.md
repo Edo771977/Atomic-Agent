@@ -10,7 +10,10 @@ replaces the composer/panel view while a parameter is requested; only prompt
 metadata crosses its subscription port. The answer stays in a local ref and is
 cleared on confirmation/cancellation, never dispatched as an action or remembered
 in composer history. Switching sessions, quitting or stopping cancels the
-operation. [Activation and example](../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
+operation. The menu/palette expose the command only while enabled; when off,
+a skill or plugin named `scenario` retains its name/alias. A deferred chat stays
+in memory across commands with the same birth/trust; scenario commands neither
+save nor delete a chat row. [Activation and example](../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 
 An active workspace-write approval may offer “workspace writes this turn”, using its mouse button or Ctrl+T. Both use the same decision path and only appear when the gate advertises `canTurn`; ordinary typing and other sessions' prompts retain their existing key rules. [Turn-grant contract](../approval/README.md#turn-only-workspace-write-grants).
 

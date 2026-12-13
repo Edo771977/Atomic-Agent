@@ -1,4 +1,5 @@
 /** Human-only scenario operations. No model tool, trace or persistent parameter sink. */
+import { withExplicitBrowserApprovals } from "../approval/explicit-browser-approval.js";
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { isInside } from "../approval/fanout-scope.js";
@@ -148,11 +149,11 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps · Project: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
           if (!entry.trusted) await store!.trust(command.value, ctx);
           active(ctx); replaying = true;
-          const result = await createScenarioReplay({ store: store!, backend, policy, dangerous: deps.approval, checkRead: deps.checkRead,
+          const result = await withExplicitBrowserApprovals(() => createScenarioReplay({ store: store!, backend, policy, dangerous: deps.approval, checkRead: deps.checkRead,
             dispatchGuard: deps.dispatchGuard, onDispatch: deps.onDispatch, onUntrustedOutput: deps.onUntrustedOutput,
             ...(deps.knownSecrets ? { knownSecrets: deps.knownSecrets } : {}),
             requestParameter: (parameter, signal) => ui.requestParameter({ name: deps.maskOutput(parameter.name), secret: parameter.secret }, signal),
-          }).run(command.value, ctx);
+          }).run(command.value, ctx));
           return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {

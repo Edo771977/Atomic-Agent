@@ -25,6 +25,20 @@ export function canonicalTurnWritePath(path: string): string {
 }
 export class TurnWriteGrants {
   private readonly turns = new Map<string, TurnState>();
+  /** Preserve the previous state's identity and receipts under the owning FIFO. */
+  isolate(sessionId: string): () => void {
+    const previous = this.turns.get(sessionId); this.turns.delete(sessionId);
+    return (restoreOriginal = true) => {
+      this.turns.delete(sessionId);
+      if (!previous) return;
+      if (restoreOriginal) this.turns.set(sessionId, previous);
+      else {
+        previous.generation++; previous.granted = false;
+        for (const [signal, listener] of previous.signals) signal.removeEventListener("abort", listener);
+        previous.signals.clear();
+      }
+    };
+  }
   begin(sessionId: string, root: string, signal?: AbortSignal): () => void {
     if (this.turns.has(sessionId)) throw Error("Write turn already active");
     let pinnedRoot: string | null;
@@ -41,8 +55,8 @@ export class TurnWriteGrants {
   active(sessionId: string): boolean { return this.turns.has(sessionId); }
   observeSignal(sessionId: string, signal?: AbortSignal): void {
     const state = this.turns.get(sessionId); if (!state || !signal || state.signals.has(signal)) return;
-    if (signal.aborted) { state.cancelled = true; this.revoke(sessionId); return; }
-    const abort = () => { state.cancelled = true; this.revoke(sessionId); };
+    if (signal.aborted) { state.cancelled = true; state.granted = false; state.generation++; return; }
+    const abort = () => { state.cancelled = true; state.granted = false; state.generation++; };
     state.signals.set(signal, abort); signal.addEventListener("abort", abort, { once: true });
   }
   revoke(sessionId?: string): void {

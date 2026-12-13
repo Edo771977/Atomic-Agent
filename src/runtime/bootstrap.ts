@@ -1132,7 +1132,7 @@ export async function createAgentRuntime(
     logger, localProfile, connectedLocal, providerRegistry,
   );
 
-  const { createSession, createEphemeralSession: createWorkerSession } = createRuntimeSessionFactories(workingDir, sessionStore, ensureRecorder);
+  const { createSession, createEphemeralSession: createWorkerSession, ownsDeferredSession } = createRuntimeSessionFactories(workingDir, sessionStore, ensureRecorder);
   // A fusion worker's calls count on the session that spawned it, so the
   // composer's `$` readout includes what the workers spent (ATO-1388).
   const createUsageForwardingWorkerSession: typeof createWorkerSession = forwardWorkerUsage(createWorkerSession, sessionUsage);
@@ -1190,7 +1190,7 @@ export async function createAgentRuntime(
       onDispatch: (name, args, ctx) => sessionReadTaint.noteDispatch(name, args, ctx), dispatchGuard: egressGuard,
     }),
     turnWriteGrants: approvals.turnWrites,
-    sessions: { sessionStore, turnContext, turnRequests, turnPreviousReplies, turnsWithoutQuestions },
+    sessions: { sessionStore, turnContext, turnRequests, turnPreviousReplies, turnsWithoutQuestions, ownsDeferredSession },
     execution: { loop, turnController, steeringInbox, shellJobs, slotManager, llmComplete },
     inference: { providerRegistry, resolveActiveLlmSlice, resolveCurrentRunMode, resolveRouteVision, resolveActiveModelName, teamMemberReachable: providers.teamMemberReachable, fallbackChain, dailyLimitRefuses: dailySpendLimit.refuses, budgetNotices, sessionProviderPolicy, sessionReadTaint, constraintScopeBackfill, sessionTeam },
     traces, telemetry: { observability, analyticsStateStore, turnUsageMeter, sessionUsage, metrics },

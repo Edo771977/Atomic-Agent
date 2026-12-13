@@ -73,3 +73,15 @@ receipts; their reasons and thrown errors are redacted. Ledger text uses the sam
 scope. Scoped declines retain masked call keys and opaque effective-call/target
 identities, preserving cross-scope and native-alias refusals without retained secrets.
 Outside that async scope the existing object identities and behavior are unchanged.
+
+The human TUI scenario consumer uses a host-only explicit browser-approval scope.
+Inside that scope, browser requests are one-shot and ask at every level, with no
+smart reviewer or saved/session allow answering them. Deny rules and refusal
+policies remain in force. Standalone replay and other callers keep their normal
+policy. Under the session FIFO, `isolateSessionGrants` temporarily detaches the
+session's grant/denial entries, read roots and write-turn state, then restores the
+same entries after success, error or cancellation; operation-local entries expire.
+Explicit session/global revocation while isolated also invalidates the snapshot;
+leaving a chat cannot restore permissions the person just cleared. Suspended
+write receipts and signal listeners are retired on this path. The scope does not
+mutate the global approval level or another session's grants.

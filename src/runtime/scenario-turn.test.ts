@@ -1,5 +1,6 @@
 /** Simulated: real runtime turn service and FIFO; in-memory session/consumer dependencies. */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { resolve } from "node:path";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import * as configModule from "../config/index.js";
 import type { AtomicAgentConfig } from "../config/index.js";
@@ -10,7 +11,7 @@ import { currentBrowserScope } from "../tools/browser/browser-run-scope.js";
 import { approvalActors } from "../approval/approval-actors.js";
 let config: AtomicAgentConfig, deps: RuntimeTurnDependencies, controller: TurnController;
 const ui = { present: vi.fn(), requestParameter: vi.fn(async () => null) };
-const session = () => createEmptySessionState({ id: "ordinary", workingDir: "D:/project with spaces città/subproject" });
+const session = () => createEmptySessionState({ id: "ordinary", workingDir: resolve("project with spaces città", "subproject") });
 beforeEach(() => {
   config = { browser: { scenarios: { enabled: true } } } as AtomicAgentConfig;
   vi.spyOn(configModule, "getConfig").mockImplementation(() => config);
@@ -19,7 +20,7 @@ beforeEach(() => {
   deps = {
     sessions: { sessionStore: { load: vi.fn(() => row), beginTurn: vi.fn(() => true), releaseTurn: vi.fn(() => true), save: vi.fn() }, turnContext: new AsyncLocalStorage(), turnRequests: new Map() },
     execution: { turnController: controller }, inference: {}, traces: {}, telemetry: {}, state: prepareRuntimeTurnState(), lifecycle: { isShutdown: () => false }, logger: {},
-    scenarioConsumer: { execute: vi.fn(async () => ({ ok: true, text: "ordinary" })) }, scenarioApprovals: { clearSessionGrants: vi.fn(), clearUntrustedContent: vi.fn() },
+    scenarioConsumer: { execute: vi.fn(async () => ({ ok: true, text: "ordinary" })) }, scenarioApprovals: { isolateSessionGrants: vi.fn(() => () => {}) },
   } as unknown as RuntimeTurnDependencies;
 });
 afterEach(() => vi.restoreAllMocks());
@@ -70,4 +71,104 @@ it("does not leak in-flight ownership if the native session mark throws", async 
   vi.spyOn(deps.sessions.sessionStore, "beginTurn").mockImplementation(() => { throw Error("fixture mark unavailable"); });
   await expect(createRuntimeTurnService(config, deps).runScenario(row, "list", ui, new AbortController().signal)).rejects.toThrow();
   expect(deps.state.turnsInFlight.size).toBe(0); expect(controller.isBusy(row.id)).toBe(false); expect(deps.scenarioConsumer!.execute).not.toHaveBeenCalled();
+});
+
+it.each(["list", "replay ordinary", "throw", "abort"])("preserves pre-existing session permissions exactly across %s", async mode => {
+  const { ApprovalGate } = await import("../approval/approval-gate.js");
+  const requests: any[] = [];
+  const gate = new ApprovalGate({ level: 1, emit: request => { requests.push(request); gate.resolve({ approvalId: request.approvalId, approved: true, grant: "category" }); } });
+  const row = deps.sessions.sessionStore.load("ordinary")!, abort = new AbortController();
+  for (const category of ["shell", "fs_write_workspace"] as const) await gate.request({ sessionId: row.id, tool: category === "shell" ? "os.shell.run" : "os.fs.write", category, reason: "before" });
+  gate.readScopeGrants.widen(row.id, row.workingDir);
+  const before = gate.sessionGrants(row.id), roots = [...gate.readScopeGrants.rootsFor(row.id)];
+  expect(before.categories).toEqual(["shell", "fs_write_workspace"]); requests.length = 0;
+  deps.scenarioApprovals = gate;
+  vi.spyOn(deps.scenarioConsumer!, "execute").mockImplementation(async () => {
+    expect(gate.sessionGrants(row.id)).toEqual({ categories: [], shapes: [] }); expect(gate.readScopeGrants.rootsFor(row.id)).toEqual([]);
+    await gate.request({ sessionId: row.id, tool: "browser.navigate", category: "browser_offsite", reason: "inside", affectedResources: ["fixture.test"] });
+    expect(gate.sessionGrants(row.id).sites).toEqual([{ category: "browser_offsite", host: "fixture.test" }]);
+    if (mode === "abort") abort.abort(); if (mode === "throw" || mode === "abort") throw Error("fixture");
+    return { ok: true, text: "ordinary" };
+  });
+  const pending = createRuntimeTurnService(config, deps).runScenario(row, mode, ui, abort.signal);
+  if (mode === "throw" || mode === "abort") await expect(pending).rejects.toThrow(); else expect((await pending).ok).toBe(true);
+  expect(gate.sessionGrants(row.id)).toEqual(before); expect(gate.readScopeGrants.rootsFor(row.id)).toEqual(roots);
+  requests.length = 0;
+  for (const category of ["shell", "fs_write_workspace"] as const) expect((await gate.request({ sessionId: row.id, tool: category === "shell" ? "os.shell.run" : "os.fs.write", category, reason: "after" })).approved).toBe(true);
+  expect(requests).toEqual([]);
+  await gate.request({ sessionId: row.id, tool: "browser.navigate", category: "browser_offsite", reason: "after", affectedResources: ["fixture.test"] }); expect(requests).toHaveLength(1);
+});
+
+it("restores prior denials, scoped grants and write-turn receipts without touching another session", async () => {
+  const fs = await import("node:fs"), { join } = await import("node:path"), { ApprovalGate } = await import("../approval/approval-gate.js");
+  vi.spyOn(fs.realpathSync, "native").mockImplementation(path => String(path));
+  let allow = false;
+  const gate = new ApprovalGate({ level: 1, emit: request => gate.resolve({ approvalId: request.approvalId, approved: allow, grant: request.tool === "os.fs.write" ? "turn" : "category" }) });
+  const row = deps.sessions.sessionStore.load("ordinary")!, abort = new AbortController();
+  const denied = { sessionId: row.id, tool: "fixture.denied", category: "other" as const, reason: "before" };
+  expect((await gate.request(denied)).approved).toBe(false); allow = true;
+  const write = { sessionId: row.id, tool: "os.fs.write", category: "fs_write_workspace" as const, reason: "ordinary", workdir: row.workingDir, targetPaths: [join(row.workingDir, "ordinary.txt")] };
+  const close = gate.turnWrites.begin(row.id, row.workingDir);
+  await gate.request(write); const receipt = gate.turnWrites.receipt(write); expect(receipt()).toBe(true);
+  await gate.request({ sessionId: "another", tool: "os.shell.run", category: "shell", reason: "ordinary" }); const other = gate.sessionGrants("another");
+  deps.scenarioApprovals = gate; deps.turnWriteGrants = gate.turnWrites;
+  vi.spyOn(deps.scenarioConsumer!, "execute").mockImplementation(async () => {
+    expect((await gate.request(denied)).approved).toBe(true); expect(receipt()).toBe(false);
+    expect(gate.sessionGrants("another")).toEqual(other); abort.abort(); throw Error("fixture abort");
+  });
+  try {
+    await expect(createRuntimeTurnService(config, deps).runScenario(row, "replay ordinary", ui, abort.signal)).rejects.toThrow();
+    expect(receipt()).toBe(true); expect((await gate.request(denied)).approved).toBe(false); expect(gate.sessionGrants("another")).toEqual(other);
+  } finally { close(); }
+});
+
+it("runs repeated factory-owned deferred operations without writing a chat or losing birth identity", async () => {
+  const { createRuntimeSessionFactories } = await import("./composition/runtime-session-services.js");
+  const factories = createRuntimeSessionFactories("D:/ordinary project", { save: vi.fn() }, vi.fn(() => null));
+  const row = factories.createSession({ persist: false });
+  vi.spyOn(deps.sessions.sessionStore, "load").mockReturnValue(null);
+  deps.sessions.ownsDeferredSession = factories.ownsDeferredSession;
+  deps.sessions.sessionStore.canAcceptSessionBirth = vi.fn(() => true);
+  const service = createRuntimeTurnService(config, deps);
+  for (const command of ["list", "trust ordinary", "replay ordinary"]) expect((await service.runScenario(row, command, ui, new AbortController().signal)).ok).toBe(true);
+  expect(deps.sessions.sessionStore.save).not.toHaveBeenCalled(); expect(deps.sessions.sessionStore.beginTurn).not.toHaveBeenCalled(); expect(deps.sessions.sessionStore.releaseTurn).not.toHaveBeenCalled();
+  expect(vi.mocked(deps.scenarioConsumer!.execute).mock.calls.every(call => call[1].sessionId === row.id && call[3] === row.birthId)).toBe(true);
+  await expect(service.runScenario({ ...row }, "list", ui, new AbortController().signal)).rejects.toThrow(/session/i);
+  deps.sessions.sessionStore.canAcceptSessionBirth = vi.fn(() => false);
+  await expect(service.runScenario(row, "list", ui, new AbortController().signal)).rejects.toThrow(/session/i);
+});
+it("deferred ownership pins the actual object and original birth, not copied metadata", async () => {
+  const { createRuntimeSessionFactories } = await import("./composition/runtime-session-services.js");
+  const factories = createRuntimeSessionFactories("D:/ordinary project", { save: vi.fn() }, vi.fn(() => null));
+  const row = factories.createSession({ persist: false });
+  expect(factories.ownsDeferredSession(row)).toBe(true); expect(factories.ownsDeferredSession({ ...row })).toBe(false);
+  const id = row.id, birth = row.birthId;
+  row.id = "another"; expect(factories.ownsDeferredSession(row)).toBe(false); row.id = id;
+  row.birthId = "different"; expect(factories.ownsDeferredSession(row)).toBe(false); row.birthId = birth;
+  row.turnCount = 1; expect(factories.ownsDeferredSession(row)).toBe(false);
+});
+
+it("does not treat an unreadable stored row as a new deferred session", async () => {
+  const { SessionStore } = await import("../session/session-store.js");
+  const get = vi.fn<() => unknown>(() => undefined), admit = vi.fn(() => true);
+  const store = Object.assign(Object.create(SessionStore.prototype), { selectStmt: { get }, acceptSessionBirth: admit }) as InstanceType<typeof SessionStore>;
+  const row = session(); expect(store.canAcceptSessionBirth(row)).toBe(true);
+  get.mockReturnValue({ payload: "unreadable fixture" }); admit.mockClear();
+  expect(store.canAcceptSessionBirth(row)).toBe(false); expect(admit).not.toHaveBeenCalled();
+});
+
+it.each(["session", "all"])("does not resurrect permissions explicitly revoked during isolation (%s)", async mode => {
+  const fs = await import("node:fs"), { join } = await import("node:path"), { ApprovalGate } = await import("../approval/approval-gate.js");
+  vi.spyOn(fs.realpathSync, "native").mockImplementation(path => String(path));
+  const gate = new ApprovalGate({ level: 1, emit: request => gate.resolve({ approvalId: request.approvalId, approved: true, grant: request.tool === "os.fs.write" ? "turn" : "category" }) });
+  const row = session(), close = gate.turnWrites.begin(row.id, row.workingDir);
+  const write = { sessionId: row.id, tool: "os.fs.write", category: "fs_write_workspace" as const, reason: "ordinary", workdir: row.workingDir, targetPaths: [join(row.workingDir, "ordinary.txt")] };
+  try {
+    await gate.request({ sessionId: row.id, tool: "os.shell.run", category: "shell", reason: "ordinary" }); await gate.request(write);
+    gate.readScopeGrants.widen(row.id, row.workingDir); const receipt = gate.turnWrites.receipt(write); expect(receipt()).toBe(true);
+    const restore = gate.isolateSessionGrants(row.id);
+    // Same sequence as the human leaving the chat while its scenario unwinds.
+    gate.clearSessionGrants(mode === "session" ? row.id : undefined); restore();
+    expect(gate.sessionGrants(row.id)).toEqual({ categories: [], shapes: [] }); expect(gate.readScopeGrants.rootsFor(row.id)).toEqual([]); expect(receipt()).toBe(false);
+  } finally { close(); }
 });

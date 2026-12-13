@@ -348,10 +348,6 @@ const V0_2_2_SLASH_COMMANDS = [
   },
   // Added with personas (ATO-54).
   {
-    name: "scenario",
-    description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>",
-  },
-  {
     name: "persona",
     description:
       "named instructions for the agent: `/persona` lists them · `/persona use <name|default>` · `/persona bind <name|default>` ties one to this folder; applies from the next session",

@@ -72,14 +72,25 @@ For example, create the following file for your own local test application:
 ```
 
 Parameters have no saved defaults. Each use opens a private TUI screen whose
-input is hidden and never enters composer history, trace, logs or the event bus.
-Enter confirms; Esc cancels. Secret parameters stay inside the replay's masking
-scope, including approval projections. Use the normal Esc-then-1 stop confirmation,
+input is hidden and never enters composer history or the input event bus.
+Enter confirms; Esc cancels. Only secret parameters are masked throughout the
+replay, including results, trace, logs and approval projections. A non-secret
+parameter can appear in the page view, dispatched tool trace and approval preview;
+mark private values as secret. Every sensitive browser step asks the human even
+at level 5, with smart approval enabled or a previous session grant. No inference
+reviews or approves replay steps. Use the normal Esc-then-1 stop confirmation,
 Ctrl+C or `/abort` to stop a running replay;
 switching chats or quitting also cancels it. After a denial or uncertain result,
 review the scenario and live page before trying again: no step is retried
-automatically. Browser grants from this operation are cleared when its turn ends;
-the separate content trust remains session-local.
+automatically. The operation has isolated grants and denials: its decisions expire
+when it ends, and the session permissions that preceded it return unchanged.
+An explicit session/global revocation during the operation takes precedence over
+restoration. The separate content trust remains session-local. The exact agent archive is read
+without a project-scope question; other state paths keep the normal guards.
+With the option off, the menu and palette match the default interface and a skill
+or plugin named `scenario` keeps its command. A new chat stays in memory across
+scenario commands, retaining the same content trust; no chat row or trace is
+created just for these commands. Copies and deleted session births are refused.
 
 The result reports completed steps and a masked, explicitly untrusted page view.
 The browser uses a temporary logged-out context. This consumer has no recorder,

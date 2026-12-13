@@ -1,3 +1,4 @@
+import { toSlashCommands } from "../menu/menu-registry.js";
 import {
   CODING_MODES,
   codingModeLook,
@@ -10,7 +11,7 @@ import { isThemeName, THEME_NAMES } from "../theme/theme.js";
 import { DISCORD_INVITE_URL } from "../community-links.js";
 import { parseRunModeCommand } from "./dispatch-run-mode.js";
 import { parseSlashCommand } from "./slash-command-parser.js";
-import { resolveSlashCommand, SLASH_COMMANDS, type SlashCommandDef } from "./slash-commands.js";
+import { resolveSlashCommand, type SlashCommandDef } from "./slash-commands.js";
 import { renderToolsOverview, renderToolsSearch } from "./tools-listing.js";
 import { renderSettingsOverview, renderSettingsSearch } from "./settings-listing.js";
 import { parseModelModeCommand, MODEL_MODE_USAGE, type ModelModeCommand } from "./model-mode-command.js";
@@ -346,6 +347,7 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
   }
   const resolved = resolveSlashCommand(parsed.name, skills);
   if (resolved === null) {
+    if (parsed.name === "scenario") return pureActions([], { scenarioCommand: parsed.args });
     return {
       actions: [],
       systemMessage: `unknown command: /${parsed.name}`,
@@ -707,7 +709,7 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
 
 /** One block of text for `/help`, built from the canonical command registry. */
 function formatSlashCommandHelp(): string {
-  const lines = SLASH_COMMANDS.map((cmd) => {
+  const lines = toSlashCommands().map((cmd) => {
     const aliasPart =
       cmd.aliases && cmd.aliases.length > 0
         ? ` (aliases: ${cmd.aliases.map((a) => `/${a}`).join(", ")})`

@@ -7,8 +7,14 @@ Human-only browser scenario commands use [scenario-consumer.ts](scenario-consume
 composed with the production scope, egress, taint, approval and Playwright
 dependencies by bootstrap. `runScenario` is a host operation in the existing
 turn service: one FIFO acquisition, fresh session/birth check, native turn mark,
-owning async/browser scopes, cancellation and finally cleanup. It invokes no
-model, recorder or second runtime loop. Its default-off path returns before any
+owning async/browser scopes, cancellation and finally cleanup. A factory-owned
+`persist:false` chat stays in memory, under the same FIFO and cancellation; it
+needs no database turn mark or trace. Admission pins the original object/id/birth
+and checks the store's deleted-birth guard. A copied or retired birth refuses. It invokes no
+model, recorder or second runtime loop. It suspends session grants/denials under
+the FIFO and restores their exact entries after success, failure or cancellation;
+operation-local permissions do not escape and an explicit revocation during the
+operation invalidates the saved grant snapshot. Its default-off path returns before any
 session/store access. [Consumer contract](../tools/browser/README.md#human-scenario-consumer).
 
 This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) before changing it.
