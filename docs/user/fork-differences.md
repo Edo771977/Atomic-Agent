@@ -24,17 +24,16 @@ proposte da revisionare, nessuna viene unita da questa attività.
 | #1680 Windows | chiusa | Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure. |
 | #1680 macOS | rinviata a macOS | Serve un host macOS reale con accessibility e fixture propria. |
 | #1827 | rinviata a macOS | Le venti prove native del cache mount su macOS non sono eseguite. |
-| #1905 Windows | in corso | AppContainer language service positivo nello studio, ma il runtime risolto nega le ACE senza elevazione; lifecycle completo non certificato. |
+| #1905 Windows | chiusa | Decisione del proprietario del 13 dicembre 2026, dopo la notte 21: `os.code.lsp` isolato rifiuta su Windows; con `tools.lsp.enabled` il server legacy può leggere i progetti fratelli, quindi per un confine stretto tenere l'opzione spenta. Nell'AppContainer `initialize` fallisce 0/20 prima di avviare tsserver (spawn/IPC del Node installato, libuv 1.52.1). Riapertura: runtime di sistema con libuv >= 1.53 e pipe dei figli funzionanti nell'AppContainer, poi due serie 20+20 della [scala A2](../plans/windows-lsp-a2-2026-12-13.md). |
 | #1905 macOS | rinviata a macOS | Confine letture legacy non provato su un host macOS reale. |
-| #2047 renderer Windows | in corso | Backend Windows assente; segue #1905 riusandone AppContainer e non viene implementato in questa notte. |
+| #2047 renderer Windows | chiusa | Decisione del proprietario del 13 dicembre 2026: `app_open` resta rifiutato su Windows. Chromium confinato senza capability produce JPEG 0/20 (controllo non confinato 20/20) e il backend AppContainer di #1905 non esiste. Riaprire solo dopo la riapertura di #1905 e un rendering confinato positivo. |
 | #2047 renderer macOS | rinviata a macOS | Isolamento renderer da verificare su un host macOS reale. |
 | #1691 click Linux | rinviata | API host #572 presente su main e fix #579 proposto; esposizione a un consumer resta una decisione futura. |
 | #1691 testo/tasti/recorder | rinviata | Nessun consumer del click deciso; nessuna implementazione aggiunta. |
 | #1855 / #1867 | rinviata | Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato. |
 
-Stime residue solo per le voci in corso: #1905 Windows **2–3 notti** per contratto
-del runtime risolto, lifecycle e matrice nativa; renderer #2047 Windows **2–4 notti**
-dopo #1905. Sono stime, non promesse. Nessuna stima per voci chiuse o rinviate.
+Nessuna voce resta in corso: non ci sono stime residue. Le voci rinviate a macOS
+richiedono un host macOS reale; le altre rinviate attendono una decisione sui consumer.
 Persona #1624/#1671/#1576/#1642/#1661/#1670/#1708/#1877/#2072: consumer spenti e
 broker non costruito. Le 15 esclusioni #475 restano definitive; #437,
 project-path-rules e preferiti cloud non sono modificati.
