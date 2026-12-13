@@ -52,13 +52,15 @@ trasporto di una fixture, senza eseguire un motore di trascrizione.
 
 ## CI dopo il push
 
-Snapshot **eseguito** il 2026-12-13T15:54:25+01:00 (Europe/Rome). Lo stato dei job è una lettura di GitHub, con fixture e host descritti dai singoli workflow.
+Snapshot **eseguito** il 2026-12-13T20:58:20+01:00 (Europe/Rome) dopo il push delle correzioni. I contatori riportano i job visibili su GitHub.
 
-- #594 head **b6c20fc4a94b**. 8 in corso, 9 verdi. [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026). [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150).
-- #593 head **4ef8d4f7bd94**. 1 rossi, 5 in corso, 1 saltati dal workflow, 11 verdi. [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174). [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121).
-  Job rosso **bubblewrap (arm64)**. [Log](https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761644).
+- #594 head **30a55ea3f016**. 3 in corso, 13 riusciti, 1 fallito, 1 saltato dal workflow. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153907339). [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153907313).
+  Esiti negativi nei job [bubblewrap (normal)](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153907313/job/151206866846).
+- #593 head **b6b6cd1a4d54**. 3 in corso, 14 riusciti, 1 saltato dal workflow. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153908635). [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153908445).
 
-Il log di #593 su Bubblewrap arm64 riporta **Premature close** nel caso
+Sul nuovo head di #594, Bubblewrap normal ha riprodotto `Premature close` in `sandbox-git-integration.test.ts`. [Log del job](https://github.com/Edo771977/Atomic-Agent/actions/runs/49153907313/job/151206866846).
+
+Sul precedente head `4ef8d4f7bd94` di #593 il log di Bubblewrap arm64 riporta **Premature close** nel caso
 Git/Fusion con metadata annidati e separati. La riproduzione è il comando
 npx vitest run src/sandbox/sandbox-git-integration.test.ts nel job arm64.
 Lo stesso caso compare nella cronologia di un altro branch a codice di sandbox
