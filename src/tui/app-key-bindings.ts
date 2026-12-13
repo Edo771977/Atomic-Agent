@@ -439,6 +439,14 @@ export function handleAppKey(
     handleProjectCardKey(input, key, state.projectCard, ctx, state.status !== "idle");
     return true;
   }
+  // Transcription cannot commit model steps. Stop it directly, even while
+  // its consent prompt owns the keyboard.
+  if (state.localOperation?.kind === "media-text" && (key.escape || key.ctrl && input === "c")) {
+    setCtrlCArmed(false);
+    callbacks.onAbort();
+    dispatch({ type: "abort_requested" });
+    return true;
+  }
   // Only the visible thread's question is answerable from the
   // keyboard. The reducer never arms `pendingApproval` for another
   // session (a background request surfaces as a notice instead), but

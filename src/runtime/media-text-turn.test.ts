@@ -1,0 +1,90 @@
+/** Simulated turn ownership, approval routing and publication boundaries. */
+import { ApprovalGate } from "../approval/approval-gate.js";
+import { createRuntimeToolRegistry } from "./composition/runtime-tool-catalog.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { resolve } from "node:path";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import * as configModule from "../config/index.js";
+import type { AtomicAgentConfig } from "../config/index.js";
+import { createEmptySessionState } from "../session/index.js";
+import { createRuntimeTurnService, prepareRuntimeTurnState, type RuntimeTurnDependencies } from "./composition/runtime-turn-service.js";
+import { TurnController } from "./turn-controller.js";
+import { approvalActors } from "../approval/approval-actors.js";
+let config: AtomicAgentConfig, deps: RuntimeTurnDependencies, controller: TurnController;
+const session = () => createEmptySessionState({ id: "ordinary", workingDir: resolve("project with spaces città", "subproject") });
+beforeEach(() => {
+  config = { tools: { mediaText: { enabled: true } } } as AtomicAgentConfig;
+  vi.spyOn(configModule, "getConfig").mockImplementation(() => config);
+  controller = new TurnController();
+  const row = session();
+  deps = {
+    sessions: { sessionStore: { load: vi.fn(() => row), beginTurn: vi.fn(() => true), releaseTurn: vi.fn(() => true), save: vi.fn() }, turnContext: new AsyncLocalStorage(), turnRequests: new Map() },
+    execution: { turnController: controller }, inference: {}, traces: {}, telemetry: {}, state: prepareRuntimeTurnState(), lifecycle: { isShutdown: () => false }, logger: {},
+    mediaTextConsumer: vi.fn(() => ({ execute: vi.fn(async () => ({ status: "ok", text: "ordinary transcript", mode: "locale", untrusted: true, incomplete: false })) })), scenarioApprovals: { isolateSessionGrants: vi.fn(() => () => {}) },
+  } as unknown as RuntimeTurnDependencies;
+});
+afterEach(() => vi.restoreAllMocks());
+
+it("off constructs no media dependency and touches neither queue nor session", async () => {
+  config.tools.mediaText!.enabled = false;
+  const row = deps.sessions.sessionStore.load("ordinary")!;
+  vi.mocked(deps.sessions.sessionStore.load).mockClear();
+  const queue = vi.spyOn(controller, "enqueue");
+  const result = await createRuntimeTurnService(config, deps).runMediaText(row, "a.wav", new AbortController().signal);
+  expect(result.status).toBe("ask-human");
+  expect(queue).not.toHaveBeenCalled();
+  expect(deps.sessions.sessionStore.load).not.toHaveBeenCalled();
+  expect(deps.mediaTextConsumer).not.toHaveBeenCalled();
+});
+
+it("owns one TUI turn and keeps the transcript outside saved sessions, inference, memory and trace", async () => {
+  const row = deps.sessions.sessionStore.load("ordinary")!;
+  const queue = vi.spyOn(controller, "enqueue");
+  const execute = vi.fn<ReturnType<NonNullable<RuntimeTurnDependencies["mediaTextConsumer"]>>["execute"]>(async (_path, ctx) => {
+    expect(controller.isBusy(row.id)).toBe(true);
+    expect(deps.sessions.turnContext.getStore()?.sessionId).toBe(row.id);
+    expect(approvalActors.getStore()?.sessionId).toBe(row.id);
+    expect(ctx.workingDir).toBe(row.workingDir);
+    return { status: "ok" as const, mode: "locale" as const, untrusted: true as const, incomplete: false, text: "UNTRUSTED_SENTINEL" };
+  });
+  deps.mediaTextConsumer = () => ({ execute });
+  const result = await createRuntimeTurnService(config, deps).runMediaText(row, "ordinary.wav", new AbortController().signal);
+  expect(result.text).toBe("UNTRUSTED_SENTINEL");
+  expect(queue).toHaveBeenCalledOnce();
+  expect(execute).toHaveBeenCalledOnce();
+  expect(deps.sessions.sessionStore.save).not.toHaveBeenCalled();
+  expect(JSON.stringify(row)).not.toContain("UNTRUSTED_SENTINEL");
+  expect(deps.sessions.sessionStore.releaseTurn).toHaveBeenCalledWith(row.id, { status: row.status, lastError: row.lastError });
+  expect(controller.isBusy(row.id)).toBe(false);
+  expect(deps.state.turnsInFlight.size).toBe(0);
+});
+
+it("unlocks the session and drops a late result after cancellation", async () => {
+  const row = deps.sessions.sessionStore.load("ordinary")!;
+  const abort = new AbortController();
+  deps.mediaTextConsumer = () => ({ execute: async () => {
+    abort.abort();
+    return { status: "ok", mode: "locale", untrusted: true, incomplete: false, text: "LATE_SENTINEL" };
+  } });
+  await expect(createRuntimeTurnService(config, deps).runMediaText(row, "ordinary.wav", abort.signal)).rejects.toThrow();
+  expect(deps.sessions.sessionStore.releaseTurn).toHaveBeenCalledOnce();
+  expect(controller.isBusy(row.id)).toBe(false);
+  expect(deps.state.turnsInFlight.size).toBe(0);
+});
+
+it("enabling the terminal command leaves the model catalog identical and a model call cannot dispatch it", async () => {
+  const turn = session();
+  const gate = new ApprovalGate({ emit: vi.fn() });
+  config.paths = { stateDir: resolve("unused-agent-state") } as AtomicAgentConfig["paths"];
+  config.browser = { enabled: false } as AtomicAgentConfig["browser"];
+  const registry = () => createRuntimeToolRegistry(config, {} as never, { approvals: gate, approvalRequired: true });
+  config.tools.mediaText!.enabled = false;
+  const before = registry().list().map(tool => [tool.name, tool.description, tool.readonly]);
+  config.tools.mediaText!.enabled = true;
+  const enabled = registry();
+  expect(enabled.list().map(tool => [tool.name, tool.description, tool.readonly])).toEqual(before);
+  await expect(enabled.invoke("media-text", { path: "audio.wav" }, {
+    sessionId: turn.id, workingDir: turn.workingDir, stepIndex: 0, signal: new AbortController().signal,
+  })).rejects.toThrow(/media-text/);
+  expect(deps.mediaTextConsumer).not.toHaveBeenCalled();
+});

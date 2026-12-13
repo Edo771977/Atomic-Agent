@@ -652,6 +652,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onProjectViewRequested: () => { orchestrator.openProjectView(); },
         onGoalCommand: (command) => orchestrator.goalCommand(command),
         onScenarioCommand: (command) => { void orchestrator.scenarioCommand(command, scenarioInput.request); },
+        onMediaText: (path) => { void orchestrator.mediaText(path); },
         onPromptEnhanceRequested: (draft) => { void orchestrator.enhancePrompt(draft); },
         onPromptEnhanceCancel: () => orchestrator.cancelPromptEnhance(),
         onSideQuestionRequested: (question) => { void orchestrator.askSideQuestion(question); },

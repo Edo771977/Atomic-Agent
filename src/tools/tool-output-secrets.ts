@@ -26,6 +26,8 @@ import {
   type KnownSecret,
 } from "../error-reporting/secret-detector.js";
 
+export { maskSecrets as maskToolOutputText };
+
 /** Tools whose result is the model's own text, not tool output. */
 export const UNMASKED_TOOLS: ReadonlySet<string> = new Set(["reply", "finish"]);
 

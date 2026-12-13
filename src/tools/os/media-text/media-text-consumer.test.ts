@@ -270,6 +270,21 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
     deps.resolveModel = () => missing; answer = req => { expect(fake.reads).not.toHaveBeenCalled(); expect(fake.download).not.toHaveBeenCalled(); gate.resolve({ approvalId: req.approvalId, approved: true }); };
     expect((await call()).status).toBe("ok"); expect(prompts).toHaveLength(2); expect(prompts[1]!.preview).toContain(missing.url); expect(prompts[1]!.preview).toContain(missing.model.sha256); expect(prompts[1]!.preview).toContain("12 byte"); expect(fake.download).toHaveBeenCalledTimes(1);
   });
+  it("file and download still reach the person at level 5 with a smart reviewer and existing grants", async () => {
+    const review = vi.fn(async () => { throw Error("Smart review must not be used for one-shot consent"); });
+    gate.setLevel(1);
+    answer = req => { gate.resolve({ approvalId: req.approvalId, approved: true, grant: "category" }); };
+    await gate.request({ sessionId: ctx.sessionId, tool: "os.shell.run", category: "shell", reason: "existing grant" }, { requireExplicitDecision: false });
+    expect(gate.sessionGrants(ctx.sessionId).categories).toContain("shell");
+    gate.setRiskReviewer({ enabled: () => true, review });
+    prompts.length = 0;
+    gate.readScopeGrants.widen(ctx.sessionId, root);
+    gate.setLevel(5);
+    deps.resolveModel = () => missing;
+    expect((await call()).status).toBe("ok");
+    expect(prompts.map(p => [p.tool, p.oneShot])).toEqual([["media-text.file", true], ["media-text.download", true]]);
+    expect(review).not.toHaveBeenCalled();
+  });
   it("download denial consumes no audio bytes and never downloads", async () => {
     deps.resolveModel = () => missing; answer = (req, index) => { gate.resolve({ approvalId: req.approvalId, approved: index === 1 }); }; expect((await call()).status).toBe("ask-human"); expect(fake.download).not.toHaveBeenCalled(); expect(fake.reads).not.toHaveBeenCalled();
   });

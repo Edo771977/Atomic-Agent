@@ -30,7 +30,7 @@ describe("outbound HTTP and tool configuration ownership", () => {
     const vision = createVisionDefaults();
     expect(http).toStrictEqual({ enabled: true, approvalMode: "writes", hostAllowlist: null, maxResponseBytes: 1_048_576, defaultTimeoutMs: 30_000, urlDataGuard: "data" });
     expect(projects).toStrictEqual({ roots: [], constraints: {} });
-    expect(tools).toStrictEqual({ shell: { defaultTimeoutMs: 600_000, jobMaxMs: 3_600_000, maxJobs: 3, envPassthrough: ["GITHUB_TOKEN", "NOTION_API_KEY"] }, screen: { enabled: false, point: true }, verify: { maxCopyBytes: 2 * 1024 * 1024 * 1024, maxGitObjectBytes: 2 * 1024 * 1024 * 1024 }, lsp: { enabled: false }, apps: { enabled: false } });
+    expect(tools).toStrictEqual({ shell: { defaultTimeoutMs: 600_000, jobMaxMs: 3_600_000, maxJobs: 3, envPassthrough: ["GITHUB_TOKEN", "NOTION_API_KEY"] }, screen: { enabled: false, point: true }, verify: { maxCopyBytes: 2 * 1024 * 1024 * 1024, maxGitObjectBytes: 2 * 1024 * 1024 * 1024 }, lsp: { enabled: false }, apps: { enabled: false }, mediaText: { enabled: false } });
     expect(vision).toStrictEqual({ enabled: true, autoDetect: true, maxImageBytes: 8 * 1024 * 1024, maxImagesPerCall: 4, maxAudioBytes: 16 * 1024 * 1024 });
     expect(Object.keys(http)).toEqual(["enabled", "approvalMode", "hostAllowlist", "maxResponseBytes", "defaultTimeoutMs", "urlDataGuard"]);
     expect(projects.roots).not.toBe(createProjectsDefaults().roots);
@@ -163,7 +163,7 @@ describe("outbound HTTP and tool configuration ownership", () => {
     expect(parseHttpConfig(http, 79, noDefaults)).toStrictEqual(http);
     expect(parseProjectsConfig({ roots: [] }, noDefaults)).toStrictEqual({ roots: [] });
     expect(parseToolsConfig({ defaultTimeoutMs: 0, jobMaxMs: 1, maxJobs: 1, envPassthrough: [] }, noDefaults, { enabled: true, point: false }, { maxCopyBytes: 1, maxGitObjectBytes: 1 }, { enabled: true }, { enabled: false }))
-      .toStrictEqual({ shell: { defaultTimeoutMs: 0, jobMaxMs: 1, maxJobs: 1, envPassthrough: [] }, screen: { enabled: true, point: false }, verify: { maxCopyBytes: 1, maxGitObjectBytes: 1 }, lsp: { enabled: true }, apps: { enabled: false } });
+      .toStrictEqual({ shell: { defaultTimeoutMs: 0, jobMaxMs: 1, maxJobs: 1, envPassthrough: [] }, screen: { enabled: true, point: false }, verify: { maxCopyBytes: 1, maxGitObjectBytes: 1 }, lsp: { enabled: true }, apps: { enabled: false }, mediaText: { enabled: false } });
     expect(parseVisionConfig(vision, noDefaults)).toStrictEqual(vision);
   });
 

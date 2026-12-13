@@ -1,11 +1,18 @@
 /** Every real filesystem/process/network test is opt-in. No personal recordings. */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, lstat, realpath } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, lstat, realpath, symlink, utimes } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as configs from "../../../config/index.js";
+import { createEmptySessionState } from "../../../session/index.js";
+import { createRuntimeMediaTextConsumer } from "../../../runtime/composition/runtime-tool-catalog.js";
+import { createRuntimeTurnService, prepareRuntimeTurnState, type RuntimeTurnDependencies } from "../../../runtime/composition/runtime-turn-service.js";
+import { mediaTextDirectories, removeOldMediaModelStages } from "../../../runtime/media-text-directories.js";
+import { TurnController } from "../../../runtime/turn-controller.js";
 import { ApprovalGate } from "../../../approval/approval-gate.js";
 import { createReadTargetCheck } from "../../read-scope/confine-reads.js";
 import { resolveFfmpegBinary, resolveWhisperBinary } from "../../audio/whisper-binary.js";
@@ -118,3 +125,100 @@ describe.skipIf(!e2e)("local audio native E2E (ATOMIC_AGENT_MEDIA_TEXT_E2E=1)", 
     } finally { fetch.mockRestore(); }
   }, 120_000);
 });
+
+
+it.runIf(host)("20 private staging downloads and crash cleanup checks on the host", async () => {
+  const removeAfter = new Date(Date.now() - 3_600_001);
+  const bytes = Buffer.from("own allowlisted model transfer fixture");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let requests = 0;
+  const server = createServer((_req, res) => {
+    requests++;
+    res.writeHead(200, { "content-length": bytes.length });
+    res.end(bytes);
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const address = server.address();
+    if (!address || typeof address === "string") throw Error("No fixture port");
+    const url = "http://127.0.0.1:" + address.port + "/model";
+    const policy = { networkAllowed: () => true, allowedDownloadOrigin: (value: string) => new URL(value).origin === new URL(url).origin };
+    for (let round = 1; round <= 20; round++) {
+      const f = await fixture();
+      const abandoned = join(f.models, ".media-model-abandoned");
+      const recent = join(f.models, ".media-model-recent");
+      const link = join(f.models, ".media-model-link");
+      const outside = join(f.scratch, ".media-model-outside");
+      await mkdir(abandoned);
+      await mkdir(recent);
+      await writeFile(outside, "keep outside");
+      await symlink(f.scratch, link, process.platform === "win32" ? "junction" : "dir");
+      await utimes(abandoned, removeAfter, removeAfter);
+      const signal = new AbortController().signal;
+      await removeOldMediaModelStages(f.models, f.project, signal);
+      expect((await readdir(f.models)).sort()).toEqual([".media-model-link", ".media-model-recent"]);
+      expect((await lstat(link)).isSymbolicLink()).toBe(true);
+      expect(await readFile(outside, "utf8")).toBe("keep outside");
+
+      const d = mediaTextDirectories(f.scratch, f.models, f.project, signal);
+      const root = await d.prepare();
+      const request = await mkdtemp(join(root, "media-request-"));
+      expect(await d.verify(request)).toBe(true);
+      expect(await d.verify(f.models)).toBe(false);
+      await d.prepareDownload();
+      const path = join(f.models, "installed.bin");
+      await expect(downloadMediaModel({ kind: "download", path, url,
+        model: { id: "fixture", file: "installed.bin", sizeMb: 1, sizeBytes: bytes.length, sha256, note: "test" } },
+      signal, policy, f.project, d.verify)).resolves.toBe(join(await realpath(f.models), "installed.bin"));
+      expect(requests, "one request per approved transfer").toBe(round);
+      expect(await readFile(path)).toEqual(bytes);
+      expect((await readdir(f.models)).sort()).toEqual([".media-model-link", ".media-model-recent", "installed.bin"]);
+      await d.clean();
+      expect(await readdir(f.scratch)).toEqual([".media-model-outside"]);
+    }
+    expect(requests).toBe(20);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+}, 120_000);
+
+it.runIf(e2e)("20 native turns through /media-text with installed ffmpeg and whisper.cpp", async context => {
+  const config = configs.loadConfig();
+  const whisper = resolveWhisperBinary(), ffmpeg = resolveFfmpegBinary();
+  const installed = resolveWhisperModel(config.paths.localModelsDataDir, undefined);
+  if (!whisper.found || !ffmpeg.found || installed.kind !== "ready") {
+    console.info("NON ESEGUITA (runtime): ffmpeg, whisper.cpp o un modello installato non disponibili.");
+    context.skip();
+    return;
+  }
+  const f = await fixture();
+  config.tools.mediaText = { enabled: true };
+  config.paths.stateDir = f.scratch;
+  const live = vi.spyOn(configs, "getConfig").mockReturnValue(config);
+  const fetch = vi.spyOn(globalThis, "fetch");
+  try {
+    const gate = new ApprovalGate({ level: 5, emit: req => { gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+    const row = createEmptySessionState({ id: "media-runtime-host", workingDir: f.project });
+    const store = { load: () => row, beginTurn: () => true, releaseTurn: () => true, save: vi.fn() };
+    const controller = new TurnController();
+    const service = createRuntimeTurnService(config, {
+      mediaTextConsumer: () => createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []),
+      scenarioApprovals: gate,
+      sessions: { sessionStore: store, turnContext: new AsyncLocalStorage(), turnRequests: new Map() },
+      execution: { turnController: controller }, inference: {}, traces: {}, telemetry: {},
+      state: prepareRuntimeTurnState(), lifecycle: { isShutdown: () => false }, logger: {},
+    } as unknown as RuntimeTurnDependencies);
+    const file = "sub/voce città.wav";
+    await mkdir(join(f.project, "sub"));
+    await writeFile(join(f.project, file), ownWav());
+    for (let round = 0; round < 20; round++) {
+      const result = await service.runMediaText(row, file, new AbortController().signal);
+      expect(result).toMatchObject({ status: "ok", mode: "locale", untrusted: true, file });
+      expect(await readdir(f.scratch)).toEqual([]);
+      expect(residualProcesses(f.scratch)).toBe(0);
+    }
+    expect(store.save).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  } finally { fetch.mockRestore(); live.mockRestore(); }
+}, 120_000);

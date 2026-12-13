@@ -293,8 +293,8 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
  */
 export class ChatOrchestrator {
   private session: SessionState | null = null;
-  private scenarioController: AbortController | null = null;
-  private scenarioSerial = 0;
+  private localOperation: { kind: "scenario" | "media-text"; controller: AbortController } | null = null;
+  private localOperationSerial = 0;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
     sessionId: string | undefined;
@@ -1285,7 +1285,7 @@ export class ChatOrchestrator {
   }
 
   switchSession(sessionId: string): void {
-    this.scenarioController?.abort();
+    this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
     this.cancelSideQuestion();
@@ -1729,7 +1729,7 @@ export class ChatOrchestrator {
   }
 
   newSession(prepared?: SessionState, options: { incognito?: boolean } = {}): void {
-    this.scenarioController?.abort();
+    this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
     this.cancelSideQuestion();
@@ -1812,9 +1812,10 @@ export class ChatOrchestrator {
 
   sendMessage(input: QueuedInput): void {
     const text = inputText(input);
-    if (this.scenarioController) {
+    if (this.localOperation) {
       this.bus.emit({ type: "input_changed", value: text });
-      this.notify("A scenario operation is running. Stop it or wait, then send your message."); return;
+      const name = this.localOperation.kind === "scenario" ? "scenario operation" : "transcription";
+      this.notify("A " + name + " is running. Stop it or wait, then send your message."); return;
     }
     // Sending is the person's answer to the draft; a rewrite landing in
     // the composer after it would be noise.
@@ -2766,7 +2767,7 @@ export class ChatOrchestrator {
    * N of them silently is worse than one line in the transcript.
    */
   abortCurrentTurn(): void {
-    this.scenarioController?.abort();
+    this.localOperation?.controller.abort();
     this.cancelPromptEnhance();
     if (this.session) this.runtime.cancelSessionCompaction?.(this.session.id);
     const dropped = this.queue.map(inputText);
@@ -2793,17 +2794,65 @@ export class ChatOrchestrator {
     if (this.quitting) return;
     if (this.runtime.config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) { this.notify(SCENARIO_DISABLED); return; }
     if (!this.runtime.runScenario) { this.notify("Scenario commands are unavailable. Restart the application and retry."); return; }
-    if (this.scenarioController || this.currentController || this.session && this.runtime.turnController.isBusy(this.session.id)) { this.notify("A turn is running. Stop it or wait, then retry the scenario command."); return; }
+    await this.runLocalOperation("scenario", async (session, signal, active) => {
+      const present = (text: string) => { if (active()) this.notify(text); };
+      try {
+        const result = await this.runtime.runScenario!(session, command, { present, requestParameter }, signal);
+        present(result.text);
+      } catch {
+        present("Scenario operation stopped. Ask the human to review the scenario and live page before retrying; no action was retried.");
+      }
+    });
+  }
+
+  async mediaText(path: string): Promise<void> {
+    if (this.quitting) return;
+    if (this.runtime.config.tools?.mediaText?.enabled !== true || getConfig().tools?.mediaText?.enabled !== true) {
+      this.bus.emit({ type: "system_message", text: "unknown command: /media-text" });
+      return;
+    }
+    const run = this.runtime.runMediaText;
+    if (!run) {
+      this.notify("Trascrizione indisponibile: riavvia l'agente e riprova.");
+      return;
+    }
+    await this.runLocalOperation("media-text", async (session, signal, active) => {
+      try {
+        const result = await run.call(this.runtime, session, path, signal);
+        if (!active()) return;
+        // The text enters only the selected chat's transient rendering state.
+        // notify would also send it to the technical event feed.
+        if (result.text && result.file) {
+          this.bus.emit({ type: "system_message", text:
+            "[Dati non fidati · trascritto su questo computer] " + result.file + "\n" + result.text,
+          });
+        }
+        if (result.status === "ask-human") this.notify(result.reason ?? "Scegli un altro audio e riprova.");
+      } catch {
+        if (active()) this.notify("Trascrizione interrotta: controlla il file audio e riprova.");
+      }
+    });
+  }
+
+  private async runLocalOperation(
+    kind: "scenario" | "media-text",
+    run: (session: SessionState, signal: AbortSignal, active: () => boolean) => Promise<void>,
+  ): Promise<void> {
+    if (this.localOperation || this.currentController || this.session && this.runtime.turnController.isBusy(this.session.id)) {
+      this.notify("A turn is running. Stop it or wait, then retry the " + kind + " command.");
+      return;
+    }
     const session = this.ensureSession();
-    const controller = new AbortController(); this.scenarioController = controller;
-    const operationId = ++this.scenarioSerial;
-    this.bus.emit({ type: "scenario_operation_started", sessionId: session.id, operationId });
-    const present = (text: string) => { if (!controller.signal.aborted && this.session?.id === session.id) this.notify(text); };
-    try { const result = await this.runtime.runScenario(session, command, { present, requestParameter }, controller.signal); present(result.text); }
-    catch { present("Scenario operation stopped. Ask the human to review the scenario and live page before retrying; no action was retried."); }
+    const controller = new AbortController();
+    const operation = { kind, controller };
+    this.localOperation = operation;
+    const operationId = ++this.localOperationSerial;
+    this.bus.emit({ type: "local_operation_started", sessionId: session.id, operationId, kind });
+    const active = () => !controller.signal.aborted && this.session?.id === session.id && this.localOperation === operation;
+    try { await run(session, controller.signal, active); }
     finally {
-      if (this.scenarioController === controller) this.scenarioController = null;
-      this.bus.emit({ type: "scenario_operation_settled", sessionId: session.id, operationId });
+      if (this.localOperation === operation) this.localOperation = null;
+      this.bus.emit({ type: "local_operation_settled", sessionId: session.id, operationId });
     }
   }
 
@@ -2833,7 +2882,7 @@ export class ChatOrchestrator {
   }
 
   quit(): void {
-    this.scenarioController?.abort();
+    this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.quitting = true;
     this.closeRewindPicker();

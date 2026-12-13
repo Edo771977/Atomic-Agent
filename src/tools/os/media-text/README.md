@@ -5,9 +5,9 @@ Owner: src/tools/os/media-text/
 
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.
-[media-text-consumer.ts](media-text-consumer.ts) is a separate inert host function
-for a single human-selected project-relative audio file. It registers nothing,
-has no production caller, and does not depend on or construct a file index.
+[media-text-consumer.ts](media-text-consumer.ts) is the host function for
+one human-selected project-relative audio file. Its [runtime caller](../../../runtime/media-text-consumer.ts)
+serves the opt-in terminal command.
 Images return `le immagini arriveranno in una fase successiva`; no vision or
 remote provider is called.
 
@@ -50,7 +50,7 @@ outside the project. Its host spelling is canonicalized first, so macOS `/var`
 and Windows short TEMP aliases work; scope and privacy checks use the resolved
 destination. The host must attest it, each audio request directory, and every
 model staging directory created beside the model. POSIX modes alone do not attest Windows privacy:
-the future Windows caller must verify the inherited owner-only ACL. Copies use
+the runtime restricts the scratch root and model stage to the owner and verifies the ACL. Copies use
 exclusive creation and mode 0600; request directories and model partials are
 removed on success, error, denial, timeout and cancellation. Cleanup failure has
 a fixed human-recovery message. Abrupt termination of the parent can leave a
@@ -123,8 +123,6 @@ in-memory approval-gate behavior. Native tests run only with explicit flags:
   fetches, private-copy cleanup and residual-process checks. Missing prerequisites
   print `NON ESEGUITA` and skip: they are never reported as a passed native proof.
 
-Future integration still needs the TUI `/media-text` command, a disabled-by-default
-configuration option, session composition (real guards, policy, masking and
-temporary-folder ACL attestation), and a user guide. Images/providers require a
-separate later admission and egress review. Catalog descriptors, schemas and
-stable prompt-prefix bytes remain unchanged.
+The [terminal command](../../../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio)
+uses an ephemeral chat result. Images and providers require a separate later
+admission and egress review.

@@ -37,6 +37,19 @@ export const WHISPER_MODELS: readonly WhisperModel[] = [
 export const DEFAULT_WHISPER_MODEL = "base";
 
 const HF_BASE = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main";
+const DOWNLOAD_ORIGINS = new Set([
+  new URL(HF_BASE).origin,
+  "https://cdn-lfs.huggingface.co",
+  "https://cdn-lfs.hf.co",
+  "https://cdn-lfs-us-1.hf.co",
+  "https://cdn-lfs-eu-1.hf.co",
+  "https://cas-bridge.xethub.hf.co",
+]);
+
+/** The catalog origin and explicit Hugging Face model-storage redirects. */
+export function isWhisperModelDownloadOrigin(url: string): boolean {
+  return DOWNLOAD_ORIGINS.has(new URL(url).origin);
+}
 
 export function whisperModelById(id: string): WhisperModel | undefined {
   return WHISPER_MODELS.find((m) => m.id === id.trim().toLowerCase());

@@ -5,6 +5,7 @@ import type { ReadTargetCheck } from "../../read-scope/confine-reads.js";
 import type { ToolContext } from "../../tool-registry.js";
 
 export const MEDIA_AUDIO_BYTES = 25 * 1024 * 1024;
+export class MediaFileTooLargeError extends Error {}
 const refused = (): never => { throw new Error("Media file admission unavailable"); };
 export const insideMediaRoot = (root: string, path: string): boolean => {
   const rel = relative(root, path); return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`));
@@ -57,7 +58,7 @@ async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmission
   if (!canonicalRoots.some(root => insideMediaRoot(root, real))) return refused();
   const namedInfo = await lstat(name, { bigint: true });
   const info = await lstat(real, { bigint: true });
-  if ((!namedInfo.isFile() && !namedInfo.isSymbolicLink()) || !info.isFile() || info.ino === 0n || info.nlink !== 1n || info.size < 0n || info.size > BigInt(MEDIA_AUDIO_BYTES)) return refused();
+  if ((!namedInfo.isFile() && !namedInfo.isSymbolicLink()) || !info.isFile() || info.ino === 0n || info.nlink !== 1n || info.size < 0n) return refused();
   // Exact protected files include inode aliases; directories are never scanned.
   for (const input of deps.protectedInputs(ctx)) {
     const canonical = await protectedReal(input);
@@ -65,6 +66,7 @@ async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmission
     try { const protectedInfo = await lstat(canonical, { bigint: true }); if (protectedInfo.isFile() && sameId(protectedInfo, info)) return refused(); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   }
+  if (info.size > BigInt(MEDIA_AUDIO_BYTES)) throw new MediaFileTooLargeError();
   const pins = [...await parents(name), ...await parents(real), { path: name, info: namedInfo }];
   if (previous) {
     if (!equalPath(real, previous.real) || !sameFile(info, previous.info)) return refused();

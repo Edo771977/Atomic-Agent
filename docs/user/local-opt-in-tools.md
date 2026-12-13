@@ -112,3 +112,22 @@ Implementation contracts: [LSP](../../src/tools/os/fs/lsp/README.md),
 [screen adapter](../../src/tools/os/screen/README.md),
 [scenario replay](../../src/tools/browser/README.md),
 [app storage](../../src/tools/app/README.md).
+
+
+## Trascrivere un file audio
+
+Imposta **tools.mediaText.enabled** a **true** nella configurazione e riavvia
+Atomic Agent. Nel terminale scrivi `/media-text <file>` con un percorso
+relativo alla cartella di lavoro della sessione. Racchiudi tra virgolette i
+percorsi che contengono spazi, per esempio **/media-text "audio/nota vocale.wav"**.
+
+L’agente chiede una conferma per leggere il file. Se il modello locale manca
+e il download è disponibile, chiede un secondo consenso per scaricarlo.
+Servono whisper.cpp e, per i formati da convertire, ffmpeg già installati.
+I limiti sono 25 MiB per il file, 120 s complessivi di elaborazione e 16 KiB
+di testo UTF-8. Puoi interrompere l’operazione dal terminale con Esc o Ctrl+C.
+
+Il riquadro di chat indica il file e mostra il testo mascherato come dato non
+fidato. La trascrizione resta su questo computer e non va al provider. Per
+discuterne con l’agente, puoi citare un passaggio nel messaggio successivo.
+Le immagini non sono ancora supportate.

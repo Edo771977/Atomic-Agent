@@ -19,6 +19,13 @@ session/store access. [Consumer contract](../tools/browser/README.md#human-scena
 
 This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) before changing it.
 
+Human-only terminal audio transcription shares the owning session's FIFO,
+one-shot approval gate and cancellation. The [runtime consumer](media-text-consumer.ts)
+attests private scratch and model staging, checks the live offline policy,
+looks up already installed engines and returns masked text directly to the
+terminal. The text is kept out of model events, prompts and session storage.
+[Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
+
 ## Entry points
 
 - [bootstrap.ts](bootstrap.ts)
