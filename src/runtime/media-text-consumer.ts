@@ -1,4 +1,8 @@
 /** Host-only composition. Transcript text returns directly to the owning frontend. */
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
+import { insideMediaRoot } from "../tools/os/media-text/media-text-admission.js";
+import { mediaKindForPath } from "../tools/os/media-text/media-text.js";
 import { stripVTControlCharacters } from "node:util";
 import type { ApprovalGate } from "../approval/approval-gate.js";
 import { isOfflineNetwork } from "../llm/offline-network.js";
@@ -11,6 +15,27 @@ import type { ToolContext } from "../tools/tool-registry.js";
 import { maskToolOutputText } from "../tools/tool-output-secrets.js";
 import type { KnownSecret } from "../error-reporting/secret-detector.js";
 import { mediaTextDirectories, removeOldMediaModelStages } from "./media-text-directories.js";
+
+/** Read-only discovery. Never execute PATH entries relative to the project,
+ * a project or agent state binary, a Windows command wrapper or a UNC candidate. */
+export function resolveTesseract(project: string, stateDir: string): string | null {
+  const excluded = [project, stateDir, realpathSync.native(project), realpathSync.native(stateDir)];
+  const blocked = (path: string) => excluded.some(root => insideMediaRoot(root, path));
+  const local = (path: string) => process.platform === "win32" ? /^[a-z]:[\\/]/i.test(path) : isAbsolute(path);
+  const name = process.platform === "win32" ? "tesseract.exe" : "tesseract";
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!local(dir) || blocked(dir)) continue;
+    try {
+      const directory = realpathSync.native(dir);
+      if (!local(directory) || blocked(directory)) continue;
+      const binary = realpathSync.native(join(directory, name));
+      if (!local(binary) || blocked(binary) || !statSync(binary).isFile()) continue;
+      accessSync(binary, constants.X_OK);
+      return binary;
+    } catch { /* Continue with the next installed candidate. */ }
+  }
+  return null;
+}
 
 interface Dependencies {
   stateDir: string;
@@ -37,7 +62,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
         if (await directories.stateIsInsideProject()) {
           return mediaTextUnavailable("Avvia da una cartella di progetto: la directory di stato dell’agente è nella cartella di lavoro.");
         }
-        await removeOldMediaModelStages(models, ctx.workingDir, ctx.signal);
+        if (mediaKindForPath(path) === "audio") await removeOldMediaModelStages(models, ctx.workingDir, ctx.signal);
         result = await consumeMediaText(path, ctx, {
           approvals: deps.approvals,
           checkRead: deps.checkRead,
@@ -48,6 +73,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
           privateTemp: { path: deps.stateDir, prepare: directories.prepare, verify: directories.verify },
           prepareDownload: directories.prepareDownload,
           resolveModel: () => resolveWhisperModel(deps.localModelsDataDir, undefined),
+          resolveTesseract: () => resolveTesseract(ctx.workingDir, deps.stateDir),
           resolveBinaries: () => {
             const whisper = resolveWhisperBinary({}, managedWhisperBinary(deps.localModelsDataDir));
             const ffmpeg = resolveFfmpegBinary();

@@ -152,4 +152,48 @@ mascherato, delimitato come dato non fidato nel messaggio utente dopo i
 turni precedenti. Da quel momento fa parte della cronologia ordinaria
 della sessione e può raggiungere il provider selezionato per il turno.
 L’azione vale per un solo messaggio e conserva i normali controlli sui tool.
-Le immagini non sono ancora supportate.
+## Estrarre il testo di un’immagine
+
+Con la stessa opzione **tools.mediaText.enabled**, disattivata di default,
+scrivi per esempio **/media-text "scansioni/nota città.png"**. Valgono gli
+stessi controlli sulla cartella di progetto e sui file protetti dell’audio.
+
+Per PNG e JPEG (.png, .jpg, .jpeg) il comando legge solo l’immagine
+principale statica. Nelle foto da telefono, i dati Samsung, l’immagine
+ausiliaria Ultra HDR e il video di una Motion Photo che seguono la foto
+restano fuori dalla copia. Il limite di 10 MiB vale per il file intero.
+Per PDF, TIFF, GIF, WebP, SVG, HEIC, animazioni o documenti multipagina,
+esporta manualmente una sola pagina in PNG o JPEG. Cambiare l’estensione
+non basta. Gli altri limiti sono 20 milioni di pixel, 8.192 pixel
+per lato, 30 secondi e 16 KiB UTF-8 compresa la cornice. Se serve, scegli
+un’immagine più piccola. Il comando non la ridimensiona. Un risultato
+incompleto mostra solo righe intere e non si può allegare. Le pagine molto
+dense possono superare i 30 secondi anche entro i limiti di dimensione.
+In quel caso ritaglia una porzione della pagina e riprova.
+
+Installa a mano Tesseract e i dati per italiano e inglese. Le versioni
+3.x e il wrapper Snap (`/snap/bin/tesseract`) non sono supportati.
+Su Linux installa il pacchetto di sistema. Su Debian o
+Ubuntu puoi usare **sudo apt install tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng**.
+Su Windows scegli i dati italiano e inglese durante l’installazione,
+aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
+Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
+Controlla con **tesseract --list-langs** che i dati siano nella cartella
+standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
+nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
+disponibile. Se mancano entrambe, chiede di installarle e riprovare.
+
+Prima di chiedere conferma, il comando cerca Tesseract nel PATH escludendo
+le cartelle del progetto e dello stato dell’agente. Se manca, ti invita
+a installarlo. L’unica conferma vale per quel file e quella richiesta. Mostra il percorso
+relativo, i byte, i limiti e il criterio linguistico. Solo dopo il tuo sì
+il comando legge l’intestazione e interroga Tesseract. Nel risultato puoi
+controllare la risoluzione e le lingue effettive. Esc o Ctrl+C interrompono
+l’operazione. Il file originale resta sul computer. Tesseract legge una
+copia privata temporanea che l’agente rimuove alla fine. L’OCR non usa
+la rete, non scarica modelli e non invia immagini o testo al provider.
+
+Il testo mascherato rimane nella chat transitoria come dato non fidato.
+Con **/media-text attach** puoi allegarlo al prossimo messaggio, con
+**/media-text detach** puoi toglierlo. Solo all’invio il testo allegato
+entra nella cronologia ordinaria e può raggiungere il provider del turno.

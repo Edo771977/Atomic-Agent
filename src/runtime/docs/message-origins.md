@@ -7,7 +7,7 @@ Mention expansion accepts the person's input after the FIFO/policy frame owns th
 
 | Source | Runtime construction/forwarding points | Origin or literal boundary |
 |---|---|---|
-| Human input | CLI run FIFO/prompt, TUI editor/runOneTurn, HTTP compatibility and sidecar, existing authenticated channel handlers | The original typed message remains human. The TUI may append a framed local audio transcript on an editor submission. Turn preparation expands only the typed prefix and marks the audio as outside content. Ordinary read/input/egress admission applies. |
+| Human input | CLI run FIFO/prompt, TUI editor/runOneTurn, HTTP compatibility and sidecar, existing authenticated channel handlers | The original typed message remains human. The TUI may append a framed local audio transcript or image text extraction on an editor submission. Turn preparation expands only the typed prefix and marks the attached source as outside content. Ordinary read/input/egress admission applies. |
 | Goal first round | runtime-goal.run and runtime-turn-service goal callback | The caller's actual first message retains its origin; generated kickoff/resume/continuation rounds pass runtime origin. |
 | Goal slash start/resume | tui/goal/goal-commands runGoalCommand send calls | The generated kickoff/continuation is literalized before the ordinary text-only submit path. Criteria and check output cannot activate mentions. |
 | Project continuation | session/project-continue projectContinueMessage/projectFollowup; CLI driveTurn, TUI rich queued input and clients forwarding plain text | The builder literalizes sigils; rich host paths additionally carry runtime origin. |

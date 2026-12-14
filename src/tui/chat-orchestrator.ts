@@ -296,7 +296,7 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
 export class ChatOrchestrator {
   private session: SessionState | null = null;
   private localOperation: { kind: "scenario" | "media-text"; controller: AbortController } | null = null;
-  private transcript: { file: string; text: string; attached: boolean } | null = null;
+  private transcript: { file: string; text: string; kind: "audio" | "image"; attached: boolean } | null = null;
   private localOperationSerial = 0;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
@@ -2416,7 +2416,7 @@ export class ChatOrchestrator {
       dispatched = true;
       // An active goal (ATO-451) turns this message into goal rounds.
       const goal = activeGoalSpec(turnSession);
-      const message = transcript ? attachLocalTranscript(text, transcript.file, transcript.text) : text;
+      const message = transcript ? attachLocalTranscript(text, transcript.file, transcript.text, transcript.kind) : text;
       const result = await this.runtime.runTurn(turnSession, message, {
         ...(reviewed && { admitPublicSession: (fresh: SessionState) => {
           if (fresh.id !== reviewed.session || fresh.birthId !== reviewed.birth || fresh.workingDir !== reviewed.folder) return false;
@@ -2838,14 +2838,14 @@ export class ChatOrchestrator {
     }
     if (!this.mediaTextEnabled()) return;
     if (!this.transcript) {
-      this.notify("Trascrivi prima un file audio con /media-text <file>.");
+      this.notify("Seleziona prima un file audio o un’immagine con /media-text <file>.");
       return;
     }
     this.transcript.attached = true;
     const { file, text } = this.transcript;
     this.bus.emit({
       type: "media_text_attachment_changed",
-      label: `Allegato: trascrizione di ${file.replace(/\s+/gu, " ")} (${Array.from(text).length} caratteri)`,
+      label: `Allegato: ${this.transcript.kind === "image" ? "testo da" : "trascrizione di"} ${file.replace(/\s+/gu, " ")} (${Array.from(text).length} caratteri)`,
     });
   }
 
@@ -2869,13 +2869,18 @@ export class ChatOrchestrator {
         // notify would also send it to the technical event feed.
         if (result.text && result.file) {
           this.bus.emit({ type: "system_message", text:
-            "[Dati non fidati · trascritto su questo computer] " + result.file + "\n" + result.text,
+            (result.image
+              ? "[Dati non fidati · testo estratto su questo computer, nessun invio al provider · " +
+                result.image.width + " × " + result.image.height + " px · " + result.image.languages + "] "
+              : "[Dati non fidati · trascritto su questo computer] ") + result.file + "\n" + result.text,
           });
           if (result.status === "ok") {
-            this.transcript = { file: result.file, text: result.text, attached: false };
+            this.transcript = { file: result.file, text: result.text, kind: result.image ? "image" : "audio", attached: false };
             this.bus.emit({
               type: "system_message",
-              text: "Usa /media-text attach per allegare la trascrizione al prossimo messaggio. Rimuovila con /media-text detach o Esc.",
+              text: result.image
+                ? "Usa /media-text attach per allegare il testo al prossimo messaggio. Rimuovilo con /media-text detach o Esc."
+                : "Usa /media-text attach per allegare la trascrizione al prossimo messaggio. Rimuovila con /media-text detach o Esc.",
             });
           }
         }

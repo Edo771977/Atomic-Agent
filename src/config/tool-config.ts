@@ -128,7 +128,7 @@ export interface RuntimeToolsConfig {
 
 export interface UserToolsConfig {
   mediaText?: {
-    /** Human-only local audio transcription in the terminal. Disabled by default; restart after changing. */
+    /** Human-only text extraction from local audio and images in the terminal. Disabled by default; restart after changing. */
     enabled: boolean;
   };
   apps?: {
