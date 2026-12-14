@@ -6,10 +6,32 @@ Owner: src/tools/os/media-text/
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.
 [media-text-consumer.ts](media-text-consumer.ts) is the host function for
-one human-selected project-relative audio file. Its [runtime caller](../../../runtime/media-text-consumer.ts)
+one human-selected project-relative audio file or static PNG/JPEG. Its [runtime caller](../../../runtime/media-text-consumer.ts)
 serves the opt-in terminal command.
-Images return `le immagini arriveranno in una fase successiva`; no vision or
-remote provider is called.
+The image branch never calls the vision helper or a provider.
+
+## Local image OCR
+
+The one-shot file prompt gives the relative name, bytes, maximum dimensions,
+deadline and language selection rule. Denial or cancellation at that prompt
+must cause zero content reads and zero engine invocations. Exact resolution
+and language availability therefore appear with the result, after consent.
+
+The compressed limit is 10 MiB. [Header checks](media-text-image.ts) walk
+PNG chunks and JPEG markers on the verified descriptor bytes. They reject
+animation, multiple images and dimensions over 8192 per side or 20 million
+pixels before lookup. Pixel decoding belongs to Tesseract. No implicit resize.
+The runtime searches absolute PATH directories outside the project. It calls
+the installed executable with separate arguments in the private directory,
+with a minimal environment, no user configuration files and no model access
+through the audio path. The language inventory and recognition share one
+30 s deadline. Only exact ita and eng inventory entries qualify, in that order.
+Language loading failures with a successful exit still withhold the result.
+No download, installation or network fallback is available.
+
+The same masked whole-line 16 KiB result and explicit attachment apply.
+The sent frame attributes the source to a local image text extraction.
+Only the typed words can supply names, read roots or a Fusion request.
 
 The host must supply every capability: the real `ReadTargetCheck`, current
 session roots and protected paths, owning `ApprovalGate`, live credential masker,
@@ -37,7 +59,7 @@ Windows `.` and `..` path components are ordinary relative traversal subject to
 those same admission rules; other components ending in a dot or space are refused.
 This is scope discipline, not isolation against compromised same-account code.
 
-File consent is explicit and one-shot at every approval level. It shows relative
+Audio file consent is explicit and one-shot at every approval level. It shows relative
 file, bytes, 120 s and `trascrizione su questo computer, nessun invio al provider`.
 Each consent wait expires after five minutes. It cannot authorize another file
 or a model download. Approval presentation masks exposed requests, observers and
@@ -56,7 +78,7 @@ removed on success, error, denial, timeout and cancellation. Cleanup failure has
 a fixed human-recovery message. Abrupt termination of the parent can leave a
 temporary copy; this function installs no persistent sweeper.
 
-## Local engine and download
+## Local audio engine and download
 
 Input is at most 25 MiB. ffmpeg conversion also has a 25 MiB ceiling; reaching it
 returns to the human instead of silently transcribing a truncated conversion.
@@ -124,5 +146,8 @@ in-memory approval-gate behavior. Native tests run only with explicit flags:
   print `NON ESEGUITA` and skip: they are never reported as a passed native proof.
 
 The [terminal command](../../../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio)
-uses an ephemeral chat result. Images and providers require a separate later
-admission and egress review.
+uses an ephemeral chat result. With ATOMIC_AGENT_MEDIA_TEXT_E2E=1 the OCR
+host cases generate synthetic Italian and English PNG/JPEG pairs for 20 rounds.
+They require exact text after case and whitespace normalization, check cleanup
+and report nearest-rank p50 and p95 over 40 runtime calls. Missing Tesseract
+is reported as not executed.

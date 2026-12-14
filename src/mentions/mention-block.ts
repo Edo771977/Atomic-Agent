@@ -89,10 +89,10 @@ export function splitMentionedFiles(message: string): SplitMessage | null {
   return { typed: message.slice(0, at), files };
 }
 
-/** An audio attachment follows any @mention block in a stored message. */
+/** A local media attachment follows any @mention block in a stored message. */
 function splitUserWords(message: string): SplitMessage {
-  const withoutAudio = splitLocalTranscript(message)?.typed ?? message;
-  return splitMentionedFiles(withoutAudio) ?? { typed: withoutAudio, files: [] };
+  const withoutMedia = splitLocalTranscript(message)?.typed ?? message;
+  return splitMentionedFiles(withoutMedia) ?? { typed: withoutMedia, files: [] };
 }
 
 /** The user's literal words, without any appended source content. */

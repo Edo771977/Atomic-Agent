@@ -1,3 +1,4 @@
+import { crc32 } from "node:zlib";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -219,8 +220,8 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
   it("replacement during descriptor read discarded", async () => {
     fake.onRead = () => { put(join(root, "memo.wav"), Buffer.from("replaced"), { ino: 999n }); }; expect((await call()).status).toBe("ask-human"); expect(fake.run).not.toHaveBeenCalled();
   });
-  it("image explains later phase without vision, reads or processes", async () => {
-    const result = await call("scan.png"); expect(result.reason).toBe("le immagini arriveranno in una fase successiva"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  it("image without OCR capability asks without vision, reads or processes", async () => {
+    const result = await call("scan.png"); expect(result.reason).toContain("Tesseract"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
   });
   it("audio above 25 MiB asks for shorter input", async () => {
     put(join(root, "memo.wav"), Buffer.alloc(0), { size: 25n * 1024n * 1024n + 1n }); expect((await call()).status).toBe("ask-human"); expect(prompts).toHaveLength(0); expect(fake.reads).not.toHaveBeenCalled();
@@ -363,5 +364,190 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
   });
   it("normal WAV works without ffmpeg; unsupported conversion returns to human", async () => {
     deps.resolveBinaries = () => ({ whisper: "whisper", ffmpeg: null }); expect((await call()).status).toBe("ok"); put(join(root, "memo.mp3")); expect((await call("memo.mp3")).status).toBe("ask-human");
+  });
+});
+
+// Structural fixtures only. No native decoder, installed program or network.
+function chunk(type: string, data = Buffer.alloc(0)) {
+  const b = Buffer.alloc(12 + data.length);
+  b.writeUInt32BE(data.length); b.write(type, 4); data.copy(b, 8);
+  b.writeUInt32BE(crc32(b.subarray(4, -4)), b.length - 4);
+  return b;
+}
+function png(w = 800, h = 600, extra = Buffer.alloc(0)) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w); header.writeUInt32BE(h, 4); header[8] = 8; header[9] = 2;
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header), extra,
+    chunk("IDAT", Buffer.from([1, 2])), chunk("IEND")]);
+}
+function jpeg(w = 800, h = 600, progressive = false) {
+  const b = Buffer.from("ffd8ffc0000b080000000001011100ffda0008010100003f0001ffd9", "hex");
+  b.writeUInt16BE(h, 7); b.writeUInt16BE(w, 9);
+  if (progressive) b[3] = 0xc2;
+  return b;
+}
+describe("OCR simulated", () => {
+  const bin = resolve("D:/installed/tesseract.exe");
+  const success = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+  const inventory = (langs: string) => fake.run.mockResolvedValueOnce(success("List of available languages:\n" + langs));
+  beforeEach(() => {
+    deps.resolveTesseract = vi.fn(() => bin);
+    deps.resolveBinaries = vi.fn(() => ({ whisper: null, ffmpeg: null }));
+    deps.networkAllowed = vi.fn(() => false);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(Error("forbidden"));
+    put(join(root, "scan.png"), png());
+    fake.run.mockImplementation(async (_cmd, args) => success(args.includes("--list-langs") ? "eng\nosd\nita\n" : "ordinary words"));
+  });
+  afterEach(() => {
+    expect(deps.resolveBinaries).not.toHaveBeenCalled();
+    expect(deps.resolveModel).not.toHaveBeenCalled();
+    expect(deps.networkAllowed).not.toHaveBeenCalled();
+    expect(fake.download).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(prompts.some(p => p.tool === "media-text.download")).toBe(false);
+  });
+  it.each(["scan.png", "sub/日本 città & $(echo).PNG", "scan.jpeg", "sub/a & b.JPG"])("accepts %s using private argv and one local consent", async path => {
+    const bytes = /png$/i.test(path) ? png() : jpeg(800, 600, path.endsWith("JPG"));
+    put(join(root, path), bytes);
+    const result = await call(path);
+    expect(result).toMatchObject({ status: "ok", file: path, mode: "locale", untrusted: true,
+      image: { width: 800, height: 600, languages: "ita+eng" } });
+    expect(result.text).toContain("ordinary words");
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toMatchObject({ oneShot: true, tool: "media-text.file" });
+    const preview = prompts[0]!.preview!;
+    expect(preview.replaceAll("\\", "/")).toContain(path);
+    for (const word of [bytes.length + " byte", "30 s", "ita", "eng", "8192", "testo estratto su questo computer, nessun invio al provider"]) expect(preview).toContain(word);
+    expect(fake.run).toHaveBeenCalledTimes(2);
+    expect(fake.run.mock.calls[0]![1]).toEqual(["--list-langs"]);
+    const copy = fake.copied.mock.calls[0]![0];
+    expect(copy).toContain(temp);
+    expect(fake.copied.mock.calls[0]![1]).toEqual(bytes);
+    expect(fake.run.mock.calls[1]!.slice(0, 2)).toEqual([bin, [copy, "stdout", "-l", "ita+eng"]]);
+    for (const [, , options] of fake.run.mock.calls) {
+      expect(options.cwd).toContain("media-request-");
+      expect(options.timeoutMs).toBeLessThanOrEqual(30000);
+      expect(options.requireLanguages).toBe(true);
+      expect(options.env).toBeDefined();
+      expect(Object.keys(options.env).filter(key => !["SystemRoot", "OMP_THREAD_LIMIT", "LANG"].includes(key))).toEqual([]);
+    }
+    expect(fake.removed).toHaveBeenCalledOnce();
+    expect(fake.files.has(fileKey(copy))).toBe(false);
+  });
+  it.each(["ita", "eng"])("uses available %s only", async lang => {
+    inventory("osd\r\n" + lang + "\r\n");
+    expect((await call("scan.png")).image?.languages).toBe(lang);
+    expect(fake.run.mock.calls[1]![1].at(-1)).toBe(lang);
+  });
+  it("missing Tesseract", async () => {
+    deps.resolveTesseract = () => null;
+    expect((await call("scan.png")).reason).toMatch(/installa.*Tesseract/i);
+    expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("missing languages", async () => {
+    inventory("eng_bad\nosd\nfra\nita+eng");
+    expect((await call("scan.png")).reason).toMatch(/installa.*ita.*eng/i);
+    expect(fake.run).toHaveBeenCalledOnce();
+  });
+  it.each(["pdf", "tiff", "tif", "gif", "webp", "svg", "heic", "mpo"])("unsupported %s", async ext => {
+    expect((await call("scan." + ext)).reason).toMatch(/formato non ancora supportato/i);
+    expect(fake.opened).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["fake", Buffer.from("not PNG")], ["wrong signature", jpeg()], ["truncated", png().subarray(0, 30)],
+    ["animation", png(1, 1, chunk("acTL", Buffer.alloc(8)))], ["multi", Buffer.concat([png(), png()])],
+    ["20 MP", png(5000, 4001)], ["side", png(8193, 10)], ["zero", png(0, 10)],
+    ["jpeg side", jpeg(10, 8193)], ["jpeg MP", jpeg(5000, 4001)], ["jpeg multi", Buffer.concat([jpeg(), jpeg()])],
+    ["jpeg broken", jpeg().subarray(0, 11)], ["jpeg wrong", png()],
+  ] as const)("rejects %s before engine lookup", async (label, data) => {
+    const path = label.startsWith("jpeg") ? "scan.jpg" : "scan.png";
+    put(join(root, path), data);
+    expect(await call(path)).toMatchObject({ status: "ask-human", reason: expect.stringMatching(/immagine|formato/i) });
+    expect(deps.resolveTesseract).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it.each([[5000, 4000], [8192, 1], [1, 8192]])("accepts exact dimension limits %i × %i", async (w, h) => {
+    put(join(root, "scan.png"), png(w, h));
+    expect((await call("scan.png")).status).toBe("ok");
+  });
+  it("accepts exact 10 MiB", async () => {
+    put(join(root, "scan.png"), png(800, 600, chunk("ruSt", Buffer.alloc(10485760 - png().length - 12))));
+    expect((await call("scan.png")).status).toBe("ok");
+  });
+  it("over 10 MiB", async () => {
+    put(join(root, "scan.png"), png(), { size: 10485761n });
+    expect((await call("scan.png")).reason).toContain("10 MiB");
+    expect(prompts).toEqual([]); expect(fake.opened).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it.each(["outside", "protected", "escape", "replacement", "deny", "cancel", "pending", "expiry", "guard"])("zero reads and processes for %s", async why => {
+    const file = join(root, "scan.png"), outside = resolve(root, "../other.png");
+    put(outside, png(), { ino: 11n });
+    if (why === "protected") deps.protectedInputs = () => [file];
+    if (why === "escape") put(file, png(), { kind: "link", target: outside });
+    if (why === "cancel") controller.abort();
+    if (why === "guard") deps.checkRead = async () => { controller.abort(); return null; };
+    answer = req => {
+      if (why === "pending") return controller.abort();
+      if (why === "expiry") return;
+      if (why === "replacement") put(file, png(), { ino: 77n });
+      gate.resolve({ approvalId: req.approvalId, approved: why !== "deny" });
+    };
+    const pending = call(why === "outside" ? "../other.png" : "scan.png");
+    await vi.advanceTimersByTimeAsync(300001);
+    expect((await pending).status).toBe("ask-human");
+    expect(prompts).toHaveLength(["pending", "expiry", "replacement", "deny"].includes(why) ? 1 : 0);
+    expect(fake.opened).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("internal symlink accepted", async () => {
+    put(join(root, "alias.png"), png(), { kind: "link", target: join(root, "scan.png"), ino: 11n });
+    expect((await call("alias.png")).status).toBe("ok");
+  });
+  it("Windows 8.3 on D drive", async () => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32"); fake.windowsPaths = true;
+    ctx.workingDir = "D:\\PROJEC~1"; deps.readRoots = () => [ctx.workingDir];
+    deps.privateTemp.path = "E:\\private";
+    put(deps.privateTemp.path, Buffer.alloc(0), { kind: "dir", ino: 30n });
+    for (const p of [ctx.workingDir, "D:\\project with spaces"]) {
+      put(p, Buffer.alloc(0), { kind: "dir", ino: 19n }); put(join(p, "scan.png"), png());
+    }
+    deps.resolveTesseract = () => "E:\\installed\\tesseract.exe";
+    expect((await call(".\\scan.png")).status).toBe("ok");
+  });
+  it.each(["read", "copy", "inventory", "ocr"])("cancellation during %s discards late answers", async phase => {
+    if (phase === "read") fake.onRead = () => controller.abort();
+    if (phase === "copy") fake.copied.mockImplementationOnce(() => controller.abort());
+    if (phase === "ocr") inventory("eng");
+    fake.run.mockImplementationOnce(async () => { controller.abort(); return success("eng\n" + sentinel); });
+    const result = await call("scan.png");
+    expect(result.text).toBeUndefined(); expect(result.reason).toContain("annullata");
+    expect(fake.run).toHaveBeenCalledTimes(phase === "ocr" ? 2 : phase === "inventory" ? 1 : 0);
+    expect(fake.removed).toHaveBeenCalledOnce();
+  });
+  it("30 seconds includes inventory and withholds late output", async () => {
+    fake.run.mockImplementationOnce(async () => { await new Promise(resolve => setTimeout(resolve, 29000)); return success("eng"); })
+      .mockImplementationOnce((_cmd, _args, options) => new Promise(resolve => options.signal.addEventListener("abort", () => resolve(success(sentinel)))));
+    const pending = call("scan.png");
+    await vi.advanceTimersByTimeAsync(30001);
+    const result = await pending;
+    expect(result.reason).toContain("30 s"); expect(result.text).toBeUndefined();
+    expect(fake.run.mock.calls[1]![2].signal.aborted).toBe(true);
+    expect(fake.removed).toHaveBeenCalledOnce();
+  });
+  it("16 KiB UTF-8 keeps whole masked lines", async () => {
+    inventory("eng"); fake.run.mockResolvedValueOnce(success("first line\n" + "漢".repeat(5500)));
+    const result = await call("scan.png");
+    expect(result.status).toBe("ask-human"); expect(result.text).toContain("first line");
+    expect(result.text).not.toContain("漢"); expect(Buffer.byteLength(result.text!)).toBeLessThanOrEqual(16384);
+  });
+  it("masks filename, OCR, approval, sidecar, ledger, warnings and failures", async () => {
+    const path = sentinel + ".png", ledger: ToolApprovalRecord[] = [], sinks: unknown[] = [];
+    put(join(root, path), png());
+    for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation((...values) => { sinks.push(values); });
+    answer = req => { sinks.push(approvalRequestPayload(req, gate), gate.pendingRequest(req.approvalId)); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    inventory("eng"); fake.run.mockResolvedValueOnce(success(sentinel + "\nordinary"));
+    const result = await runWithApprovalLedger(ledger, () => call(path));
+    expect(result.status).toBe("ok"); expect(result.text).toContain("ordinary"); expect(result.file).toContain("redacted");
+    fake.run.mockRejectedValueOnce(Error(sentinel));
+    sinks.push(await call(path), result, ledger, prompts);
+    expect(JSON.stringify(sinks)).not.toContain(sentinel);
   });
 });

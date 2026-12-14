@@ -3,7 +3,7 @@ import type { ApprovalGate } from "../../approval/approval-gate.js";
 import { getStateSecretDirectories, getStateSecretPaths, type AtomicAgentConfig } from "../../config/index.js";
 import { maskSecrets } from "../../error-reporting/secret-detector.js";
 import { isOfflineNetwork } from "../../llm/offline-network.js";
-import { LOCAL_TRANSCRIPT_SOURCE, splitLocalTranscript } from "../../mentions/local-transcript.js";
+import { splitLocalTranscript } from "../../mentions/local-transcript.js";
 import { createScopedMentions } from "../../mentions/scoped-mentions.js";
 import { isFusionWorkerSessionId, readFusionWorkerMeta } from "../../session/fusion-worker-session.js";
 import { isIncognitoSession } from "../../session/incognito.js";
@@ -53,7 +53,7 @@ export function createRuntimeMentionInput(deps: {
     const transcript = splitLocalTranscript(text);
     const expanded = await source.expand(text, session.workingDir, options.signal);
     if (!transcript) return expanded;
-    deps.approvals.noteUntrustedContent(session.id, LOCAL_TRANSCRIPT_SOURCE);
+    deps.approvals.noteUntrustedContent(session.id, transcript.source);
     return expanded + transcript.attachment;
   };
 }

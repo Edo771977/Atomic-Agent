@@ -152,4 +152,39 @@ mascherato, delimitato come dato non fidato nel messaggio utente dopo i
 turni precedenti. Da quel momento fa parte della cronologia ordinaria
 della sessione e può raggiungere il provider selezionato per il turno.
 L’azione vale per un solo messaggio e conserva i normali controlli sui tool.
-Le immagini non sono ancora supportate.
+## Estrarre il testo di un’immagine
+
+Con la stessa opzione **tools.mediaText.enabled**, disattivata di default,
+scrivi per esempio **/media-text "scansioni/nota città.png"**. Valgono gli
+stessi controlli sulla cartella di progetto e sui file protetti dell’audio.
+
+Sono ammessi PNG e JPEG statici (.png, .jpg, .jpeg) a immagine singola.
+Per PDF, TIFF, GIF, WebP, SVG, HEIC, animazioni o documenti multipagina,
+esporta manualmente una sola pagina in PNG o JPEG. Cambiare l’estensione
+non basta. I limiti sono 10 MiB sul disco, 20 milioni di pixel, 8.192 pixel
+per lato, 30 secondi e 16 KiB UTF-8 compresa la cornice. Se serve, scegli
+un’immagine più piccola. Il comando non la ridimensiona. Un risultato
+incompleto mostra solo righe intere e non si può allegare.
+
+Installa a mano Tesseract e i dati per italiano e inglese. Su Debian o
+Ubuntu puoi usare **sudo apt install tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng**.
+Su Windows scegli i dati italiano e inglese durante l’installazione,
+aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
+Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
+Controlla con **tesseract --list-langs** che i dati siano nella cartella
+standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
+nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
+disponibile. Se mancano entrambe, chiede di installarle e riprovare.
+
+L’unica conferma vale per quel file e quella richiesta. Mostra il percorso
+relativo, i byte, i limiti e il criterio linguistico. Solo dopo il tuo sì
+il comando legge l’intestazione e interroga Tesseract. Nel risultato puoi
+controllare la risoluzione e le lingue effettive. Esc o Ctrl+C interrompono
+l’operazione. Il file originale resta sul computer. Tesseract legge una
+copia privata temporanea che l’agente rimuove alla fine. L’OCR non usa
+la rete, non scarica modelli e non invia immagini o testo al provider.
+
+Il testo mascherato rimane nella chat transitoria come dato non fidato.
+Con **/media-text attach** puoi allegarlo al prossimo messaggio, con
+**/media-text detach** puoi toglierlo. Solo all’invio il testo allegato
+entra nella cronologia ordinaria e può raggiungere il provider del turno.

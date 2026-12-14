@@ -222,3 +222,58 @@ it.runIf(e2e)("20 native turns through /media-text with installed ffmpeg and whi
     expect(fetch).not.toHaveBeenCalled();
   } finally { fetch.mockRestore(); live.mockRestore(); }
 }, 120_000);
+
+const times: number[] = [];
+it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synthetic PNG and JPEG, round %i", { timeout: 30_000 }, async (_round, context) => {
+  const { resolveTesseract } = await import("../../../runtime/media-text-consumer.js");
+  const f = await fixture();
+  if (!resolveTesseract(f.project)) {
+    console.info("NON ESEGUITA: Tesseract non disponibile.");
+    context.skip(); return;
+  }
+  const canvasPackage = "@napi-rs/canvas"; // Optional dependency of the full install, loaded only in this opt-in test.
+  const { createCanvas } = await import(canvasPackage);
+  const config = configs.loadConfig();
+  config.tools.mediaText = { enabled: true };
+  config.paths.stateDir = f.scratch;
+  const live = vi.spyOn(configs, "getConfig").mockReturnValue(config);
+  const fetch = vi.spyOn(globalThis, "fetch");
+  try {
+    const gate = new ApprovalGate({ level: 5, emit: req => { gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+    const row = createEmptySessionState({ id: "media-runtime-host", workingDir: f.project });
+    const store = { load: () => row, beginTurn: () => true, releaseTurn: () => true, save: vi.fn() };
+    const controller = new TurnController();
+    const service = createRuntimeTurnService(config, {
+      mediaTextConsumer: () => createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []),
+      scenarioApprovals: gate,
+      sessions: { sessionStore: store, turnContext: new AsyncLocalStorage(), turnRequests: new Map() },
+      execution: { turnController: controller }, inference: {}, traces: {}, telemetry: {},
+      state: prepareRuntimeTurnState(), lifecycle: { isShutdown: () => false }, logger: {},
+    } as unknown as RuntimeTurnDependencies);
+    const lines = ["Testo italiano per il progetto", "English text for the project"];
+    const expected = lines.join(" ").toLowerCase();
+    const canvas = createCanvas(1200, 320), pen = canvas.getContext("2d");
+    pen.fillStyle = "white"; pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.fillStyle = "black"; pen.font = "52px sans-serif";
+    lines.forEach((line, i) => pen.fillText(line, 60, 110 + i * 95));
+    await mkdir(join(f.project, "sub"));
+    for (const ext of ["png", "jpeg"] as const) {
+      const file = "sub/città & project." + ext;
+      await writeFile(join(f.project, file), ext === "png" ? canvas.toBuffer("image/png") : canvas.toBuffer("image/jpeg", 95));
+      const start = performance.now();
+      const result = await service.runMediaText(row, file, new AbortController().signal);
+      const elapsed = performance.now() - start;
+      expect(result, result.reason).toMatchObject({ status: "ok", file, untrusted: true, image: { width: 1200, height: 320 } });
+      const actual = result.text!.split("\n").slice(2, -1).join(" ").trim().toLowerCase().replace(/\s+/g, " ");
+      expect(actual).toBe(expected);
+      times.push(elapsed);
+      expect(await readdir(f.scratch)).toEqual([]);
+    }
+    expect(residualProcesses(f.scratch)).toBe(0);
+    expect(store.save).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
+    if (times.length === 40) {
+      times.sort((a, b) => a - b);
+      console.info("OCR 40/40, normalized exact match, residuals 0", { p50ms: times[19], p95ms: times[37] });
+    }
+  } finally { fetch.mockRestore(); live.mockRestore(); }
+});

@@ -4,10 +4,10 @@ import type { ProcessResult, RunProcess } from "../../audio/run-process.js";
 
 /** Same argv/result contract as run-process, with owned tree termination and a
  * smaller raw capture bound. The legacy runner's behavior stays unchanged. */
-export const runMediaProcess = (cmd: string, args: readonly string[], options: Parameters<RunProcess>[2] & { cwd?: string }): Promise<ProcessResult> => new Promise(resolve => {
+export const runMediaProcess = (cmd: string, args: readonly string[], options: Parameters<RunProcess>[2] & { cwd?: string; env?: NodeJS.ProcessEnv; requireLanguages?: boolean }): Promise<ProcessResult> => new Promise(resolve => {
   const stopped = (): ProcessResult => ({ code: null, stdout: "", stderr: "", error: "Elaborazione locale interrotta." });
   if (options.signal.aborted) { resolve(stopped()); return; }
-  const child = spawn(cmd, [...args], { shell: false, windowsHide: true, cwd: options.cwd, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(cmd, [...args], { shell: false, ...(options.env ? { env: options.env } : {}), windowsHide: true, cwd: options.cwd, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
   let stopping = false, size = 0, closed = false, settled = false;
   let closeGrace: ReturnType<typeof setTimeout> | undefined;
   let treeStopped: Promise<void> = Promise.resolve();
@@ -38,7 +38,9 @@ export const runMediaProcess = (cmd: string, args: readonly string[], options: P
   const complete = (code: number | null): void => {
     if (settled) return; settled = true; clearTimeout(timer); if (closeGrace !== undefined) clearTimeout(closeGrace);
     options.signal.removeEventListener("abort", stop);
-    resolve(stopping || options.signal.aborted ? stopped() : { code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: "" });
+    // A partial language load can still exit with code zero. Never echo diagnostics.
+    const unavailable = options.requireLanguages && /failed loading language|error opening data file|couldn.t load any languages/i.test(Buffer.concat(stderr).toString("utf8"));
+    resolve(stopping || options.signal.aborted || unavailable ? stopped() : { code, stdout: Buffer.concat(stdout).toString("utf8"), stderr: "" });
   };
   const finish = (code: number | null): void => {
     if (closed || settled) return; closed = true; clearTimeout(timer);

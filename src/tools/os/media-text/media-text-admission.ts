@@ -50,7 +50,7 @@ async function parents(path: string): Promise<Pin[]> {
 }
 
 /** Both spelling and canonical target must be scoped. No general file index. */
-async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission): Promise<MediaAdmission> {
+async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission, maxBytes = MEDIA_AUDIO_BYTES): Promise<MediaAdmission> {
   ctx.signal.throwIfAborted();
   const roots = deps.readRoots(ctx); if (!roots.length || !roots.every(isAbsolute)) return refused();
   if (!roots.some(root => insideMediaRoot(root, name))) return refused();
@@ -67,7 +67,7 @@ async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmission
     try { const protectedInfo = await lstat(canonical, { bigint: true }); if (protectedInfo.isFile() && sameId(protectedInfo, info)) return refused(); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   }
-  if (info.size > BigInt(MEDIA_AUDIO_BYTES)) throw new MediaFileTooLargeError();
+  if (info.size > BigInt(maxBytes)) throw new MediaFileTooLargeError();
   const pins = [...await parents(name), ...await parents(real), { path: name, info: namedInfo }];
   if (previous) {
     if (!equalPath(real, previous.real) || !sameFile(info, previous.info)) return refused();
@@ -83,11 +83,11 @@ async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmission
 
 /** Refuse protected/changed files before a read guard can ask a futile question.
  * Every guard await is followed by the same live inspection, without another prompt. */
-export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission): Promise<MediaAdmission> {
-  let admitted = await inspectMediaFile(name, ctx, deps, previous);
+export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission, maxBytes = MEDIA_AUDIO_BYTES): Promise<MediaAdmission> {
+  let admitted = await inspectMediaFile(name, ctx, deps, previous, maxBytes);
   for (const path of [name, admitted.real]) {
     if (await deps.checkRead("os.fs.read", { path }, ctx) !== null) return refused();
-    admitted = await inspectMediaFile(name, ctx, deps, admitted);
+    admitted = await inspectMediaFile(name, ctx, deps, admitted, maxBytes);
   }
   return admitted;
 }

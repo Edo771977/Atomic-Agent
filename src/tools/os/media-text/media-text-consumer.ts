@@ -1,4 +1,4 @@
-/** Host API for local transcription of one explicitly selected audio file. */
+/** Host API for local transcription or OCR of one explicitly selected file. */
 import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, win32 } from "node:path";
 import type { ApprovalGate } from "../../../approval/approval-gate.js";
@@ -11,6 +11,7 @@ import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
+import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage, unsupportedImage } from "./media-text-image.js";
 import { mediaKindForPath } from "./media-text.js";
 
 type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIndex">;
@@ -29,6 +30,7 @@ export interface MediaTextConsumerDependencies extends MediaAdmissionDependencie
   prepareDownload?: () => Promise<void>;
   resolveModel: () => ModelResolution | Promise<ModelResolution>;
   /** Lookup only: never install a binary as a side effect. */
+  resolveTesseract?: () => string | null;
   resolveBinaries: () => { whisper: string | null; ffmpeg: string | null };
   networkAllowed: () => boolean;
   allowedDownloadOrigin: (url: string) => boolean;
@@ -38,6 +40,7 @@ export interface MediaTextConsumerResult {
   mode: "locale";
   untrusted: true;
   file?: string;
+  image?: { width: number; height: number; languages: string };
   text?: string;
   incomplete: boolean;
   reason?: string;
@@ -48,25 +51,25 @@ const demuxers: Readonly<Record<string, string>> = { ".wav": "wav", ".mp3": "mp3
 const recovery = "Scegli un file audio più corto o un modello già installato, oppure torna alla persona.";
 const ask = (reason = recovery): MediaTextConsumerResult => ({ status: "ask-human", mode: "locale", untrusted: true, incomplete: true, reason });
 
-async function consent(deps: MediaTextConsumerDependencies, ctx: Context, kind: "file" | "download", preview: string, resource: string): Promise<void> {
+async function consent(deps: MediaTextConsumerDependencies, ctx: Context, kind: "file" | "download", preview: string, resource: string, image = false): Promise<void> {
   const expiry = new AbortController(); const timer = setTimeout(() => expiry.abort(), CONSENT_MS);
   const signal = AbortSignal.any([ctx.signal, expiry.signal]);
   try {
     await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => requireApproval(
       { approvals: deps.approvals, approvalRequired: true }, {
         sessionId: ctx.sessionId, tool: `media-text.${kind}`, category: "other", askEveryLevel: true,
-        reason: kind === "file" ? "Trascrivere un solo file audio locale" : "Scaricare il modello locale con consenso distinto",
+        reason: image ? "Estrarre il testo di una sola immagine locale" : kind === "file" ? "Trascrivere un solo file audio locale" : "Scaricare il modello locale con consenso distinto",
         preview, affectedResources: [resource], workdir: ctx.workingDir,
       }, signal, true));
     signal.throwIfAborted();
   } finally { clearTimeout(timer); }
 }
 
-function boundedText(masked: string): { text: string; incomplete: boolean } {
+function boundedText(masked: string, source = "audio locale"): { text: string; incomplete: boolean } {
   const lines = cleanTranscript(masked).split("\n"), kept: string[] = [];
-  let text = frameUntrustedText("", "audio locale");
+  let text = frameUntrustedText("", source);
   for (const line of lines) {
-    const next = frameUntrustedText([...kept, line].join("\n"), "audio locale");
+    const next = frameUntrustedText([...kept, line].join("\n"), source);
     if (Buffer.byteLength(next) > OUTPUT_BYTES) return { text, incomplete: true };
     kept.push(line); text = next;
   }
@@ -82,6 +85,11 @@ export async function consumeMediaText(path: string, ctx: Context, deps: MediaTe
 }
 
 async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies): Promise<MediaTextConsumerResult> {
+  const ext = typeof path === "string" ? extname(path).toLowerCase() : "";
+  const image = [".png", ".jpg", ".jpeg"].includes(ext);
+  const timeout = image ? IMAGE_MS : PROCESS_MS;
+  const timedOut = () => ask(image ? "Limite di elaborazione di 30 s raggiunto. Scegli un’immagine più piccola." :
+    "Limite di elaborazione di 120 s raggiunto: scegli un file più corto.");
   let folder: string | undefined, timer: ReturnType<typeof setTimeout> | undefined, processingDeadline: number | undefined;
   let phase: "ammissione" | "consenso" | "modello" | "download" | "copia" | "elaborazione" = "ammissione";
   try {
@@ -91,27 +99,45 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     if (typeof path !== "string" || !path || path.length > 32768 || isAbsolute(path) || win32.isAbsolute(path) || /[\x00-\x1f]/.test(path) ||
         (process.platform === "win32" && (path.includes(":") || path.split(/[\\/]/).some(part => part !== "." && part !== ".." && /[. ]$/.test(part))))) return ask();
     const kind = mediaKindForPath(path);
-    if (kind === "image") return ask("le immagini arriveranno in una fase successiva");
-    if (kind !== "audio") return ask("Scegli un file audio supportato relativo al progetto.");
-    const name = resolve(ctx.workingDir, path), pin = await admitMediaFile(name, ctx, deps);
-    const binaries = deps.resolveBinaries(); ctx.signal.throwIfAborted();
-    if (!binaries.whisper) return ask("Motore locale non disponibile: installa whisper.cpp e torna alla persona.");
-    if (!binaries.ffmpeg && !readableWithoutFfmpeg(path)) return ask("Conversione locale non disponibile: scegli un WAV oppure installa ffmpeg.");
-    phase = "consenso";
-    await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider`, name);
-    phase = "ammissione";
-    await admitMediaFile(name, ctx, deps, pin);
-    phase = "modello";
-    const model = await deps.resolveModel(); ctx.signal.throwIfAborted();
-    if (model.kind === "error") return ask();
-    if (model.kind === "download") {
-      if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url) || !Number.isSafeInteger(model.model.sizeBytes) ||
-          model.model.sizeBytes <= 0 || model.model.sizeBytes > MEDIA_MODEL_BYTES || !/^[a-f0-9]{64}$/.test(model.model.sha256)) return ask();
+    if (!image && kind !== "audio") return ask(unsupportedImage);
+    if (image && !deps.resolveTesseract) return ask(installOcr);
+    const name = resolve(ctx.workingDir, path);
+    const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
+    let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
+    let model: Exclude<ModelResolution, { kind: "error" }> | undefined;
+    if (image) {
       phase = "consenso";
-      await consent(deps, ctx, "download", `${model.url}\n${model.model.sizeBytes} byte\nSHA-256 ${model.model.sha256}\nLimiti: 512 MiB, 10 minuti. Scegli un modello installato per evitare il download.`, model.url);
+      // Exact dimensions and installed languages require a read and a process.
+      // Neither is permitted until this one-shot decision is affirmative.
+      await consent(deps, ctx, "file", [
+        relative(ctx.workingDir, name), pin.info.size + " byte",
+        "Massimo 8192 pixel per lato, 20 megapixel, 30 s",
+        "Lingue ita+eng o la sola disponibile. Risoluzione e lingue verificate dopo il consenso.",
+        "testo estratto su questo computer, nessun invio al provider",
+      ].join("\n"), name, true);
       phase = "ammissione";
       await admitMediaFile(name, ctx, deps, pin);
-      if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url)) return ask();
+    } else {
+      binaries = deps.resolveBinaries(); ctx.signal.throwIfAborted();
+      if (!binaries.whisper) return ask("Motore locale non disponibile: installa whisper.cpp e torna alla persona.");
+      if (!binaries.ffmpeg && !readableWithoutFfmpeg(path)) return ask("Conversione locale non disponibile: scegli un WAV oppure installa ffmpeg.");
+      phase = "consenso";
+      await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider`, name);
+      phase = "ammissione";
+      await admitMediaFile(name, ctx, deps, pin);
+      phase = "modello";
+      const resolution = await deps.resolveModel(); ctx.signal.throwIfAborted();
+      if (resolution.kind === "error") return ask();
+      model = resolution;
+      if (model.kind === "download") {
+        if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url) || !Number.isSafeInteger(model.model.sizeBytes) ||
+            model.model.sizeBytes <= 0 || model.model.sizeBytes > MEDIA_MODEL_BYTES || !/^[a-f0-9]{64}$/.test(model.model.sha256)) return ask();
+        phase = "consenso";
+        await consent(deps, ctx, "download", `${model.url}\n${model.model.sizeBytes} byte\nSHA-256 ${model.model.sha256}\nLimiti: 512 MiB, 10 minuti. Scegli un modello installato per evitare il download.`, model.url);
+        phase = "ammissione";
+        await admitMediaFile(name, ctx, deps, pin);
+        if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url)) return ask();
+      }
     }
     phase = "copia";
     const tempPath = deps.privateTemp.prepare ? await deps.privateTemp.prepare() : deps.privateTemp.path;
@@ -122,46 +148,76 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     if (!(await deps.privateTemp.verify(folder))) return ask();
     phase = "download";
     ctx.signal.throwIfAborted();
-    if (model.kind === "download") await deps.prepareDownload?.();
-    const modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, ctx.signal, deps, ctx.workingDir, directory => deps.privateTemp.verify(directory));
+    let modelPath: string | undefined;
+    if (model) {
+      if (model.kind === "download") await deps.prepareDownload?.();
+      modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, ctx.signal, deps, ctx.workingDir, directory => deps.privateTemp.verify(directory));
+    }
     phase = "ammissione";
     await admitMediaFile(name, ctx, deps, pin);
-    const deadline = new AbortController(); timer = setTimeout(() => deadline.abort(), PROCESS_MS);
-    processingDeadline = performance.now() + PROCESS_MS;
+    const deadline = new AbortController(); timer = setTimeout(() => deadline.abort(), timeout);
+    processingDeadline = performance.now() + timeout;
     const signal = AbortSignal.any([ctx.signal, deadline.signal]), processing = { ...ctx, signal };
     const checkProcessing = (): void => { if (performance.now() >= processingDeadline!) deadline.abort(); signal.throwIfAborted(); };
     phase = "copia";
     const bytes = await readMediaDescriptor(pin, processing, deps); checkProcessing();
+    const dimensions = image ? inspectImage(bytes, ext) : undefined;
+    if (typeof dimensions === "string") return ask(dimensions);
     const copy = join(folder, `input${extname(path).toLowerCase()}`);
     await writeFile(copy, bytes, { flag: "wx", mode: 0o600, signal });
     bytes.fill(0); checkProcessing();
     phase = "elaborazione";
-    let wav = copy;
-    if (binaries.ffmpeg) {
-      wav = join(folder, "converted.wav");
-      const format = demuxers[extname(path).toLowerCase()]; if (!format) return ask();
-      const args = ffmpegToWavArgs(copy, wav);
-      // Do not autodetect playlist/concat inputs. MOV external tracks are disabled
-      // explicitly even on engines whose defaults might differ.
-      args.splice(args.indexOf("-i"), 0, "-protocol_whitelist", "file", "-f", format,
-        ...(format === "mov" ? ["-enable_drefs", "0", "-use_absolute_path", "0"] : []));
-      args.splice(args.length - 1, 0, "-fs", String(25 * 1024 * 1024), "-f", "wav", "-sn", "-dn");
-      const conversion = await runMediaProcess(binaries.ffmpeg, args, { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
-      checkProcessing(); if (conversion.code !== 0) return ask("Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.");
-      const converted = await lstat(wav);
-      if (!converted.isFile() || converted.size >= 25 * 1024 * 1024) return ask();
+    let stdout: string, info: MediaTextConsumerResult["image"];
+    if (dimensions) {
+      const binary = deps.resolveTesseract?.();
+      if (!binary || !isAbsolute(binary)) return ask(installOcr);
+      const run = async (args: string[]) => {
+        checkProcessing();
+        const result = await runMediaProcess(binary, args, {
+          cwd: folder, signal, requireLanguages: true, timeoutMs: Math.max(1, processingDeadline! - performance.now()),
+          env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
+        });
+        checkProcessing();
+        return result;
+      };
+      const inventory = await run(["--list-langs"]);
+      const installed = new Set(inventory.stdout.split(/\r?\n/).map(line => line.trim()));
+      const languages = ["ita", "eng"].filter(lang => installed.has(lang)).join("+");
+      if (inventory.code !== 0 || !languages) return ask(installOcr);
+      const result = await run([copy, "stdout", "-l", languages]);
+      if (result.code !== 0 || !result.stdout.trim()) return ask("Testo non verificabile. Scegli un’immagine più nitida o reinstalla i dati ita e eng di Tesseract.");
+      info = { ...dimensions, languages };
+      stdout = result.stdout;
+    } else {
+      if (!binaries?.whisper || modelPath === undefined) return ask();
+      let wav = copy;
+      if (binaries.ffmpeg) {
+        wav = join(folder, "converted.wav");
+        const format = demuxers[extname(path).toLowerCase()]; if (!format) return ask();
+        const args = ffmpegToWavArgs(copy, wav);
+        // Do not autodetect playlist/concat inputs. MOV external tracks are disabled
+        // explicitly even on engines whose defaults might differ.
+        args.splice(args.indexOf("-i"), 0, "-protocol_whitelist", "file", "-f", format,
+          ...(format === "mov" ? ["-enable_drefs", "0", "-use_absolute_path", "0"] : []));
+        args.splice(args.length - 1, 0, "-fs", String(25 * 1024 * 1024), "-f", "wav", "-sn", "-dn");
+        const conversion = await runMediaProcess(binaries.ffmpeg, args, { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
+        checkProcessing(); if (conversion.code !== 0) return ask("Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.");
+        const converted = await lstat(wav);
+        if (!converted.isFile() || converted.size >= 25 * 1024 * 1024) return ask();
+      }
+      checkProcessing();
+      const result = await runMediaProcess(binaries.whisper, whisperCliArgs({ model: modelPath, wav, language: "auto" }), { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
+      checkProcessing(); if (result.code !== 0) return ask("Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.");
+      stdout = result.stdout;
     }
-    checkProcessing();
-    const result = await runMediaProcess(binaries.whisper, whisperCliArgs({ model: modelPath, wav, language: "auto" }), { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
-    checkProcessing(); if (result.code !== 0) return ask("Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.");
-    const output = boundedText(deps.maskOutput(result.stdout)); checkProcessing();
+    const output = boundedText(deps.maskOutput(stdout), info ? "immagine locale" : "audio locale"); checkProcessing();
     const safeFile = deps.maskOutput(relative(ctx.workingDir, name).replaceAll("\\", "/"));
     return { status: output.incomplete ? "ask-human" : "ok", mode: "locale", untrusted: true, file: safeFile,
-      ...output, ...(output.incomplete ? { reason: "Testo incompleto: scegli un file più corto." } : {}) };
+      ...output, ...(info ? { image: info } : {}), ...(output.incomplete ? { reason: info ? "Testo incompleto. Scegli un’immagine con meno testo." : "Testo incompleto: scegli un file più corto." } : {}) };
   } catch (error) {
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
-    if (processingDeadline !== undefined && performance.now() >= processingDeadline) return ask("Limite di elaborazione di 120 s raggiunto: scegli un file più corto.");
-    if (error instanceof MediaFileTooLargeError) return ask("File troppo grande per il limite di 25 MiB: scegline uno più corto.");
+    if (processingDeadline !== undefined && performance.now() >= processingDeadline) return timedOut();
+    if (error instanceof MediaFileTooLargeError) return ask(image ? smallerImage : "File troppo grande per il limite di 25 MiB: scegline uno più corto.");
     const reasons = {
       ammissione: "Ammissione del file non verificabile o file cambiato: scegli un normale audio nelle radici della sessione.",
       consenso: "Consenso non ottenuto o scaduto: torna alla persona per una nuova scelta.",
@@ -170,6 +226,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       copia: "Copia privata o identità del file non verificabile: scegli un altro audio o torna alla persona.",
       elaborazione: "Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.",
     };
+    if (image && phase !== "consenso") return ask("Immagine o elaborazione non verificabile. Scegli un’immagine del progetto o controlla Tesseract.");
     return ask(reasons[phase]);
   }
   finally {
@@ -180,6 +237,6 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       catch { return ask("Pulizia della copia privata non riuscita: chiedi assistenza alla persona."); }
     }
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
-    if (processingDeadline !== undefined && performance.now() >= processingDeadline) return ask("Limite di elaborazione di 120 s raggiunto: scegli un file più corto.");
+    if (processingDeadline !== undefined && performance.now() >= processingDeadline) return timedOut();
   }
 }

@@ -5,21 +5,24 @@ import { isWrappedUntrusted, stableUntrustedNonce, wrapUntrusted } from "../tool
 export const LOCAL_TRANSCRIPT_SOURCE = "a local audio transcription";
 
 const LABEL = "LOCAL TRANSCRIPT";
-const SEPARATOR = "\n\n" + untrustedContentNote(LOCAL_TRANSCRIPT_SOURCE) + "\n";
-const OPEN = SEPARATOR + `<<<UNTRUSTED ${LABEL} `;
+const IMAGE_SOURCE = "a local image text extraction";
+const separator = (source: string) => "\n\n" + untrustedContentNote(source) + "\n";
 
-/** Append only the already masked result returned by the human transcription command. */
-export function attachLocalTranscript(message: string, file: string, text: string): string {
-  const body = neutraliseControlMarkers(`File: ${JSON.stringify(file)}\n${text}`);
-  return message + SEPARATOR + wrapUntrusted(LABEL, body, stableUntrustedNonce(body));
+/** Only attach masked output from the human command. Keep the saved audio wire format. */
+export function attachLocalTranscript(message: string, file: string, text: string, kind: "audio" | "image" = "audio"): string {
+  const body = neutraliseControlMarkers("File: " + JSON.stringify(file) + "\n" + text);
+  const source = kind === "image" ? IMAGE_SOURCE : LOCAL_TRANSCRIPT_SOURCE;
+  return message + separator(source) + wrapUntrusted(LABEL, body, stableUntrustedNonce(body));
 }
 
-/**
- * Persisted user turns carry only their normal text. Authority consumers use
- * the typed part of a complete framed suffix, including after a session reload.
- */
-export function splitLocalTranscript(message: string): { typed: string; attachment: string } | null {
-  const at = message.lastIndexOf(OPEN);
-  if (at < 0 || !isWrappedUntrusted(message.slice(at + SEPARATOR.length), LABEL)) return null;
-  return { typed: message.slice(0, at), attachment: message.slice(at) };
+/** Recover typed authority and provenance from a complete framed suffix after reload. */
+export function splitLocalTranscript(message: string): { typed: string; attachment: string; source: string } | null {
+  for (const source of [LOCAL_TRANSCRIPT_SOURCE, IMAGE_SOURCE]) {
+    const prefix = separator(source);
+    const at = message.lastIndexOf(prefix + "<<<UNTRUSTED " + LABEL + " ");
+    if (at >= 0 && isWrappedUntrusted(message.slice(at + prefix.length), LABEL)) {
+      return { typed: message.slice(0, at), attachment: message.slice(at), source };
+    }
+  }
+  return null;
 }

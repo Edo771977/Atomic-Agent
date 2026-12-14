@@ -7,7 +7,7 @@ This fork (Edo771977/atomic-agent) starts from [AtomicBot-ai/atomic-agent](https
 
 For the merged state, switches, approvals and platform limits of LSP, Linux accessibility, scenario replay and local apps, see [local opt-in tools and host APIs](local-opt-in-tools.md). These APIs do not imply a model tool, recorder or app opening UI. The guide distinguishes the Linux-only isolated LSP lifecycle from legacy diagnostic read limits and does not describe open proposals as shipped.
 
-Local media-text is a [human-only opt-in terminal command](local-opt-in-tools.md#trascrivere-un-file-audio). The masked transcript starts in the open terminal chat. With `/media-text attach`, the person can include it as untrusted text in their next ordinary user message.
+Local media-text is a [human-only opt-in terminal command](local-opt-in-tools.md#trascrivere-un-file-audio). It transcribes audio and reads static PNG/JPEG text with installed Tesseract and local ita/eng data. OCR requires one file approval and has no download or provider path. The masked text starts in the open terminal chat. With `/media-text attach`, the person can include it as untrusted text in their next ordinary user message.
 
 Browser scenario replay now has a human-only [opt-in TUI consumer](local-opt-in-tools.md#browser-scenarios-in-the-tui), disabled by default. It reuses the owning session's turn lock, scope, egress, taint, cancellation and approvals; content trust never replaces browser approval. Private parameters have no saved defaults or history. Model tools, sidecar endpoints, recorder and screen steps remain absent from this consumer.
 

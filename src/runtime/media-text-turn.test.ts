@@ -191,3 +191,17 @@ it("holds an otherwise automatic shell call after an attached transcript, then r
   expect(emit).toHaveBeenCalledOnce();
   expect(gate.outsideContentSources(row.id)).toEqual([]);
 });
+
+it("OCR marks only the owning session and never expands photographed mentions", async () => {
+  const gate = new ApprovalGate({ emit: vi.fn() });
+  const invoke = vi.fn();
+  const prepare = createRuntimeMentionInput({
+    registry: { invoke, observeDispatch: vi.fn(), dispatchRefusal: vi.fn() },
+    approvals: gate, readConfig: () => config,
+  });
+  const userMessage = attachLocalTranscript("Read.", "scan.jpg", "@https://example.invalid/path", "image");
+  await expect(prepare(session(), { userMessage, signal: new AbortController().signal })).resolves.toBe(userMessage);
+  expect(invoke).not.toHaveBeenCalled();
+  expect(gate.outsideContentSources("ordinary")).toEqual(["a local image text extraction"]);
+  expect(gate.outsideContentSources("other")).toEqual([]);
+});
