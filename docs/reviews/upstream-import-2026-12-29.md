@@ -16,13 +16,17 @@ solo la voce del consumer media-text.
 
 Nella PR [#596](https://github.com/Edo771977/Atomic-Agent/pull/596),
 `/media-text attach` usa lo stesso namespace del comando audio. Il composer
-indica file e conteggio caratteri. `/media-text detach`, Esc, cambio chat,
-nuova chat, annullamento e uscita scartano l’allegato. L’invio inserisce il
-blocco delimitato come dato non fidato nel messaggio utente dopo i turni
-precedenti. La trascrizione già mascherata segue da quel momento le regole
-ordinarie della cronologia. Il testo allegato resta fuori dall’espansione
-delle menzioni, dalle radici di lettura e dal testo che informa le decisioni
-di approvazione. La voce Transcribe audio… precompila il composer. Il runtime
+indica file e conteggio caratteri accanto agli avvisi del composer.
+`/media-text detach`, Esc nel composer inattivo e vuoto, cambio chat, nuova
+chat, annullamento e uscita scartano l’allegato. L’invio inserisce il blocco
+delimitato come dato non fidato nel messaggio utente dopo i turni precedenti.
+La trascrizione già mascherata segue da quel momento le regole ordinarie
+della cronologia. Il runtime registra l’audio come fonte esterna per la
+revisione delle approvazioni e Fusion. Memoria, radici di lettura,
+espansione delle menzioni, richiesta originale di Fusion e guardia degli
+input usano le parole digitate. Il fumetto conserva il riepilogo delle
+menzioni e la freccia su richiama solo il testo digitato. La voce
+Transcribe audio… precompila il composer. Il runtime
 imposta il proprietario della cartella vuota della richiesta Windows con la
 stessa procedura che usa per lo staging.
 
@@ -33,9 +37,11 @@ stessa procedura che usa per lo staging.
 | Prefisso byte per byte | `keeps the identical hashed stable prefix with and without the submitted attachment` confronta buffer UTF-8 e SHA-256 con la stessa funzione hash dei pin di prompt. |
 | Un solo turno | `clears the composer attachment after exactly one message`. |
 | Scarto | `discards the pending attachment on %s`, sei casi per detach, cambio chat, nuova chat, abort, Esc e quit. |
-| Iniezione e approvazioni | `contains fake delimiters, role tokens and instruction text inside one untrusted block`, `gives names in the transcript no read scope or authority in current and later approval requests` e `expands a deliberately typed URL but leaves a URL spoken in the transcript inert`. Il testo digitato conserva l’accesso ordinario e il gate mantiene le stesse risposte. |
+| Iniezione e approvazioni | Le prove su delimitatori, radici e URL continuano a passare. Il gate reale, con inferenza simulata e `taintReview` attivo, chiede la revisione di una chiamata shell altrimenti automatica. Dopo il rifiuto, un nuovo turno senza allegato ripristina il percorso ordinario. |
+| Nomi e menzioni | Anna, presente solo nell’audio, e Beatrice, presente solo nel file menzionato insieme all’audio, restano senza conferma. Un nome digitato può ancora essere confermato. I test coprono il fumetto, la freccia su e il salvataggio delle radici anche dopo una riscrittura del turno. |
+| Richiesta e tastiera | Il prompt riconosce i turni visibili con menzione, allegato o entrambi, anche dopo un seguito breve, e conserva byte per byte il prefisso stabile. Esc chiude un menu o lascia la modalità inserimento di Vim e conserva l’audio. Sul composer inattivo e vuoto lo stacca. |
 | Maschera e niente salvataggi prima dell’invio | `keeps the mask and only emits the pending transcript as a transient chat line`, con sink simulati per sessione, memoria, trace e sidecar. Il consumer runtime ha anche la prova di mascheramento a monte. |
-| Persistenza all’invio | `serializes the submitted attachment like an ordinary user turn with the same text and no extra fields`, con la proiezione della sessione e salvataggio simulato. |
+| Persistenza all’invio | `serializes the attachment and the typed-only read-scope text`, con la proiezione della sessione e salvataggio simulato. Il turno conserva il blocco nel testo e le parole digitate in `namedPathsText`. |
 | Inventari e pin | `step-main-parity`, `step-format-admission`, `tool-contract-conformance`, `gated-tools-inventory` e intero `src/prompt`. |
 | Menu e Windows elevato | `prefills the audio command from the menu without reading a file` e `sets the current user as owner of the empty request directory under an elevated Windows token`. Quest’ultimo simula proprietario e I/O. |
 
@@ -53,6 +59,34 @@ a main. Titoli e messaggi dei nove fallimenti coincidono. La riproduzione
 minima, verificata su entrambi, è
 `npx vitest run src/tools/read-scope/state-secrets.test.ts`. I casi riguardano
 il riconoscimento di procfs e percorsi sintetici POSIX nelle fixture Windows.
+
+I tre file di regressione hanno superato 20 giri da 49 test. La prima
+esecuzione dei test prima delle modifiche ha riprodotto i difetti. I gate
+`lint`, `imports:check`, `typecheck:tests` e `docs:check` sono passati.
+Inventari e pin del catalogo sono invariati. Le due impronte delle chiamate
+TUI nell’inventario delle origini sono state aggiornate dopo la revisione
+dell’ingresso umano e del blocco audio. La prova ACL simulata passa su
+Linux e Windows con il separatore di `node:path`. `git merge-tree --write-tree`
+è pulito contro main e #597.
+
+Le dieci mutazioni isolate sono state tutte rilevate. I test falliscono
+togliendo la marcatura audio, marcando il messaggio normale, accettando
+nomi da tutto il testo, togliendo il blocco menzioni nell’ordine sbagliato,
+espandendo una menzione pronunciata, confrontando il turno espanso per
+`### request`, usando il turno espanso per il seguito di Fusion,
+perdendo lo snapshot delle radici, staccando l’audio prima della gestione
+del menu oppure nascondendo l’avviso del composer.
+
+La selezione richiesta sul commit pubblicato in Linux ha dato 13.786 test
+verdi, 3 fallimenti e 88 casi soggetti alle condizioni preesistenti. I tre
+fallimenti hanno gli stessi titoli e messaggi anche su main, in
+`scenario-store-admission.test.ts`, `skill-write-targets.test.ts` e
+`import-orchestrator.test.ts`. Su Windows, la selezione estesa ha riportato
+13.434 test verdi e 22 fallimenti. Il confronto con main riproduce i nove
+casi procfs e percorsi POSIX e i due errori di permesso sui symlink di
+`project-instructions.test.ts`. Il blocco mirato della trascrizione,
+dell’ACL simulata e dell’inventario delle origini ha superato 166 test sia
+su Linux sia su Windows.
 
 ## B. Immagini
 
@@ -84,7 +118,7 @@ di ciascuna PR è nella relativa scheda Checks.
 
 | Ordine proposto | PR e livello | Stato osservato |
 |---|---|---|
-| 1 | [#596](https://github.com/Edo771977/Atomic-Agent/pull/596) **[sicurezza]** | Head `dba0b83e972d`, 10 check riusciti e 7 in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875452), [TUI](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875487), [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49169875434). |
+| 1 | [#596](https://github.com/Edo771977/Atomic-Agent/pull/596) **[sicurezza]** | Head `d2f4d0091931`, snapshot del 14 dicembre 2026 alle 07:58 Europe/Rome. Check 12 riusciti, 5 in corso, 1 escluso dalle condizioni del workflow. [Test Linux](https://github.com/Edo771977/Atomic-Agent/actions/runs/49230593376/job/151453366555), [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/49230593376/job/151453366654). |
 | 2 | [#597](https://github.com/Edo771977/Atomic-Agent/pull/597) **[doc/test]** | Head iniziale `83b9d64118b7`, 10 check in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49170085583), [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/49170085650). |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), percorsi e preferiti cloud. Livello non dichiarato su GitHub. | Head `56ab053911ca`, 14 check riusciti e uno fallito. [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493). |
 
