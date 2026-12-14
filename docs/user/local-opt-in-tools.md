@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/user/
 
-This guide describes the source tree, updated on 13 December 2026.
+This guide describes the source tree, updated on 14 December 2026.
 An open pull request does not enable a feature in an installed build. Host APIs below require an embedding
 application to supply its live approval, scope, cancellation and ownership dependencies.
 
@@ -134,6 +134,14 @@ host autorizzati di Hugging Face. Non consulta i vincoli di progetto
 `allowedEgress` e non invia contenuti del progetto. Per usare un mirror
 `hfEndpoint` o `HF_ENDPOINT`, scarica e installa il modello manualmente, poi
 indica il percorso assoluto del file in `ATOMIC_AGENT_WHISPER_MODEL`.
+
+Per l’italiano e le altre lingue diverse dall’inglese, installa almeno
+`base` (148 MB), il modello predefinito. Il più piccolo, `tiny` (78 MB),
+può sbagliare anche frasi brevi. Tutti i modelli del
+[catalogo](../../src/tools/audio/whisper-models.ts) sono multilingue.
+Puoi anche scegliere `small` (488 MB), `medium` (1.534 MB) o
+`large-v3-turbo` (1.625 MB). Per gli ultimi due serve l’installazione
+manuale perché superano il limite di download di 512 MiB del comando.
 
 Servono whisper.cpp e, per i formati da convertire, ffmpeg già installati.
 I limiti sono 25 MiB per il file, 120 s complessivi di elaborazione e 16 KiB

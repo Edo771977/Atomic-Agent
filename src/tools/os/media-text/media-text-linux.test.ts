@@ -71,8 +71,27 @@ async function observe(run: (signal: AbortSignal) => Promise<unknown>, cancelAft
   }
 }
 
-it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("Linux speech and cancellation, round %i", async round => {
-  expect(process.env.ATOMIC_AGENT_WHISPER_MODEL).toBeTruthy();
+const italianModel = process.env.ATOMIC_AGENT_WHISPER_MODEL_IT?.trim();
+if (enabled && !italianModel) {
+  console.info("NON ESEGUITA la prova italiana: impostare ATOMIC_AGENT_WHISPER_MODEL_IT con un modello multilingue adeguato.");
+}
+
+const rounds = Array.from({ length: 20 }, (_, i) => i + 1);
+for (const { voice, phrase } of phrases) {
+  const italian = voice === "it";
+  it.runIf(enabled && (!italian || !!italianModel)).each(rounds)(
+    `Linux speech and cancellation, ${voice}, round %i`, async round => {
+      if (italian) vi.stubEnv("ATOMIC_AGENT_WHISPER_MODEL", italianModel);
+      try {
+        await checkSpeech(voice, phrase, round);
+      } finally {
+        if (italian) vi.unstubAllEnvs();
+      }
+    }, 120_000);
+}
+
+async function checkSpeech(voice: string, phrase: string, round: number) {
+  expect(process.env.ATOMIC_AGENT_WHISPER_MODEL?.trim()).toBeTruthy();
   const root = await mkdtemp(join(tmpdir(), "atomic-speech-"));
   const project = join(root, "project"), scratch = join(root, "private");
   const config = configs.loadConfig();
@@ -97,35 +116,33 @@ it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("Linux speec
       execution: { turnController: new TurnController() }, inference: {}, traces: {}, telemetry: {},
       state: prepareRuntimeTurnState(), lifecycle: { isShutdown: () => false }, logger: {},
     } as unknown as RuntimeTurnDependencies);
-    for (const { voice, phrase } of phrases) {
-      const file = voice + ".wav";
-      execFileSync("espeak-ng", ["-v", voice, "-s", "145", "-w", join(project, file), phrase]);
-      const run = (signal: AbortSignal) => service.runMediaText(row, file, signal);
-      const publish = vi.fn();
-      const timing = await observe(signal => run(signal).then(publish));
-      const result = publish.mock.calls[0]![0];
-      expect(result).toMatchObject({ status: "ok", mode: "locale", file, untrusted: true, incomplete: false });
-      const lines = result.text.split("\n");
-      expect(isWrappedUntrusted(lines.slice(1).join("\n"), "EXTERNAL CONTENT")).toBe(true);
-      const text = lines.slice(2, -1).join(" ");
-      const wer = wordErrorRate(phrase, text);
-      expect(await readdir(scratch)).toEqual([]);
-      expect(dispatchSlashCommand("/media-text attach").mediaTextAttachment).toBe("attach");
-      const message = attachLocalTranscript("Summarize.", result.file, result.text);
-      const split = splitLocalTranscript(message);
-      expect(split).toMatchObject({ typed: "Summarize.", source: "a local audio transcription" });
-      expect(split?.attachment).toContain(text);
-      await observe(signal => run(signal).then(publish), timing.elapsed / 2);
-      expect(await readdir(scratch)).toEqual([]);
-      expect(publish).toHaveBeenCalledTimes(1);
-      expect(store.save).not.toHaveBeenCalled();
-      expect(fetch).not.toHaveBeenCalled();
-      console.info("speech", JSON.stringify({ round, voice, wer, ms: timing.total }));
-      expect.soft(wer).toBeLessThanOrEqual(0.30);
-    }
+    const file = voice + ".wav";
+    execFileSync("espeak-ng", ["-v", voice, "-s", "145", "-w", join(project, file), phrase]);
+    const run = (signal: AbortSignal) => service.runMediaText(row, file, signal);
+    const publish = vi.fn();
+    const timing = await observe(signal => run(signal).then(publish));
+    const result = publish.mock.calls[0]![0];
+    expect(result).toMatchObject({ status: "ok", mode: "locale", file, untrusted: true, incomplete: false });
+    const lines = result.text.split("\n");
+    expect(isWrappedUntrusted(lines.slice(1).join("\n"), "EXTERNAL CONTENT")).toBe(true);
+    const text = lines.slice(2, -1).join(" ");
+    const wer = wordErrorRate(phrase, text);
+    expect(await readdir(scratch)).toEqual([]);
+    expect(dispatchSlashCommand("/media-text attach").mediaTextAttachment).toBe("attach");
+    const message = attachLocalTranscript("Summarize.", result.file, result.text);
+    const split = splitLocalTranscript(message);
+    expect(split).toMatchObject({ typed: "Summarize.", source: "a local audio transcription" });
+    expect(split?.attachment).toContain(text);
+    await observe(signal => run(signal).then(publish), timing.elapsed / 2);
+    expect(await readdir(scratch)).toEqual([]);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(store.save).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    console.info("speech", JSON.stringify({ round, voice, wer, ms: timing.total }));
+    expect.soft(wer).toBeLessThanOrEqual(0.30);
   } finally {
     fetch.mockRestore();
     live.mockRestore();
     await rm(root, { recursive: true, force: true });
   }
-}, 120_000);
+}
