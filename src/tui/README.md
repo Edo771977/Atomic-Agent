@@ -29,7 +29,9 @@ turn cancellation and approval UI. The menu prefills the composer with the
 command. The masked transcript is shown in the current chat. The slash
 namespace keeps attachment actions alongside transcription without a new
 key binding. `/media-text attach` puts a filename/count label in the composer.
-`/media-text detach` or Esc discards it. Changing chat, stopping or quitting
+`/media-text detach` or Esc in the idle, empty composer discards it. The
+attachment label shares the composer row with transient notices. Changing
+chat, stopping or quitting
 also drops it. The orchestrator holds the pending text in memory and emits
 only the composer label. Sending consumes it as part of one user message.
 [Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).

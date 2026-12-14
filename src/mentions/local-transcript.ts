@@ -1,9 +1,11 @@
-import { neutraliseControlMarkers } from "../../control-marker-guard.js";
-import { untrustedContentNote } from "../../untrusted-tool-output.js";
-import { isWrappedUntrusted, stableUntrustedNonce, wrapUntrusted } from "../../untrusted-text.js";
+import { neutraliseControlMarkers } from "../tools/control-marker-guard.js";
+import { untrustedContentNote } from "../tools/untrusted-tool-output.js";
+import { isWrappedUntrusted, stableUntrustedNonce, wrapUntrusted } from "../tools/untrusted-text.js";
+
+export const LOCAL_TRANSCRIPT_SOURCE = "a local audio transcription";
 
 const LABEL = "LOCAL TRANSCRIPT";
-const SEPARATOR = "\n\n" + untrustedContentNote("a local audio transcription") + "\n";
+const SEPARATOR = "\n\n" + untrustedContentNote(LOCAL_TRANSCRIPT_SOURCE) + "\n";
 const OPEN = SEPARATOR + `<<<UNTRUSTED ${LABEL} `;
 
 /** Append only the already masked result returned by the human transcription command. */

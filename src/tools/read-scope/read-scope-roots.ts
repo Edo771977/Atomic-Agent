@@ -1,5 +1,4 @@
-import { splitMentionedFiles } from "../../mentions/mention-block.js";
-import { splitLocalTranscript } from "../os/media-text/transcript-attachment.js";
+import { typedUserWords } from "../../mentions/mention-block.js";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
@@ -96,8 +95,7 @@ export function userNamedPaths(
   const found: string[] = [];
   for (const turn of turns) {
     if (turn.kind !== "user") continue;
-    const text = splitLocalTranscript(turn.text)?.typed ?? turn.text;
-    for (const path of pathsNamedIn(turn.namedPathsText ?? splitMentionedFiles(text)?.typed ?? text, options)) {
+    for (const path of pathsNamedIn(turn.namedPathsText ?? typedUserWords(turn.text), options)) {
       if (!found.includes(path)) found.push(path);
     }
   }

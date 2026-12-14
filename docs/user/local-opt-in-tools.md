@@ -142,7 +142,8 @@ di testo UTF-8. Puoi interrompere l’operazione dal terminale con Esc o Ctrl+C.
 Il riquadro di chat indica il file e mostra il testo mascherato come dato non
 fidato. Per allegarlo al prossimo messaggio, scrivi `/media-text attach`.
 Il composer mostra il nome del file e il numero di caratteri. Usa
-`/media-text detach` o Esc per rimuoverlo prima di inviare. Anche annullare,
+`/media-text detach` o Esc nel composer inattivo e vuoto per rimuoverlo
+prima di inviare. Anche annullare,
 cambiare chat, aprirne una nuova o uscire scarta l’allegato in attesa.
 
 Finché non invii il messaggio, il testo resta nella chat transitoria e

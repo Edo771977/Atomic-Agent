@@ -12,7 +12,7 @@ import { nameGroundingMarker } from "../memory/profile-name-keys.js";
 import type { SkillCatalogEntry } from "../prompt/stable-prefix.js";
 import { formatSkillCatalogOmittedNote } from "../skills/index.js";
 import type { AgentRuntime } from "../runtime/bootstrap.js";
-import { attachLocalTranscript } from "../tools/os/media-text/transcript-attachment.js";
+import { attachLocalTranscript } from "../mentions/local-transcript.js";
 import type { MediaTextAttachmentCommand } from "./commands/media-text-command.js";
 import { describeMemoryEmbeddingReconnect } from "./local-models/describe-memory-embedding-reconnect.js";
 import { startWorktreeSession, sweepIdleWorktrees } from "./session-worktree-start.js";

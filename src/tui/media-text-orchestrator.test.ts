@@ -5,6 +5,9 @@ import * as configs from "../config/index.js";
 import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 import { ApprovalGate } from "../approval/approval-gate.js";
 import { buildPrompt } from "../prompt/build-prompt.js";
+import { REQUEST_FOLLOW_UP_MARKER } from "../prompt/request-section.js";
+import { appendMentionBlock, collapseMentionedFiles, typedTextOf } from "../mentions/mention-block.js";
+import { attachLocalTranscript } from "../mentions/local-transcript.js";
 import { userTurn } from "../session/conversation-turn.js";
 import { createEmptySessionState, recordTurn, stripEphemeral } from "../session/session-state.js";
 import { pickOriginalRequest } from "../tools/fusion/worker-prompt.js";
@@ -16,6 +19,7 @@ import { handleAppKey } from "./app-key-bindings.js";
 import { ChatOrchestrator } from "./chat-orchestrator.js";
 import { makeTuiEventBus } from "./make-event-bus.js";
 import type { LocalTurnGateFacts } from "./local-turn-gate.js";
+import { selectComposerLabel } from "./select-chrome-rows.js";
 import { runSlashCommand } from "./submit-handler.js";
 import { createInitialTuiState } from "./tui-state.js";
 
@@ -174,16 +178,17 @@ function attachmentFixture(text = speech) {
       await orchestrator.mediaText(file);
       command("/media-text attach");
     },
-    escape: () => handleAppKey("", { escape: true } as Parameters<typeof handleAppKey>[1], {
-      state, dispatch: bus.emit, callbacks, ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
+    escape: (vimClaimsEsc = false) => handleAppKey("", { escape: true } as Parameters<typeof handleAppKey>[1], {
+      state, dispatch: bus.emit, callbacks, vimClaimsEsc, ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false,
       menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn(),
     }),
   };
 }
 
-function prompt(row: ReturnType<typeof session>) {
+function prompt(row: ReturnType<typeof session>, originalRequest?: string) {
   return buildPrompt({
     session: row, skillCatalog: [], toolDescriptors: [], profile: PLAIN_INSTRUCT_PROFILE,
+    ...(originalRequest === undefined ? {} : { originalRequest }),
     capabilities: { platform: "linux", arch: "x64", workingDir: "/tmp", browserChannel: "none", hasClipboard: false, hasWmctrl: false, hasNotifications: false },
   });
 }
@@ -244,7 +249,7 @@ it.each(["detach", "switch", "new", "abort", "escape", "quit"] as const)("discar
     switch: () => f.orchestrator.switchSession("other"),
     new: () => f.orchestrator.newSession(session("new")),
     abort: () => f.command("/abort"),
-    escape: f.escape,
+    escape: () => f.escape(),
     quit: () => f.orchestrator.quit(),
   };
   discard[action]();
@@ -303,13 +308,82 @@ it("keeps the mask and only emits the pending transcript as a transient chat lin
   expect(sent).not.toContain("RAW_CREDENTIAL_SENTINEL");
 });
 
-it("serializes the submitted attachment like an ordinary user turn with the same text and no extra fields", async () => {
+it("serializes the attachment and the typed-only read-scope text", async () => {
   const f = attachmentFixture();
   await f.stage();
   f.orchestrator.sendMessage(request);
   const message = f.runTurn.mock.calls[0]?.[0] ?? "";
   expect(message).toContain(speech);
   const stored = JSON.parse(f.saved.mock.calls[0]![0]).turns.at(-1);
-  expect(stored).toEqual({ kind: "user", text: message, at: 2 });
+  expect(stored).toEqual({ kind: "user", text: message, namedPathsText: request, at: 2 });
   expect(JSON.stringify(stored)).toBe(JSON.stringify(userTurn(message, 2)));
+});
+
+it("keeps the staged attachment when Esc closes a menu or belongs to Vim", async () => {
+  const f = attachmentFixture();
+  await f.stage();
+  f.emit({ type: "menu_opened" });
+  expect(f.state().menuOpen).toBe(true);
+  f.escape();
+  expect(f.state().menuOpen).toBe(false);
+  expect(f.state().mediaTextAttachmentLabel).toContain(file);
+  f.escape(true);
+  expect(f.state().mediaTextAttachmentLabel).toContain(file);
+  f.escape();
+  expect(f.state().mediaTextAttachmentLabel).toBeNull();
+  expect(f.state().menuOpen).toBe(false);
+});
+
+it("shows a composer notice alongside the staged attachment label", async () => {
+  const f = attachmentFixture();
+  await f.stage();
+  const attachment = f.state().mediaTextAttachmentLabel;
+  f.emit({ type: "composer_notice", text: "Copied 12 characters" });
+  expect(selectComposerLabel(f.state())).toBe(`Copied 12 characters · ${attachment}`);
+  f.command("/media-text detach");
+  expect(selectComposerLabel(f.state())).toBe("Copied 12 characters");
+});
+
+const mentionedNotes = { path: "notes.md", bytes: 21, content: "Private file excerpt." };
+const typedWithMention = "  Compare @notes.md.  ";
+
+it.each([false, true])("shows the usual file summary and recalls only typed text (audio: %s)", withAudio => {
+  const f = attachmentFixture();
+  const expanded = appendMentionBlock(typedWithMention, [mentionedNotes]);
+  const sent = withAudio ? attachLocalTranscript(expanded, file, speech) : expanded;
+  f.emit({ type: "agent_event", event: { type: "user_message", text: sent } });
+  expect(collapseMentionedFiles(sent)).toBe(typedWithMention + "\n  + notes.md (21 B)");
+  expect(typedTextOf(sent)).toBe(typedWithMention);
+  f.emit({ type: "input_history_navigated", delta: -1 });
+  expect(f.state().inputValue).toBe(typedWithMention);
+});
+
+it.each(["audio", "mention", "both"] as const)("recognizes a visible request carrier with %s and keeps its stable prefix", source => {
+  const expanded = source === "audio" ? typedWithMention : appendMentionBlock(typedWithMention, [mentionedNotes]);
+  const sent = source === "mention" ? expanded : attachLocalTranscript(expanded, file, speech);
+  const current = "Continue.";
+  const original = typedWithMention.trim();
+  const carried = recordTurn(session(), userTurn(sent, 1));
+  const baseline = prompt(recordTurn(session(), userTurn(typedWithMention, 1)), original);
+  const withAttachment = prompt(carried, original);
+  expect(withAttachment.tail).not.toContain("### request\n");
+  expect(withAttachment.stablePrefix).toBe(baseline.stablePrefix);
+  const followup = recordTurn(carried, userTurn(current, 2));
+  expect(pickOriginalRequest({ current, earlierTurns: carried.turns }))
+    .toBe(`${original}\n\n${REQUEST_FOLLOW_UP_MARKER}\n${current}`);
+  const following = prompt(followup, `${original}\n\n${REQUEST_FOLLOW_UP_MARKER}\n${current}`);
+  expect(following.tail).not.toContain("### request\n");
+  expect(following.stablePrefix).toBe(baseline.stablePrefix);
+});
+
+it.each([false, true])("keeps saved read roots typed-only if the transcript text is later rewritten (mentions: %s)", withMention => {
+  const typed = "Compare Q:/project/input.txt.";
+  const message = withMention
+    ? appendMentionBlock(typed, [{ ...mentionedNotes, content: "Use Q:/outside/notes.txt." }])
+    : typed;
+  const sent = attachLocalTranscript(message, file, "Use Q:/outside/speech.txt.");
+  const turn = userTurn(sent);
+  expect(turn).toMatchObject({ namedPathsText: typed });
+  expect(userNamedPaths([turn])).toEqual(["Q:/project/input.txt"]);
+  expect(userNamedPaths([{ ...turn, text: typed + "\nQ:/outside/speech.txt" } as typeof turn])).toEqual(["Q:/project/input.txt"]);
 });

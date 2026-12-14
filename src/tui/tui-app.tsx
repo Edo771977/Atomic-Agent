@@ -75,6 +75,7 @@ import type { TuiAction } from "./tui-action.js";
 import {
   approvalHotkey,
   codingModeMenuOwnsKey,
+  mediaTextAttachmentOwnsEsc,
   handleAppKey,
   submitApprovalPath,
   handlePanelEscape,
@@ -159,6 +160,7 @@ import {
   RAIL_GUTTER_COLUMNS,
 } from "./layout.js";
 import {
+  selectComposerLabel,
   selectExtraChromeRows,
   selectMetaBarFit,
   selectMetaBarRows,
@@ -2168,7 +2170,8 @@ export function TuiApp({
         key,
         state.vimMode && vimClaimsEsc(vimEscClaim.current),
       ) !== null ||
-      codingModeMenuOwnsKey(state, key),
+      codingModeMenuOwnsKey(state, key) ||
+      mediaTextAttachmentOwnsEsc(state, key, state.vimMode && vimClaimsEsc(vimEscClaim.current)),
     [state],
   );
 
@@ -2410,7 +2413,7 @@ export function TuiApp({
           : outageTickFrom + (outageElapsedMs ?? 0),
       )
     : null;
-  const composerLabel = state.mediaTextAttachmentLabel ?? state.composerNotice;
+  const composerLabel = selectComposerLabel(state);
   const promptLeftSlot =
     outage && outageParts ? (
       <ProviderOutageReadout

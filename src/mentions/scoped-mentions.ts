@@ -6,7 +6,7 @@ import { neutraliseControlMarkers } from "../tools/control-marker-guard.js";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { parseMentionKind } from "./mention-kinds.js";
 import { createMentionFileIndex, type MentionFileIndex } from "./file-index.js";
-import { appendMentionBlock, typedTextOf, type MentionedFile } from "./mention-block.js";
+import { appendMentionBlock, typedUserWords, type MentionedFile } from "./mention-block.js";
 
 export interface ScopedMentionOptions {
   /** Private host capabilities, recomputed per read; no caller payload selects these. */
@@ -129,7 +129,7 @@ export function createScopedMentions(options: ScopedMentionOptions) {
       } catch { return []; }
     },
     async expand(text: string, workingDir: string, signal: AbortSignal): Promise<string> {
-      text = typedTextOf(text);
+      text = typedUserWords(text);
       if (signal.aborted || text.length > 65536) return text;
       const tokens = [...text.matchAll(/(^|[\s([{"'`])@([^\s]+)/g)].slice(0, 32).map(match => match[2]!).filter(token => token.length <= 512);
       const files: MentionedFile[] = [], seen = new Set<string>();

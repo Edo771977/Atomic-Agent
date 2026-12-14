@@ -27,7 +27,8 @@ terminal. The text stays in the terminal until the person attaches and sends
 it in a user message. The ordinary turn stores that one message and projects
 it after the previous turns, with the transcript in the existing untrusted
 fence format. Mention expansion, read scope and approval request extraction
-use the typed portion and give the transcript no authority.
+use the typed portion. Preparing an attached transcript marks the turn as
+exposed to outside content for approval review and Fusion.
 [Activation](../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio).
 
 ## Entry points

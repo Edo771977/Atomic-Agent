@@ -11,6 +11,8 @@
  * saw), and the bubble shows the typed text plus one line per file.
  */
 
+import { splitLocalTranscript } from "./local-transcript.js";
+
 export const MENTION_BLOCK_OPEN = "<mentioned-files>";
 export const MENTION_BLOCK_CLOSE = "</mentioned-files>";
 const INTRO =
@@ -87,12 +89,21 @@ export function splitMentionedFiles(message: string): SplitMessage | null {
   return { typed: message.slice(0, at), files };
 }
 
-/** What the chat bubble shows: the typed text and a line per file. */
+/** An audio attachment follows any @mention block in a stored message. */
+function splitUserWords(message: string): SplitMessage {
+  const withoutAudio = splitLocalTranscript(message)?.typed ?? message;
+  return splitMentionedFiles(withoutAudio) ?? { typed: withoutAudio, files: [] };
+}
+
+/** The user's literal words, without any appended source content. */
+export function typedUserWords(message: string): string {
+  return splitUserWords(message).typed;
+}
+
+/** What the chat bubble shows: the typed text and a line per mentioned source. */
 export function collapseMentionedFiles(message: string): string {
-  const split = splitMentionedFiles(message);
-  if (!split) return message;
-  const lines = split.files.map((f) => `  + ${f}`);
-  return [split.typed, ...lines].join("\n");
+  const { typed, files } = splitUserWords(message);
+  return [typed, ...files.map((file) => `  + ${file}`)].join("\n");
 }
 
 /** Plain-text transports can echo generated follow-ups without carrying their origin.
@@ -103,5 +114,5 @@ export function literalRuntimeMessage(text: string): string {
 
 /** What input history recalls: just the typed text. */
 export function typedTextOf(message: string): string {
-  return splitMentionedFiles(message)?.typed ?? message;
+  return typedUserWords(message);
 }

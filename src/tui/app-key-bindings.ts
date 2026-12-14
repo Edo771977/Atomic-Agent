@@ -361,6 +361,18 @@ export function codingModeMenuOwnsKey(state: TuiState, key: Key): boolean {
   return key.upArrow || key.downArrow || key.return || key.escape;
 }
 
+/** Claims the Esc that would otherwise reach the idle, empty composer. */
+export function mediaTextAttachmentOwnsEsc(state: TuiState, key: Key, vimClaimsEsc?: boolean): boolean {
+  return key.escape && !vimClaimsEsc &&
+    state.mediaTextAttachmentLabel !== null &&
+    state.status === "idle" && !state.localOperation &&
+    state.uiMode === "chat" && state.chatFocus === "editor" &&
+    state.inputValue.length === 0 && state.chatScrollOffset === 0 &&
+    !state.slashPaletteOpen && !state.themePickerOpen &&
+    !state.sessionPickerOpen && !state.rewindPicker &&
+    !state.pendingApproval && !state.contextCompactions[state.session.sessionId ?? ""];
+}
+
 function abortMediaText(ctx: AppKeyContext): true {
   ctx.setCtrlCArmed(false);
   ctx.callbacks.onAbort();
@@ -374,9 +386,6 @@ export function handleAppKey(
   ctx: AppKeyContext,
 ): boolean {
   const { state, dispatch, callbacks, ctrlCArmed, setCtrlCArmed } = ctx;
-  if (state.mediaTextAttachmentLabel && key.escape) {
-    callbacks.onMediaTextAttachment?.("detach");
-  }
   // The right-click cut/copy/paste menu is dismissed by the next
   // keystroke, whatever it is — the way GUI menus behave. Esc is
   // consumed (its only meaning was "close this"); every other key falls
@@ -816,6 +825,10 @@ export function handleAppKey(
     }
     const next = cycleNavSlot(state, 1);
     applyNavSlot(dispatch, next);
+    return true;
+  }
+  if (mediaTextAttachmentOwnsEsc(state, key, ctx.vimClaimsEsc)) {
+    callbacks.onMediaTextAttachment?.("detach");
     return true;
   }
   return false;

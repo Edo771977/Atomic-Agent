@@ -1,3 +1,4 @@
+import { typedUserWords } from "../mentions/mention-block.js";
 import {
   isStoppedTurnMarker,
   type ConversationTurn,
@@ -168,7 +169,7 @@ export function requestInView(
   const carrier = requestCarrierText(request);
   if (carrier.length === 0) return true;
   return visibleTurns.some(
-    (turn) => turn.kind === "user" && turn.text.trim() === carrier,
+    (turn) => turn.kind === "user" && typedUserWords(turn.text).trim() === carrier,
   );
 }
 
