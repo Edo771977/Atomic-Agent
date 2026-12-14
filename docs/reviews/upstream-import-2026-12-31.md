@@ -112,9 +112,9 @@ trace, cronologia e log. Con i flag spenti gli 83 casi host sono inattivi.
 uccise. Rimozione della marcatura non fidata (7 fallimenti), mascheramento
 omesso (3), consenso immagini omesso (15), sola lingua inglese (12).
 
-### Versioni e SHA-256 eseguiti sull’host Linux
+### Versioni e SHA-256 rilevati sull’host Linux
 
-Build statica di [whisper.cpp v1.8.2](https://github.com/ggml-org/whisper.cpp/tree/4979e04f5dcaccb36057e059bbaed8a2f5288315)
+Compilazione di [whisper.cpp v1.8.2](https://github.com/ggml-org/whisper.cpp/tree/4979e04f5dcaccb36057e059bbaed8a2f5288315)
 dal commit `4979e04f5dcaccb36057e059bbaed8a2f5288315`, CMake Release,
 `BUILD_SHARED_LIBS=OFF`, target whisper-cli. Dipendenze JS da `npm ci`.
 Le impronte sotto sono dei file installati. Per i dati vocali è riportato
@@ -177,8 +177,32 @@ e [#598, secondo head](https://github.com/Edo771977/Atomic-Agent/actions/runs/49
 Il padre supera l’assert sul timeout e riceve codice 1 dal worker, che
 riporta `Premature close`. È escluso il timeout del padre in quei due log.
 I log non individuano quale estremità della pipe si chiuda per prima né
-l’eventuale errore iniziale del figlio. La causa resta aperta. Nessuna
-correzione, nessuna serie dopo una correzione, nessun retry o cambio di timeout.
+l’eventuale errore iniziale del figlio.
+
+**Eseguita in CI** la fixture sul primo head della #601. Il
+[job ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49364472338/job/151920239959)
+ha riprodotto `Premature close` nel caso richiesto dopo 6,202 s e nel
+caso delle esclusioni globali XDG. Il secondo caso usa un repository Git
+ordinario. I metadati separati non sono quindi necessari per osservare
+lo stesso messaggio. I quattro casi Git passano su x86_64 sia
+[normale](https://github.com/Edo771977/Atomic-Agent/actions/runs/49364472338/job/151920240009)
+sia [root](https://github.com/Edo771977/Atomic-Agent/actions/runs/49364472338/job/151920240260).
+
+**Eseguito** un conteggio retrospettivo dei primi 50 run restituiti
+dall’API di `sandbox-bubblewrap.yml` per `event=pull_request` e
+`status=completed`, alla rilevazione delle 19:50, con #601 in testa.
+Dal 10 al 14 dicembre, 50 SHA diversi. Per ciascun run è stato letto il
+log di `bubblewrap (arm64)` del tentativo 1, anche in presenza di rilanci.
+Il caso richiesto passa 45 volte e fallisce **5/50 (10%)**. In tutti
+e cinque i casi il nome completo nella sezione FAIL del worker è seguito
+da `Error: Premature close`. Oltre alla #601 e al primo head di #598,
+si vedano [11 dicembre](https://github.com/Edo771977/Atomic-Agent/actions/runs/48891290816/job/150358215364),
+[12 dicembre](https://github.com/Edo771977/Atomic-Agent/actions/runs/48948746730/job/150550680118)
+e [13 dicembre](https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761644).
+Un sesto job è fallito altrove. Il campione storico comprende la #601
+già descritta e non misura la frequenza su un singolo commit ARM64.
+La causa resta aperta. Nessuna correzione, nessuna serie dopo una
+correzione, nessun retry o cambio di timeout.
 
 ## B2. Costo W10.2
 
@@ -215,8 +239,16 @@ La normalizzazione del percorso radice sostituisce anche il valore letterale
 `/repo` nella fixture `src/tools/os/git/git-error-result.test.ts:167`.
 Nessuna modifica al registro del debito o alla quarantena.
 
+**Eseguiti** anche docs:check, git diff --check e git merge-tree --write-tree
+contro main. Nessun conflitto. Non ci sono coppie di PR della notte da
+confrontare. La verifica del ledger conta una sola riga diversa.
+
+**Eseguita** la lettura dei check GitHub il 14 dicembre 2026 tra le 19:47 e le 19:51
+ora di Roma, dopo il primo push. Il commit che registra questo stato
+avvia una nuova serie di controlli, visibile nella scheda della PR.
+
 | Ordine | PR e livello | Stato GitHub osservato |
 |---|---|---|
-| 1 | Notte 27 **[doc/test]** | Base main, unica PR della notte. |
+| 1 | [#601](https://github.com/Edo771977/Atomic-Agent/pull/601) **[doc/test]** | Head iniziale `fc398a9391ff`, 9 job riusciti, 5 in corso e ARM64 fallito. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49364472166) e [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49364472338). |
 | Fuori sequenza | [#600](https://github.com/Edo771977/Atomic-Agent/pull/600) **[sicurezza]** | `f4c746802247`, 14 job riusciti e [W10.2 skipped](https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030872) fallito. |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), livello non dichiarato | `56ab053911ca`, 14 job riusciti e [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) fallito. |
