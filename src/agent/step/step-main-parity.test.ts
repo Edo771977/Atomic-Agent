@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
@@ -229,6 +232,46 @@ describe("sixth review: parity outside the retained guarantees", () => {
   });
 });
 
+function assessCost(ratios: number[]) {
+  if (ratios.length !== 3 || ratios.some(r => !Number.isFinite(r) || r <= 0)) {
+    throw new Error("expected three positive W10.2 ratios");
+  }
+  const value = median(ratios);
+  return { ratios, median: value, passed: value <= 1.2, spikes: ratios.filter(r => r > 1.35) };
+}
+
+describe("independent process costs", () => {
+  it("allows equality and reports individual spikes", () => {
+    expect(assessCost([1.36, 1, 1.2])).toMatchObject({ median: 1.2, passed: true, spikes: [1.36] });
+  });
+  it("rejects a majority above the limit even with a fast outlier", () => {
+    expect(assessCost([1.201, 1.35, 0.8])).toMatchObject({ median: 1.201, passed: false, spikes: [] });
+  });
+  it("rejects incomplete or invalid measurements", () => {
+    expect(() => assessCost([1, 1])).toThrow();
+    expect(() => assessCost([1, NaN, 1])).toThrow();
+  });
+});
+
+// Each child runs just one case in a fresh process. Keep Vitest output for diagnosis,
+// but require exactly one matching budget record and a successful child exit.
+async function measureCase(bytes: number, path: Path, label: string) {
+  const vitest = fileURLToPath(new URL("../../../node_modules/vitest/vitest.mjs", import.meta.url));
+  const filter = `complete-step cost relative to main .*\\b${bytes / 1024} KiB ${path}: .*${label}`;
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    vitest, "run", "src/agent/step/step-main-parity.test.ts", "-t", filter, "--no-color", "--reporter=default",
+  ], {
+    windowsHide: true,
+    env: { ...process.env, ATOMIC_AGENT_W102_SAMPLE: "1", ATOMIC_AGENT_STATE_DIR: "" },
+  });
+  const records = stdout.split(/\r?\n/).filter(line => line.includes("main-relative-step-budget "));
+  if (records.length !== 1) throw new Error(`Expected one cost record, got ${stdout}`);
+  const record = JSON.parse(records[0]!.split("main-relative-step-budget ")[1]!);
+  expect(record).toMatchObject({ bytes, path, label });
+  console.info("main-relative-step-budget", JSON.stringify(record));
+  return record.ratio as number;
+}
+
 // Every PR/main push runs this entire matrix across three required transport jobs.
 // Keep the ordinary functional suite within its own job deadline.
 const costPath = process.env.ATOMIC_AGENT_W102_COST_PATH;
@@ -241,6 +284,17 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
     { label: "long name", unit: "a." }, { label: "think openers", unit: "<think>" },
   ];
   for (const bytes of [65_536, 262_144, 1_048_576]) for (const path of paths.filter(path => costPath === undefined || path === costPath)) it.each(forms)(`${bytes / 1024} KiB ${path}: $label`, async ({ unit, label }) => {
+    if (process.env.ATOMIC_AGENT_W102_SAMPLE !== "1") {
+      const results = await Promise.allSettled(Array.from({ length: 3 }, () => measureCase(bytes, path, label)));
+      const decision = assessCost(results.map(result => {
+        if (result.status === "rejected") throw result.reason;
+        return result.value;
+      }));
+      console.info("W10.2", JSON.stringify({ bytes, path, label, ...decision }));
+      for (const spike of decision.spikes) console.warn(`::warning::W10.2 ${bytes / 1024} KiB ${path} ${label} ratio ${spike} > 1.35`);
+      expect(decision.passed).toBe(true);
+      return;
+    }
     const repeated = unit.repeat(Math.ceil(bytes / unit.length)).slice(0, bytes);
     const text = label === "long name" ? JSON.stringify({ tool: repeated, args: {} }) : repeated;
     const qwen = label === "think openers";
@@ -268,7 +322,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
       console.info("main-relative-step-budget", JSON.stringify({ bytes, path, label,
         mainMs: sampled.mainMs, branchMs: sampled.branchMs, ratio: sampled.ratio,
         pairRatios: sampled.pairs.map(p => p.branch / p.main), samples: sampled.pairs.length }));
-      expect(sampled.ratio).toBeLessThanOrEqual(1.2);
+      expect(sampled.ratio).toBeGreaterThan(0);
     } finally { reference.dispose(); candidateFixture.dispose(); }
   // Three paired five-minute observations can exceed the old per-case 30 minutes.
   // The transport job retains its existing hard 60-minute ceiling.
