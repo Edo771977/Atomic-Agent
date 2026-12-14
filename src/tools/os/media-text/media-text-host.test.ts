@@ -1,7 +1,8 @@
 /** Every real filesystem/process/network test is opt-in. No personal recordings. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, type ChildProcess } from "node:child_process";
+import { channel } from "node:diagnostics_channel";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, lstat, realpath, symlink, utimes } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -224,6 +225,42 @@ it.runIf(e2e)("20 native turns through /media-text with installed ffmpeg and whi
 }, 120_000);
 
 const times: number[] = [];
+// Extra Linux matrix only. Select the installed language set outside the test.
+const expectedLanguages = process.env.ATOMIC_AGENT_MEDIA_TEXT_OCR_LANGUAGES;
+function observeRecognition<T>(run: (signal: AbortSignal) => Promise<T>): Promise<{result: T; duration: number}>;
+function observeRecognition<T>(run: (signal: AbortSignal) => Promise<T>, delay: number): Promise<undefined>;
+async function observeRecognition<T>(run: (signal: AbortSignal) => Promise<T>, delay?: number) {
+  const controller = new AbortController();
+  const events = channel("child_process");
+  let engine: ChildProcess | undefined, timer: ReturnType<typeof setTimeout> | undefined, duration = 0;
+  const listener = (event: unknown) => {
+    const child = (event as { process: ChildProcess }).process;
+    child.once("spawn", () => {
+      if (!child.spawnargs.includes("stdout") || !child.spawnargs.includes("-l")) return;
+      engine = child;
+      const start = performance.now();
+      child.once("close", () => { duration = performance.now() - start; });
+      if (delay !== undefined) timer = setTimeout(() => controller.abort(), delay);
+    });
+  };
+  events.subscribe(listener);
+  try {
+    const pending = run(controller.signal);
+    if (delay === undefined) {
+      const result = await pending;
+      expect(duration).toBeGreaterThan(0);
+      return { result, duration };
+    }
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(engine?.signalCode).toBe("SIGKILL");
+    expect(() => process.kill(engine!.pid!, 0)).toThrow(/ESRCH/);
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+    events.unsubscribe(listener);
+  }
+}
+
 it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synthetic PNG and JPEG, round %i", { timeout: 30_000 }, async (round, context) => {
   const { resolveTesseract } = await import("../../../runtime/media-text-consumer.js");
   const f = await fixture();
@@ -267,13 +304,24 @@ it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synt
       }
       await writeFile(join(f.project, file), data);
       const start = performance.now();
-      const result = await service.runMediaText(row, file, new AbortController().signal);
+      const run = (signal: AbortSignal) => service.runMediaText(row, file, signal);
+      const cancel = process.platform === "linux" && expectedLanguages && ext === "jpeg";
+      const { result, duration } = cancel ? await observeRecognition(run)
+        : { result: await run(new AbortController().signal), duration: 0 };
       const elapsed = performance.now() - start;
       expect(result, result.reason).toMatchObject({ status: "ok", file, untrusted: true, image: { width: 1200, height: 320 } });
       const actual = result.text!.split("\n").slice(2, -1).join(" ").trim().toLowerCase().replace(/\s+/g, " ");
       expect(actual).toBe(expected);
       times.push(elapsed);
       expect(await readdir(f.scratch)).toEqual([]);
+      if (process.platform === "linux" && expectedLanguages) {
+        expect(result.image?.languages).toBe(expectedLanguages);
+        expect(residualProcesses(f.scratch)).toBe(0);
+        if (cancel) {
+          await observeRecognition(run, duration / 2);
+          expect(await readdir(f.scratch)).toEqual([]);
+        }
+      }
     }
     expect(residualProcesses(f.scratch)).toBe(0);
     expect(store.save).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
