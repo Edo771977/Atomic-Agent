@@ -44,7 +44,7 @@ vi.mock("node:fs/promises", async () => {
     open: vi.fn(async (p: string) => { fake.opened(p); const e = entry(p); return {
       stat: async () => info(e), close: async () => { fake.closed(p); },
       read: async (b: Buffer, offset: number, length: number, position: number) => {
-        fake.reads(p); fake.onRead?.(); return { bytesRead: e.bytes.copy(b, offset, position, position + length) };
+        fake.reads(p, b); fake.onRead?.(); return { bytesRead: e.bytes.copy(b, offset, position, position + length) };
       } }; }),
     mkdtemp: vi.fn(async (prefix: string) => { const p = prefix + "random"; fake.files.set(key(p), { bytes: Buffer.alloc(0), ino: 900n, kind: "dir", mtimeNs: 1n }); return p; }),
     writeFile: vi.fn(async (p: string, b: Buffer) => { fake.copied(p, Buffer.from(b)); fake.files.set(key(p), { bytes: Buffer.from(b), ino: 901n, mtimeNs: 1n }); }),
@@ -441,7 +441,15 @@ describe("OCR simulated", () => {
   });
   it("missing Tesseract", async () => {
     deps.resolveTesseract = () => null;
-    expect((await call("scan.png")).reason).toMatch(/installa.*Tesseract/i);
+    expect(await call("scan.png")).toMatchObject({ status: "ask-human", reason: expect.stringMatching(/installa.*Tesseract/i) });
+    expect(prompts).toEqual([]);
+    expect(fake.opened).not.toHaveBeenCalled();
+    expect(fake.run).not.toHaveBeenCalled();
+  });
+  it("non-media files offer both audio and images", async () => {
+    expect((await call("note.txt")).reason).toMatch(/audio.*PNG.*JPEG/i);
+    expect(prompts).toEqual([]);
+    expect(fake.opened).not.toHaveBeenCalled();
     expect(fake.run).not.toHaveBeenCalled();
   });
   it("missing languages", async () => {
@@ -455,15 +463,53 @@ describe("OCR simulated", () => {
   });
   it.each([
     ["fake", Buffer.from("not PNG")], ["wrong signature", jpeg()], ["truncated", png().subarray(0, 30)],
-    ["animation", png(1, 1, chunk("acTL", Buffer.alloc(8)))], ["multi", Buffer.concat([png(), png()])],
+    ["animation", png(1, 1, chunk("acTL", Buffer.alloc(8)))],
     ["20 MP", png(5000, 4001)], ["side", png(8193, 10)], ["zero", png(0, 10)],
-    ["jpeg side", jpeg(10, 8193)], ["jpeg MP", jpeg(5000, 4001)], ["jpeg multi", Buffer.concat([jpeg(), jpeg()])],
+    ["jpeg side", jpeg(10, 8193)], ["jpeg MP", jpeg(5000, 4001)],
+    ["animation with trailer", Buffer.concat([png(1, 1, chunk("acTL", Buffer.alloc(8))), Buffer.from("tail")])],
+    ["bad IEND CRC", Buffer.concat([png().subarray(0, -1), Buffer.from([0])])],
+    ["jpeg duplicate SOF", Buffer.concat([jpeg().subarray(0, 15), jpeg().subarray(2)])],
+    ["jpeg missing EOI", jpeg().subarray(0, -2)],
+    ["jpeg early EOI", Buffer.concat([jpeg().subarray(0, 15), jpeg().subarray(-2)])],
     ["jpeg broken", jpeg().subarray(0, 11)], ["jpeg wrong", png()],
-  ] as const)("rejects %s before engine lookup", async (label, data) => {
+  ] as const)("rejects %s before engine execution", async (label, data) => {
     const path = label.startsWith("jpeg") ? "scan.jpg" : "scan.png";
     put(join(root, path), data);
     expect(await call(path)).toMatchObject({ status: "ask-human", reason: expect.stringMatching(/immagine|formato/i) });
-    expect(deps.resolveTesseract).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
+    expect(deps.resolveTesseract).toHaveBeenCalledOnce();
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(fake.copied).not.toHaveBeenCalled();
+    expect(fake.reads.mock.calls[0]![1]).toEqual(Buffer.alloc(data.length));
+  });
+  // An EOI inside a length-delimited APP2 payload must not cut the primary image short.
+  const mpf = Buffer.concat([jpeg().subarray(0, 2), Buffer.from("ffe200084d504600ffd9", "hex"), jpeg().subarray(2)]);
+  it.each([
+    ["Samsung", "jpg", jpeg(), Buffer.from("SEFH metadata SEFT")],
+    ["Ultra HDR", "jpg", mpf, jpeg(40, 30)],
+    ["Motion Photo", "jpg", jpeg(), Buffer.from("000000106674797069736f6d00000000", "hex")],
+    ["jpeg multi", "jpg", jpeg(), jpeg()],
+    ["jpeg padding", "jpg", jpeg(), Buffer.alloc(16)],
+    ["PNG trailer", "png", png(), Buffer.from("tail")],
+    ["multi", "png", png(), png()],
+  ] as const)("copies only the primary image for %s", async (_label, ext, primary, tail) => {
+    const path = "photo." + ext;
+    const source = Buffer.concat([primary, tail]);
+    put(join(root, path), source);
+    const result = await call(path);
+    expect(result.status).toBe("ok");
+    expect(result.image).toEqual({ width: 800, height: 600, languages: "ita+eng" });
+    expect(prompts[0]!.preview).toContain(source.length + " byte");
+    expect(fake.copied).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("input." + ext), primary);
+    expect(fake.run.mock.calls[1]![1][0]).toBe(fake.copied.mock.calls[0]![0]);
+    expect(fake.reads.mock.calls[0]![1]).toEqual(Buffer.alloc(source.length));
+  });
+  it("counts the trailer toward the 10 MiB limit", async () => {
+    const primary = jpeg();
+    put(join(root, "photo.jpg"), Buffer.concat([primary, Buffer.alloc(10 * 1024 * 1024 + 1 - primary.length)]));
+    expect((await call("photo.jpg")).reason).toContain("10 MiB");
+    expect(prompts).toEqual([]);
+    expect(fake.opened).not.toHaveBeenCalled();
+    expect(fake.run).not.toHaveBeenCalled();
   });
   it.each([[5000, 4000], [8192, 1], [1, 8192]])("accepts exact dimension limits %i × %i", async (w, h) => {
     put(join(root, "scan.png"), png(w, h));

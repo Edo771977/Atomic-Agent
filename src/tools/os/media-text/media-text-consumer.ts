@@ -11,7 +11,7 @@ import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
-import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage, unsupportedImage } from "./media-text-image.js";
+import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage } from "./media-text-image.js";
 import { mediaKindForPath } from "./media-text.js";
 
 type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIndex">;
@@ -99,8 +99,10 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     if (typeof path !== "string" || !path || path.length > 32768 || isAbsolute(path) || win32.isAbsolute(path) || /[\x00-\x1f]/.test(path) ||
         (process.platform === "win32" && (path.includes(":") || path.split(/[\\/]/).some(part => part !== "." && part !== ".." && /[. ]$/.test(part))))) return ask();
     const kind = mediaKindForPath(path);
-    if (!image && kind !== "audio") return ask(unsupportedImage);
-    if (image && !deps.resolveTesseract) return ask(installOcr);
+    if (!image && kind !== "audio") return ask("Formato non ancora supportato. Scegli un file audio supportato o un’immagine PNG o JPEG statica.");
+    // Metadata only. Even the read guard can prompt, so check availability first.
+    const binary = image ? deps.resolveTesseract?.() : undefined;
+    if (image && (!binary || !isAbsolute(binary))) return ask(installOcr);
     const name = resolve(ctx.workingDir, path);
     const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
@@ -160,17 +162,20 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const signal = AbortSignal.any([ctx.signal, deadline.signal]), processing = { ...ctx, signal };
     const checkProcessing = (): void => { if (performance.now() >= processingDeadline!) deadline.abort(); signal.throwIfAborted(); };
     phase = "copia";
-    const bytes = await readMediaDescriptor(pin, processing, deps); checkProcessing();
-    const dimensions = image ? inspectImage(bytes, ext) : undefined;
-    if (typeof dimensions === "string") return ask(dimensions);
-    const copy = join(folder, `input${extname(path).toLowerCase()}`);
-    await writeFile(copy, bytes, { flag: "wx", mode: 0o600, signal });
-    bytes.fill(0); checkProcessing();
+    const copy = join(folder, `input${ext}`);
+    const bytes = await readMediaDescriptor(pin, processing, deps);
+    let dimensions: ReturnType<typeof inspectImage> | undefined;
+    try {
+      checkProcessing();
+      dimensions = image ? inspectImage(bytes, ext) : undefined;
+      if (typeof dimensions === "string") return ask(dimensions);
+      const input = dimensions ? bytes.subarray(0, dimensions.end) : bytes;
+      await writeFile(copy, input, { flag: "wx", mode: 0o600, signal });
+    } finally { bytes.fill(0); }
+    checkProcessing();
     phase = "elaborazione";
     let stdout: string, info: MediaTextConsumerResult["image"];
-    if (dimensions) {
-      const binary = deps.resolveTesseract?.();
-      if (!binary || !isAbsolute(binary)) return ask(installOcr);
+    if (dimensions && binary) {
       const run = async (args: string[]) => {
         checkProcessing();
         const result = await runMediaProcess(binary, args, {
@@ -186,7 +191,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       if (inventory.code !== 0 || !languages) return ask(installOcr);
       const result = await run([copy, "stdout", "-l", languages]);
       if (result.code !== 0 || !result.stdout.trim()) return ask("Testo non verificabile. Scegli un’immagine più nitida o reinstalla i dati ita e eng di Tesseract.");
-      info = { ...dimensions, languages };
+      info = { width: dimensions.width, height: dimensions.height, languages };
       stdout = result.stdout;
     } else {
       if (!binaries?.whisper || modelPath === undefined) return ask();

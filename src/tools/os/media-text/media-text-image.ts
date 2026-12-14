@@ -7,17 +7,18 @@ export const smallerImage = "Scegli un’immagine più piccola (10 MiB, 20 megap
 export const installOcr = "Installa manualmente Tesseract con i dati ita o eng e riprova.";
 
 type Dimensions = { width: number; height: number };
+type PrimaryImage = Dimensions & { end: number };
 const signature = Buffer.from("89504e470d0a1a0a", "hex");
 
 /** Walk container boundaries, without inflating pixel data or trusting a suffix. */
-export function inspectImage(bytes: Buffer, ext: string): Dimensions | string {
+export function inspectImage(bytes: Buffer, ext: string): PrimaryImage | string {
   const size = ext === ".png" ? pngSize(bytes) : jpegSize(bytes);
   if (!size || !size.width || !size.height) return unsupportedImage;
   if (size.width > 8192 || size.height > 8192 || size.width * size.height > 20_000_000) return smallerImage;
   return size;
 }
 
-function pngSize(b: Buffer): Dimensions | undefined {
+function pngSize(b: Buffer): PrimaryImage | undefined {
   if (!b.subarray(0, 8).equals(signature)) return;
   let dimensions: Dimensions | undefined, pixels = false;
   for (let at = 8; at + 12 <= b.length;) {
@@ -32,14 +33,14 @@ function pngSize(b: Buffer): Dimensions | undefined {
       dimensions = { width: b.readUInt32BE(at + 8), height: b.readUInt32BE(at + 12) };
     } else if (!dimensions || ["acTL", "fcTL", "fdAT"].includes(type)) return;
     else if (type === "IDAT" && length) pixels = true;
-    else if (type === "IEND") return pixels && !length && end + 4 === b.length ? dimensions : undefined;
+    else if (type === "IEND") return pixels && !length ? { ...dimensions, end: end + 4 } : undefined;
     at = end + 4;
   }
 }
 
 // Skip APP/EXIF by length and entropy data by marker. Progressive scans may
-// repeat SOS, never SOF. Reject MPO, deferred heights and concatenated images.
-function jpegSize(b: Buffer): Dimensions | undefined {
+// repeat SOS, never SOF. Only a top-level EOI after SOS ends the primary image.
+function jpegSize(b: Buffer): PrimaryImage | undefined {
   if (b[0] !== 0xff || b[1] !== 0xd8) return;
   let dimensions: Dimensions | undefined, scan = false, started = false;
   for (let at = 2; at < b.length;) {
@@ -51,11 +52,10 @@ function jpegSize(b: Buffer): Dimensions | undefined {
     while (b[at] === 0xff) at++;
     const marker = b[at++]!;
     if (scan && (marker === 0 || (marker >= 0xd0 && marker <= 0xd7))) continue;
-    if (marker === 0xd9) return started && at === b.length ? dimensions : undefined;
+    if (marker === 0xd9) return started && dimensions ? { ...dimensions, end: at } : undefined;
     if (marker < 0xc0 || (marker >= 0xd0 && marker <= 0xd8) || marker === 0xdc || at + 2 > b.length) return;
     const length = b.readUInt16BE(at);
     if (length < 2 || at + length > b.length) return;
-    if (marker === 0xe2 && b.toString("latin1", at + 2, at + 6) === "MPF\0") return;
     if (marker < 0xd0 && marker !== 0xc4 && marker !== 0xcc) {
       if (dimensions || ![0xc0, 0xc1, 0xc2].includes(marker) || length < 11 ||
           b[at + 2] !== 8 || length !== 8 + 3 * b[at + 7]!) return;

@@ -17,16 +17,19 @@ import type { KnownSecret } from "../error-reporting/secret-detector.js";
 import { mediaTextDirectories, removeOldMediaModelStages } from "./media-text-directories.js";
 
 /** Read-only discovery. Never execute PATH entries relative to the project,
- * a project-owned binary, a Windows command wrapper or a UNC candidate. */
-export function resolveTesseract(project: string): string | null {
-  const root = realpathSync.native(project);
+ * a project or agent state binary, a Windows command wrapper or a UNC candidate. */
+export function resolveTesseract(project: string, stateDir: string): string | null {
+  const excluded = [project, stateDir, realpathSync.native(project), realpathSync.native(stateDir)];
+  const blocked = (path: string) => excluded.some(root => insideMediaRoot(root, path));
   const local = (path: string) => process.platform === "win32" ? /^[a-z]:[\\/]/i.test(path) : isAbsolute(path);
   const name = process.platform === "win32" ? "tesseract.exe" : "tesseract";
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-    if (!local(dir) || insideMediaRoot(project, dir)) continue;
+    if (!local(dir) || blocked(dir)) continue;
     try {
-      const binary = realpathSync.native(join(dir, name));
-      if (!local(binary) || insideMediaRoot(root, binary) || !statSync(binary).isFile()) continue;
+      const directory = realpathSync.native(dir);
+      if (!local(directory) || blocked(directory)) continue;
+      const binary = realpathSync.native(join(directory, name));
+      if (!local(binary) || blocked(binary) || !statSync(binary).isFile()) continue;
       accessSync(binary, constants.X_OK);
       return binary;
     } catch { /* Continue with the next installed candidate. */ }
@@ -70,7 +73,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
           privateTemp: { path: deps.stateDir, prepare: directories.prepare, verify: directories.verify },
           prepareDownload: directories.prepareDownload,
           resolveModel: () => resolveWhisperModel(deps.localModelsDataDir, undefined),
-          resolveTesseract: () => resolveTesseract(ctx.workingDir),
+          resolveTesseract: () => resolveTesseract(ctx.workingDir, deps.stateDir),
           resolveBinaries: () => {
             const whisper = resolveWhisperBinary({}, managedWhisperBinary(deps.localModelsDataDir));
             const ffmpeg = resolveFfmpegBinary();

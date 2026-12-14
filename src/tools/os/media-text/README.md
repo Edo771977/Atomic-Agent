@@ -17,11 +17,18 @@ deadline and language selection rule. Denial or cancellation at that prompt
 must cause zero content reads and zero engine invocations. Exact resolution
 and language availability therefore appear with the result, after consent.
 
-The compressed limit is 10 MiB. [Header checks](media-text-image.ts) walk
-PNG chunks and JPEG markers on the verified descriptor bytes. They reject
-animation, multiple images and dimensions over 8192 per side or 20 million
-pixels before lookup. Pixel decoding belongs to Tesseract. No implicit resize.
-The runtime searches absolute PATH directories outside the project. It calls
+The 10 MiB limit applies to the whole file, including trailers. After consent,
+[header checks](media-text-image.ts) walk PNG chunks and JPEG markers on the
+verified descriptor bytes. APNG, duplicate JPEG frame headers and dimensions
+over 8192 per side or 20 million pixels are rejected before execution. The
+private copy ends at the validated IEND CRC or the first top-level EOI after
+scan start. APP2 MPF stays in the JPEG. Secondary images, video and padding
+after the primary image stay out of the copy. Tesseract decodes the pixels
+without implicit resizing.
+
+Before asking for consent the runtime checks only executable metadata in
+absolute PATH directories outside the project and the agent state directory.
+A missing executable returns immediately. After consent the runtime calls
 the installed executable with separate arguments in the private directory,
 with a minimal environment, no user configuration files and no model access
 through the audio path. The language inventory and recognition share one
@@ -148,6 +155,8 @@ in-memory approval-gate behavior. Native tests run only with explicit flags:
 The [terminal command](../../../../docs/user/local-opt-in-tools.md#trascrivere-un-file-audio)
 uses an ephemeral chat result. With ATOMIC_AGENT_MEDIA_TEXT_E2E=1 the OCR
 host cases generate synthetic Italian and English PNG/JPEG pairs for 20 rounds.
+The first three JPEGs exercise a Samsung-style trailer, APP2 MPF with a
+second JPEG, and a simulated MP4 trailer, respectively.
 They require exact text after case and whitespace normalization, check cleanup
 and report nearest-rank p50 and p95 over 40 runtime calls. Missing Tesseract
 is reported as not executed.

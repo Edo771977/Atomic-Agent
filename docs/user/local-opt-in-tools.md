@@ -158,15 +158,22 @@ Con la stessa opzione **tools.mediaText.enabled**, disattivata di default,
 scrivi per esempio **/media-text "scansioni/nota città.png"**. Valgono gli
 stessi controlli sulla cartella di progetto e sui file protetti dell’audio.
 
-Sono ammessi PNG e JPEG statici (.png, .jpg, .jpeg) a immagine singola.
+Per PNG e JPEG (.png, .jpg, .jpeg) il comando legge solo l’immagine
+principale statica. Nelle foto da telefono, i dati Samsung, l’immagine
+ausiliaria Ultra HDR e il video di una Motion Photo che seguono la foto
+restano fuori dalla copia. Il limite di 10 MiB vale per il file intero.
 Per PDF, TIFF, GIF, WebP, SVG, HEIC, animazioni o documenti multipagina,
 esporta manualmente una sola pagina in PNG o JPEG. Cambiare l’estensione
-non basta. I limiti sono 10 MiB sul disco, 20 milioni di pixel, 8.192 pixel
+non basta. Gli altri limiti sono 20 milioni di pixel, 8.192 pixel
 per lato, 30 secondi e 16 KiB UTF-8 compresa la cornice. Se serve, scegli
 un’immagine più piccola. Il comando non la ridimensiona. Un risultato
-incompleto mostra solo righe intere e non si può allegare.
+incompleto mostra solo righe intere e non si può allegare. Le pagine molto
+dense possono superare i 30 secondi anche entro i limiti di dimensione.
+In quel caso ritaglia una porzione della pagina e riprova.
 
-Installa a mano Tesseract e i dati per italiano e inglese. Su Debian o
+Installa a mano Tesseract e i dati per italiano e inglese. Le versioni
+3.x e il wrapper Snap (`/snap/bin/tesseract`) non sono supportati.
+Su Linux installa il pacchetto di sistema. Su Debian o
 Ubuntu puoi usare **sudo apt install tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng**.
 Su Windows scegli i dati italiano e inglese durante l’installazione,
 aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
@@ -176,7 +183,9 @@ standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
 nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
 disponibile. Se mancano entrambe, chiede di installarle e riprovare.
 
-L’unica conferma vale per quel file e quella richiesta. Mostra il percorso
+Prima di chiedere conferma, il comando cerca Tesseract nel PATH escludendo
+le cartelle del progetto e dello stato dell’agente. Se manca, ti invita
+a installarlo. L’unica conferma vale per quel file e quella richiesta. Mostra il percorso
 relativo, i byte, i limiti e il criterio linguistico. Solo dopo il tuo sì
 il comando legge l’intestazione e interroga Tesseract. Nel risultato puoi
 controllare la risoluzione e le lingue effettive. Esc o Ctrl+C interrompono

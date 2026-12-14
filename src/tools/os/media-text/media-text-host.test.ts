@@ -224,10 +224,10 @@ it.runIf(e2e)("20 native turns through /media-text with installed ffmpeg and whi
 }, 120_000);
 
 const times: number[] = [];
-it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synthetic PNG and JPEG, round %i", { timeout: 30_000 }, async (_round, context) => {
+it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synthetic PNG and JPEG, round %i", { timeout: 30_000 }, async (round, context) => {
   const { resolveTesseract } = await import("../../../runtime/media-text-consumer.js");
   const f = await fixture();
-  if (!resolveTesseract(f.project)) {
+  if (!resolveTesseract(f.project, f.scratch)) {
     console.info("NON ESEGUITA: Tesseract non disponibile.");
     context.skip(); return;
   }
@@ -259,7 +259,13 @@ it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synt
     await mkdir(join(f.project, "sub"));
     for (const ext of ["png", "jpeg"] as const) {
       const file = "sub/città & project." + ext;
-      await writeFile(join(f.project, file), ext === "png" ? canvas.toBuffer("image/png") : canvas.toBuffer("image/jpeg", 95));
+      let data = ext === "png" ? canvas.toBuffer("image/png") : canvas.toBuffer("image/jpeg", 95);
+      if (ext === "jpeg") {
+        if (round === 1) data = Buffer.concat([data, Buffer.from("SEFH metadata SEFT")]);
+        if (round === 2) data = Buffer.concat([data.subarray(0, 2), Buffer.from("ffe200064d504600", "hex"), data.subarray(2), data]);
+        if (round === 3) data = Buffer.concat([data, Buffer.from("000000106674797069736f6d00000000", "hex")]);
+      }
+      await writeFile(join(f.project, file), data);
       const start = performance.now();
       const result = await service.runMediaText(row, file, new AbortController().signal);
       const elapsed = performance.now() - start;
