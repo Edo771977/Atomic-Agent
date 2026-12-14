@@ -33,7 +33,8 @@ Nessuna nuova impostazione linguistica.
 - Prima del codice, 51 fallimenti attesi e 5 successi su main nella selezione
   iniziale. Ripetendo la selezione definitiva `-t OCR` su un archivio di main
   con i soli quattro file di test aggiornati si ottengono 52 fallimenti e
-  6 successi. Sulla candidata 58/58 verdi per 20 giri consecutivi.
+  6 successi. Sulla candidata 58/58 verdi per 20 giri consecutivi su Windows e 58/58 in una prova
+  aggiuntiva su Linux in Docker senza rete.
 - Selezione Windows con fixture e mock per media-text, confini di turno,
   menzioni, nomi, allegati, origini, parità e catalogo. 615 verdi,
   134 non eseguiti nella selezione predefinita (63 opt-in media-text,
@@ -76,7 +77,7 @@ pulizia ed esclusa la generazione delle immagini.
 
 Il primo tentativo cumulativo era scaduto dopo 120 s. Ogni coppia ha ora
 una prova indipendente con limite di 30 s. La verifica controlla la cartella
-dopo ogni immagine e cerca processi con il percorso del fixture dopo ogni
+dopo ogni immagine e cerca processi con il percorso della cartella di prova dopo ogni
 coppia. Nessun fetch osservato. Consenso e salvataggio sono simulati,
 il motore OCR, i file e i controlli ACL sono reali.
 
@@ -98,13 +99,13 @@ esclusioni #475, attivazione di consumer persona o costruzione del broker.
 
 ## C. Ordine di revisione e CI
 
-**Eseguito** il controllo su GitHub il 14 dicembre 2026 alle 12:45, ora di Roma.
+**Eseguito** il controllo su GitHub il 14 dicembre 2026 alle 12:47, ora di Roma.
 L’ordine indicato riguarda le sole PR della notte. Entrambe hanno base main.
 
 | Ordine | PR e livello | Stato osservato |
 |---|---|---|
-| 1 | [#598](https://github.com/Edo771977/Atomic-Agent/pull/598) **[sicurezza]** | Head `1de0eae03ac3`. 10 job riusciti e 7 in corso, inclusi due rilanci. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49277926261) e [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49277925965). |
-| 2 | Rapporto e ledger **[doc/test]** | La CI del rapporto parte dopo la pubblicazione. |
+| 1 | [#598](https://github.com/Edo771977/Atomic-Agent/pull/598) **[sicurezza]** | Head `1de0eae03ac3`. 12 job riusciti, inclusi i due rilanci, e 5 in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49277926261) e [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/49277925965). |
+| 2 | [#599](https://github.com/Edo771977/Atomic-Agent/pull/599) **[doc/test]** | Head iniziale `345f22a54ee5`. 10 job in corso. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/49279102906) e [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/49279102989). |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), livello non dichiarato | Head `56ab053911ca`. 14 job riusciti e [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) fallito. Branch intatto. |
 
 Nel primo tentativo su #598 sono falliti
@@ -112,9 +113,14 @@ Nel primo tentativo su #598 sono falliti
 con `Premature close` in sandbox-git-integration e il
 [renderer](https://github.com/Edo771977/Atomic-Agent/actions/runs/49277925965/job/151612886151)
 con timeout di 15 s nel caso dell’alias eseguibile con spazi.
-Rilanciati solo i due job sullo stesso commit. Nessuna modifica ai test
+Entrambi sono riusciti al rilancio sullo stesso commit. Nessuna modifica ai test
 o ai workflow interessati. **Non eseguita** la riproduzione nativa
 equivalente su main. Il Docker locale non consente i namespace di Bubblewrap.
 Su Linux con Chrome il comando di verifica del renderer è
 `ATOMIC_AGENT_REQUIRE_BWRAP=1 ATOMIC_AGENT_BROWSER_EXECUTABLE_PATH=/opt/google/chrome/chrome npx vitest run src/tools/app/app-renderer.test.ts`.
 Non si attribuisce il timeout a main.
+
+**Eseguiti** anche sulla PR C lint, imports:check, typecheck:tests e docs:check.
+La verifica con `git merge-tree --write-tree` contro main e tra i due branch
+è pulita. Lo stato sopra si riferisce ai commit osservati. La pubblicazione
+di questo aggiornamento avvia nuovi controlli sulla PR del rapporto.
