@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import { PRE_W16_W18_TOOL_DESCRIPTORS } from "../../llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js";
@@ -253,23 +254,45 @@ describe("independent process costs", () => {
   });
 });
 
-// Each child runs just one case in a fresh process. Keep Vitest output for diagnosis,
-// but require exactly one matching budget record and a successful child exit.
-async function measureCase(bytes: number, path: Path, label: string) {
+// Keep the original file order within each process. Use a fresh result file
+// per child so that console formatting cannot affect the comparison.
+function costKey(bytes: number, path: Path, label: string) {
+  return JSON.stringify([bytes, path, label]);
+}
+
+async function measureTransport(path: Path, filter: string[]) {
   const vitest = fileURLToPath(new URL("../../../node_modules/vitest/vitest.mjs", import.meta.url));
-  const filter = `complete-step cost relative to main .*\\b${bytes / 1024} KiB ${path}: .*${label}`;
-  const { stdout } = await promisify(execFile)(process.execPath, [
-    vitest, "run", "src/agent/step/step-main-parity.test.ts", "-t", filter, "--no-color", "--reporter=default",
-  ], {
-    windowsHide: true,
-    env: { ...process.env, ATOMIC_AGENT_W102_SAMPLE: "1", ATOMIC_AGENT_STATE_DIR: "" },
+  const folder = mkdtempSync(join(tmpdir(), "w102-"));
+  const file = join(folder, "ratios.jsonl");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        vitest, "run", "src/agent/step/step-main-parity.test.ts", ...filter,
+      ], {
+        stdio: "inherit", windowsHide: true,
+        env: { ...process.env, ATOMIC_AGENT_W102_COST_PATH: path, ATOMIC_AGENT_W102_SAMPLE: file, ATOMIC_AGENT_STATE_DIR: "" },
+      });
+      child.once("error", reject);
+      child.once("close", (code, signal) => code === 0 ? resolve() : reject(new Error(`W10.2 ${path} exited with ${signal ?? code}`)));
+    });
+    const ratios = new Map<string, number>();
+    for (const line of readFileSync(file, "utf8").trim().split("\n")) {
+      const { key, ratio } = JSON.parse(line);
+      if (ratios.has(key)) throw new Error(`Duplicate W10.2 sample ${key}`);
+      ratios.set(key, ratio);
+    }
+    return ratios;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function sampleTransport(path: Path, filter: string[]) {
+  const results = await Promise.allSettled(Array.from({ length: 3 }, () => measureTransport(path, filter)));
+  return results.map(result => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
   });
-  const records = stdout.split(/\r?\n/).filter(line => line.includes("main-relative-step-budget "));
-  if (records.length !== 1) throw new Error(`Expected one cost record, got ${stdout}`);
-  const record = JSON.parse(records[0]!.split("main-relative-step-budget ")[1]!);
-  expect(record).toMatchObject({ bytes, path, label });
-  console.info("main-relative-step-budget", JSON.stringify(record));
-  return record.ratio as number;
 }
 
 // Every PR/main push runs this entire matrix across three required transport jobs.
@@ -283,13 +306,22 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
     { label: "unknown tools", unit: '{"tool":"x","n":1}\n' },
     { label: "long name", unit: "a." }, { label: "think openers", unit: "<think>" },
   ];
+  const output = process.env.ATOMIC_AGENT_W102_SAMPLE;
+  const samples = new Map<Path, ReturnType<typeof sampleTransport>>();
+  let filter: string[] = [];
+  beforeAll(({}, suite) => {
+    // A focused local run should only measure the requested cases.
+    const selected = suite.tasks.filter(task => task.mode === "run");
+    if (selected.length !== suite.tasks.length) {
+      filter = ["-t", selected.map(task => task.name).join("|")];
+    }
+  });
   for (const bytes of [65_536, 262_144, 1_048_576]) for (const path of paths.filter(path => costPath === undefined || path === costPath)) it.each(forms)(`${bytes / 1024} KiB ${path}: $label`, async ({ unit, label }) => {
-    if (process.env.ATOMIC_AGENT_W102_SAMPLE !== "1") {
-      const results = await Promise.allSettled(Array.from({ length: 3 }, () => measureCase(bytes, path, label)));
-      const decision = assessCost(results.map(result => {
-        if (result.status === "rejected") throw result.reason;
-        return result.value;
-      }));
+    const key = costKey(bytes, path, label);
+    if (!output) {
+      if (!samples.has(path)) samples.set(path, sampleTransport(path, filter));
+      const runs = await samples.get(path)!;
+      const decision = assessCost(runs.map(run => run.get(key) ?? NaN));
       console.info("W10.2", JSON.stringify({ bytes, path, label, ...decision }));
       for (const spike of decision.spikes) console.warn(`::warning::W10.2 ${bytes / 1024} KiB ${path} ${label} ratio ${spike} > 1.35`);
       expect(decision.passed).toBe(true);
@@ -323,6 +355,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
         mainMs: sampled.mainMs, branchMs: sampled.branchMs, ratio: sampled.ratio,
         pairRatios: sampled.pairs.map(p => p.branch / p.main), samples: sampled.pairs.length }));
       expect(sampled.ratio).toBeGreaterThan(0);
+      appendFileSync(output, JSON.stringify({ key, ratio: sampled.ratio }) + "\n");
     } finally { reference.dispose(); candidateFixture.dispose(); }
   // Three paired five-minute observations can exceed the old per-case 30 minutes.
   // The transport job retains its existing hard 60-minute ceiling.

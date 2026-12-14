@@ -25,8 +25,10 @@ Bug reports can use the [structured issue form](../.github/ISSUE_TEMPLATE/bug.ym
 ## W10.2 complete-step cost
 
 Each required transport job checks seven inputs at 64, 256 and 1024 KiB.
-For each case, three parallel Vitest processes each run only that case.
-Separate processes reset module, JIT and heap state between measurements.
+Three parallel Vitest processes each run the entire transport in the
+original file order. Each has its own modules, JIT state and heap.
+Starting fresh for each case instead produced simultaneous spikes on
+256 KiB grammar data arrays with unchanged production code.
 They share a runner, so machine load may still affect all three. In the
 [original measurements](plans/w10-2-cost-stability-2026-12-14.md) all six
 pairs in one process were slow. Adding pairs there could retain that bias.
