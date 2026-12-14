@@ -160,3 +160,24 @@ second JPEG, and a simulated MP4 trailer, respectively.
 They require exact text after case and whitespace normalization, check cleanup
 and report nearest-rank p50 and p95 over 40 runtime calls. Missing Tesseract
 is reported as not executed.
+
+On Linux, two additional checks require `ATOMIC_AGENT_MEDIA_TEXT_E2E=1`.
+Use an isolated host with no network and an explicitly installed model.
+
+- Set `ATOMIC_AGENT_MEDIA_TEXT_SPEECH=1` and `ATOMIC_AGENT_WHISPER_MODEL`
+  to the local file. Run `npx vitest run src/tools/os/media-text/media-text-linux.test.ts`
+  with espeak-ng, ffmpeg and whisper-cli on PATH. Each of 20 rounds synthesizes
+  Italian and English WAVs and runs both through the runtime. A second call
+  per voice aborts halfway through the preceding recognition time. The
+  simulated attachment checks the slash verb and untrusted frame. Word error
+  rate uses lowercase NFC letter and digit sequences and a 30% limit per
+  phrase. The Italian fixture exceeds this limit on the smallest catalog
+  entry in the [Linux measurements](../../../../docs/reviews/upstream-import-2026-12-31.md).
+- Set `ATOMIC_AGENT_MEDIA_TEXT_OCR_LANGUAGES` to `ita+eng` or `eng` and run
+  `npx vitest run src/tools/os/media-text/media-text-host.test.ts -t "OCR native"`.
+  This asserts the languages selected from the installed inventory. It also
+  repeats each JPEG with cancellation during recognition, outside the
+  latency sample. Provision the language sets on the test host beforehand.
+
+These tests never install packages or models. They check fetch calls and
+child termination. Network namespace and syscall checks are external.

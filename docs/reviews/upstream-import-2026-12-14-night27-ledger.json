@@ -1,0 +1,432 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-13",
+    "requestedReportFilename": "upstream-import-2026-12-28.md",
+    "baseMain": "e9b2a143642e22bfdb81a3a6718577311ff29a73",
+    "path": null,
+    "reason": "Notte 24: proposta del comando TUI media-text e follow-up di revisione in due PR indipendenti; le altre decisioni sono ereditate dalla notte 23.",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-13-night23-ledger.json",
+    "previousLedgerGitRef": "e9b2a143642e22bfdb81a3a6718577311ff29a73",
+    "previousLedgerSha256": "9913e71bc70cf8c6e6312b47a757fe5a62aba5a4485f0dc46c7b1fb89026279e",
+    "identitySource": "docs/reviews/upstream-import-2026-12-12-ledger.json",
+    "identitySourceGitRef": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "identitySourceSha256": "c3b1b8973ec725da02bd0b6dc58b0929f94281e192fd19b0d073c625d210eb07",
+    "inheritedEntries": 355,
+    "excluded475": 15,
+    "identityCountsMeasuredAtSource": {
+      "già-nel-fork": 184,
+      "esclusa-475": 15,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 7
+    },
+    "previousMetadataCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "countDiscrepancy": "Full identity source: 184/149/7; inherited delta metadata: 186/149/5. Historical metadata is preserved, not certified or silently normalized.",
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "defaultChanged": false,
+    "productionChanged": false,
+    "proposedProductionChangePullRequests": [
+      593,
+      594
+    ]
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): os.code.lsp isolato rifiuta su Windows; tools.lsp.enabled spento per un confine stretto. initialize confinato 0/20 prima di tsserver con Node installato (libuv 1.52.1). Riapertura: runtime di sistema con libuv >= 1.53 e due serie A2 20+20."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): app_open resta rifiutato su Windows; rendering confinato 0/20. Riaprire solo dopo #1905 Windows e un rendering confinato positivo."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "API host e fix #579 presenti; seguito CJK proposto in #588: sottostringhe cinesi semplificate/tradizionali e giapponesi normalizzate, confini latini invariati; consumer, testo, tasti e recorder restano rinviati."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    },
+    {
+      "item": "#1691 replay browser",
+      "state": "consumer opt-in presente su main, default off",
+      "limit": "Candidata 2 decisa dal proprietario: /scenario list/save/trust/replay nella TUI, trust per contenuto/sessione/nascita e approvazioni vive, input privato. Nessun tool modello, endpoint sidecar, screen o recorder. Resta il limite #555.",
+      "forkPr": 591,
+      "reportPr": 592
+    },
+    {
+      "item": "#590 / media-text",
+      "state": "Opzione spenta di default. Eseguite su Linux 20 coppie audio, WER italiano 70% oltre il limite del 30%, inglese 0%. OCR esatto 40/40 con ita+eng e 40/40 con eng. Annullamenti verificati. Allegato simulato su risultati reali.",
+      "forkPr": 598,
+      "limit": "Un PNG o JPEG statico di progetto, Tesseract installato, ita ed eng secondo disponibilità. Un consenso, 10 MiB, 20 MP, 8192 pixel per lato, 30 s, 16 KiB. Nessuna rete o visione. Solo il testo mascherato allegato entra in cronologia all’invio umano."
+    },
+    {
+      "item": "staging media-text",
+      "state": "pulizia al primo uso del consumer proposta",
+      "forkPr": 594,
+      "limit": "Rimozione delle sole directory di staging orfane con età maggiore di un’ora nella cartella dei modelli, senza seguire collegamenti."
+    },
+    {
+      "item": "rifiniture scenario/CJK",
+      "state": "proposte",
+      "forkPr": 593,
+      "limit": "Comando scenario sconosciuto quando spento. Etichette sensibili CJK estese; eccezione limitata all’esatta etichetta normalizzata per crittografia."
+    }
+  ],
+  "estimatesOnlyInProgress": {},
+  "prerequisites": {
+    "1A": "requires stable production A2, not merely merging doc/test #583",
+    "1B": "requires rendering plus spy positive; B failed JPEG 20/20"
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "closed": [
+      "#1905 Windows",
+      "#2047 renderer Windows"
+    ],
+    "reopen": {
+      "1905 Windows": "system runtime with libuv >= 1.53, working confined child pipes, verified executable identity, then two consecutive 20+20 A2 series",
+      "2047 renderer Windows": "after #1905 Windows reopens and a positive confined render is measured"
+    }
+  },
+  "night24Evidence": {
+    "simulated": {
+      "mediaFocusedPassed": 505,
+      "promptPassed": 467,
+      "mediaMutations": {
+        "attempted": 8,
+        "killed": 8
+      },
+      "reviewMutations": {
+        "attempted": 4,
+        "killed": 4
+      },
+      "windowsDifferentDriveAndShortAlias": "fixture"
+    },
+    "executed": {
+      "windowsPythonIterations": 20,
+      "cjkCasesPerIteration": 29,
+      "gIAndProc": "simulated fixtures",
+      "modelStagingIterations": 20,
+      "loopbackRequests": 20,
+      "leftoverModelStaging": 0,
+      "processTreeIterations": 20,
+      "remainingSyntheticProcessTrees": 0,
+      "legacyDescriptorAndDownloadIterations": 20,
+      "legacyLoopbackRequests": 60
+    },
+    "notExecuted": [
+      "Venti turni con ffmpeg/whisper.cpp e modello già installati; l’host non soddisfa i prerequisiti.",
+      "Interazione AT-SPI con un desktop Linux reale.",
+      "Riproduzione sul commit main puro di Bubblewrap arm64."
+    ],
+    "ci": {
+      "observedAtRome": "2026-12-13T15:54:25+01:00",
+      "pullRequests": {
+        "594": {
+          "head": "b6c20fc4a94b6c80247e9a4fc5cd94a75a13db63",
+          "base": "main",
+          "state": "OPEN",
+          "checks": [
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898818",
+              "name": "bubblewrap (arm64)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899624",
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899653",
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899593",
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899525",
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898885",
+              "name": "bubblewrap (root)",
+              "state": "IN_PROGRESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131030/job/151111898619",
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "workflow": "LSP read isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131229/job/151111899296",
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898968",
+              "name": "bubblewrap (normal)",
+              "state": "IN_PROGRESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899682",
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131229/job/151111899051",
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898631",
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899652",
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899497",
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131062/job/151111898736",
+              "name": "image-smoke",
+              "state": "IN_PROGRESS",
+              "workflow": "Self-host image"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899285",
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899606",
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            }
+          ],
+          "counts": {
+            "SUCCESS": 9,
+            "IN_PROGRESS": 8
+          }
+        },
+        "593": {
+          "head": "4ef8d4f7bd9467a54fa6820c661fb7cc0e1ef5c1",
+          "base": "main",
+          "state": "OPEN",
+          "checks": [
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849637",
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849138",
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849568",
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849424",
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849375",
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849520",
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849493",
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849332",
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849414",
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761644",
+              "name": "bubblewrap (arm64)",
+              "state": "FAILURE",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815130/job/151107761475",
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815123/job/151107761436",
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "workflow": "Self-host image"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761331",
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761762",
+              "name": "bubblewrap (root)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815130/job/151107761880",
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815159/job/151107761779",
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "workflow": "LSP read isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761628",
+              "name": "bubblewrap (normal)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815128/job/151107762894",
+              "name": "promptfoo",
+              "state": "SKIPPED",
+              "workflow": "Prompt regression"
+            }
+          ],
+          "counts": {
+            "IN_PROGRESS": 5,
+            "SUCCESS": 11,
+            "FAILURE": 1,
+            "SKIPPED": 1
+          }
+        }
+      }
+    }
+  }
+}
