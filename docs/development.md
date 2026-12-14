@@ -22,6 +22,36 @@ Use Node >=25.7 (the package/Volta floor supports ESM Node SEA) and `npm ci` wit
 
 Bug reports can use the [structured issue form](../.github/ISSUE_TEMPLATE/bug.yml). UI pull requests can attach before and after evidence in the [PR template](../.github/pull_request_template.md).
 
+## W10.2 complete-step cost
+
+Each required transport job checks seven inputs at 64, 256 and 1024 KiB.
+For each case, three parallel Vitest processes each run only that case.
+Separate processes reset module, JIT and heap state between measurements.
+They share a runner, so machine load may still affect all three. In the
+[original measurements](plans/w10-2-cost-stability-2026-12-14.md) all six
+pairs in one process were slow. Adding pairs there could retain that bias.
+
+Each process compares the candidate with the same two hash-checked frozen
+modules. Both sides use the current catalog and simulated provider and
+dispatch. The 64 KiB balanced warmup, reference calibration and
+[paired sampling](../src/agent/step/README.md) are unchanged.
+The log shows each process's paired ratios, then all three final ratios,
+their median and the verdict. The cost check fails above 1.20, including
+when two ratios are just over the limit. Each individual ratio above 1.35
+produces a warning even on a passing case. Investigate repeated spikes.
+A missing, invalid or failed measurement is a test error. No retries.
+
+After `npm ci`, run a whole transport with the CI command below. Substitute
+`grammar` or `native_tools` for `skipped` for the other jobs. The second
+command selects only the original noisy case. Leave the gate unset for
+ordinary tests.
+
+```sh
+export ATOMIC_AGENT_W102_COST_GATE=1 ATOMIC_AGENT_W102_COST_PATH=skipped
+node scripts/run-tests.mjs src/agent/step/step-main-parity.test.ts
+node node_modules/vitest/vitest.mjs run src/agent/step/step-main-parity.test.ts -t "64 KiB skipped: .*data arrays"
+```
+
 ## Task routes
 
 - Prompt change: [prompt instructions](../src/prompt/AGENTS.md), [assembly](../src/prompt/docs/assembly.md), [profiles](../src/llm/docs/profiles.md); run prompt and profile/grammar tests.
