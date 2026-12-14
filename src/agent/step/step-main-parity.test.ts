@@ -275,19 +275,27 @@ async function measureTransport(path: Path, filter: string[]) {
       child.once("error", reject);
       child.once("close", (code, signal) => code === 0 ? resolve() : reject(new Error(`W10.2 ${path} exited with ${signal ?? code}`)));
     });
-    const ratios = new Map<string, number>();
-    for (const line of readFileSync(file, "utf8").trim().split("\n")) {
-      const { key, ratio } = JSON.parse(line);
-      if (ratios.has(key)) throw new Error(`Duplicate W10.2 sample ${key}`);
-      ratios.set(key, ratio);
-    }
-    return ratios;
+    return readSample(file);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
+function readSample(file: string) {
+  const ratios = new Map<string, number>();
+  for (const line of readFileSync(file, "utf8").trim().split("\n")) {
+    const { key, ratio } = JSON.parse(line);
+    if (ratios.has(key)) throw new Error(`Duplicate W10.2 sample ${key}`);
+    ratios.set(key, ratio);
+  }
+  return ratios;
+}
+
 async function sampleTransport(path: Path, filter: string[]) {
+  const directory = process.env.ATOMIC_AGENT_W102_COLLECT_DIR;
+  if (directory) {
+    return [1, 2, 3].map(index => readSample(join(directory, `w102-${path}-${index}.jsonl`)));
+  }
   const results = await Promise.allSettled(Array.from({ length: 3 }, () => measureTransport(path, filter)));
   return results.map(result => {
     if (result.status === "rejected") throw result.reason;
@@ -307,6 +315,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
     { label: "long name", unit: "a." }, { label: "think openers", unit: "<think>" },
   ];
   const output = process.env.ATOMIC_AGENT_W102_SAMPLE;
+  if (output && process.env.ATOMIC_AGENT_W102_COLLECT_DIR) throw new Error("Ambiguous W10.2 mode");
   const samples = new Map<Path, ReturnType<typeof sampleTransport>>();
   let filter: string[] = [];
   beforeAll(({}, suite) => {
@@ -323,7 +332,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
       const runs = await samples.get(path)!;
       const decision = assessCost(runs.map(run => run.get(key) ?? NaN));
       console.info("W10.2", JSON.stringify({ bytes, path, label, ...decision }));
-      for (const spike of decision.spikes) console.warn(`::warning::W10.2 ${bytes / 1024} KiB ${path} ${label} ratio ${spike} > 1.35`);
+      for (const spike of decision.spikes) console.warn(`\n::warning::W10.2 ${bytes / 1024} KiB ${path} ${label} ratio ${spike} > 1.35`);
       expect(decision.passed).toBe(true);
       return;
     }

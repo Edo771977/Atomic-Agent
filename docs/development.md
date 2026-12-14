@@ -25,13 +25,17 @@ Bug reports can use the [structured issue form](../.github/ISSUE_TEMPLATE/bug.ym
 ## W10.2 complete-step cost
 
 Each required transport job checks seven inputs at 64, 256 and 1024 KiB.
-Three parallel Vitest processes each run the entire transport in the
-original file order. Each has its own modules, JIT state and heap.
-Starting fresh for each case instead produced simultaneous spikes on
-256 KiB grammar data arrays with unchanged production code.
-They share a runner, so machine load may still affect all three. In the
+CI runs three copies of the entire transport on separate runners. Each
+uses the original file order and has independent module, JIT and heap state.
+Starting fresh for each case produced simultaneous spikes on 256 KiB
+grammar data arrays. Running all three copies together on one runner
+sometimes exceeded the unchanged 60-minute deadline. In the
 [original measurements](plans/w10-2-cost-stability-2026-12-14.md) all six
 pairs in one process were slow. Adding pairs there could retain that bias.
+
+The nine sample jobs each upload one file with 21 ratios. Three required
+verdict jobs read the files for their transport. The local command below
+uses three processes on the same host, so allow for CPU contention.
 
 Each process compares the candidate with the same two hash-checked frozen
 modules. Both sides use the current catalog and simulated provider and
