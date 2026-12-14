@@ -17,7 +17,8 @@ const fake = vi.hoisted(() => ({
 vi.mock("node:path", async importOriginal => {
   const actual = await importOriginal<typeof import("node:path")>();
   const paths = () => fake.windowsPaths ? actual.win32 : actual;
-  return { ...actual, resolve: (...p: string[]) => paths().resolve(...p), join: (...p: string[]) => paths().join(...p),
+  return { ...actual, get sep() { return paths().sep; },
+    resolve: (...p: string[]) => paths().resolve(...p), join: (...p: string[]) => paths().join(...p),
     dirname: (p: string) => paths().dirname(p), basename: (p: string) => paths().basename(p), extname: (p: string) => paths().extname(p),
     isAbsolute: (p: string) => paths().isAbsolute(p), relative: (a: string, b: string) => paths().relative(a, b) };
 });

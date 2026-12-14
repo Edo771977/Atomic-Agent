@@ -97,9 +97,12 @@ export function mediaTextDirectories(stateDir: string, modelDir: string, project
     },
     async verify(path: string) {
       signal.throwIfAborted();
-      if (scratch && (samePath(scratch, path) ||
-          samePath(scratch, dirname(path)) && basename(path).startsWith("media-request-"))) {
-        return verifiedDirectory(path);
+      if (scratch) {
+        if (samePath(scratch, path)) return verifiedDirectory(path);
+        if (samePath(scratch, dirname(path)) && basename(path).startsWith("media-request-")) {
+          // A new child can default to Administrators under an elevated Windows token.
+          return verifiedDirectory(path, true);
+        }
       }
       if (modelParent && samePath(modelParent, dirname(path)) && basename(path).startsWith(MODEL_STAGE_PREFIX)) {
         return verifiedDirectory(path, true);

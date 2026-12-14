@@ -13,6 +13,8 @@ import {
   type SessionTranscriptReader,
 } from "./name-grounding.js";
 import { ProfileStore } from "./profile-store.js";
+import { appendMentionBlock } from "../mentions/mention-block.js";
+import { attachLocalTranscript } from "../mentions/local-transcript.js";
 
 interface FakeSession {
   id: string;
@@ -72,6 +74,22 @@ describe("groundingTextsOf", () => {
       "hi",
       "thanks",
     ]);
+  });
+});
+
+describe("names in user turns with sources", () => {
+  const notes = { path: "notes.md", bytes: 19, content: "My name is Beatrice." };
+  const attached = (text: string) => attachLocalTranscript(text, "sample.wav", "My name is Anna.");
+
+  it.each([
+    { text: attached("Summarize the recording."), name: "Anna", verdict: "ungrounded" },
+    { text: attached(appendMentionBlock("Read @notes.md too.", [notes])), name: "Beatrice", verdict: "ungrounded" },
+    { text: appendMentionBlock("Read @notes.md.", [notes]), name: "Beatrice", verdict: "ungrounded" },
+    { text: attached(appendMentionBlock("My name is Chiara. Read @notes.md.", [notes])), name: "Chiara", verdict: "grounded" },
+    { text: "My name is Chiara.", name: "Chiara", verdict: "grounded" },
+  ])("returns $verdict for $name", async ({ text, name, verdict }) => {
+    const source = sessionGroundingSource(fakeReader([{ id: "s1", updatedAt: 1, lines: [user(text)] }]));
+    expect(await nameGroundingAcrossSessions(name, source)).toBe(verdict);
   });
 });
 

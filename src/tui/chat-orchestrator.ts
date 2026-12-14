@@ -12,6 +12,8 @@ import { nameGroundingMarker } from "../memory/profile-name-keys.js";
 import type { SkillCatalogEntry } from "../prompt/stable-prefix.js";
 import { formatSkillCatalogOmittedNote } from "../skills/index.js";
 import type { AgentRuntime } from "../runtime/bootstrap.js";
+import { attachLocalTranscript } from "../mentions/local-transcript.js";
+import type { MediaTextAttachmentCommand } from "./commands/media-text-command.js";
 import { describeMemoryEmbeddingReconnect } from "./local-models/describe-memory-embedding-reconnect.js";
 import { startWorktreeSession, sweepIdleWorktrees } from "./session-worktree-start.js";
 import {
@@ -294,6 +296,7 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
 export class ChatOrchestrator {
   private session: SessionState | null = null;
   private localOperation: { kind: "scenario" | "media-text"; controller: AbortController } | null = null;
+  private transcript: { file: string; text: string; attached: boolean } | null = null;
   private localOperationSerial = 0;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
@@ -1285,6 +1288,7 @@ export class ChatOrchestrator {
   }
 
   switchSession(sessionId: string): void {
+    this.discardTranscript();
     this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
@@ -1729,6 +1733,7 @@ export class ChatOrchestrator {
   }
 
   newSession(prepared?: SessionState, options: { incognito?: boolean } = {}): void {
+    this.discardTranscript();
     this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.cancelPromptEnhance();
@@ -1825,6 +1830,12 @@ export class ChatOrchestrator {
     if (this.quitting) return;
     this.ensureSession();
     if (this.currentController) {
+      if (typeof input === "string" && this.transcript?.attached) {
+        this.emitQueue();
+        this.bus.emit({ type: "input_changed", value: text });
+        this.notify("Aspetta la fine del turno per inviare il messaggio con la trascrizione.");
+        return;
+      }
       if (this.queue.length >= MAX_QUEUED_MESSAGES) {
         this.droppedWhileFull += 1;
         // Re-publish an unchanged queue on purpose: the reducer already
@@ -1850,7 +1861,7 @@ export class ChatOrchestrator {
       return;
     }
     if (this.holdForDirectorPick(text)) return;
-    void this.runOneTurn(input);
+    void this.runOneTurn(input, false, undefined, typeof input === "string");
   }
 
   /**
@@ -2286,7 +2297,7 @@ export class ChatOrchestrator {
 
   private readonly waitingModelMessages = new Map<string, string>();
 
-  private async runOneTurn(input: QueuedInput, fromQueue = false, reviewed?: ReviewedTurn): Promise<void> {
+  private async runOneTurn(input: QueuedInput, fromQueue = false, reviewed?: ReviewedTurn, fromComposer = false): Promise<void> {
     const text = inputText(input);
     // A queued message drained mid route change (a model start resumes the
     // queue) goes back to the head of the queue; the editor may hold a draft.
@@ -2343,6 +2354,8 @@ export class ChatOrchestrator {
       return;
     }
     if (gate.kind === "notice") this.notify(gate.text);
+    const transcript = fromComposer && this.transcript?.attached && this.mediaTextEnabled() ? this.transcript : null;
+    if (fromComposer) this.discardTranscript();
     // "Run it" on an approved plan: its steps become the live checklist
     // before the turn starts (ATO-486). A model that calls `plan.update`
     // replaces it; one that never does still leaves the operator a
@@ -2403,7 +2416,8 @@ export class ChatOrchestrator {
       dispatched = true;
       // An active goal (ATO-451) turns this message into goal rounds.
       const goal = activeGoalSpec(turnSession);
-      const result = await this.runtime.runTurn(turnSession, text, {
+      const message = transcript ? attachLocalTranscript(text, transcript.file, transcript.text) : text;
+      const result = await this.runtime.runTurn(turnSession, message, {
         ...(reviewed && { admitPublicSession: (fresh: SessionState) => {
           if (fresh.id !== reviewed.session || fresh.birthId !== reviewed.birth || fresh.workingDir !== reviewed.folder) return false;
           reviewed.recheck?.();
@@ -2767,6 +2781,7 @@ export class ChatOrchestrator {
    * N of them silently is worse than one line in the transcript.
    */
   abortCurrentTurn(): void {
+    this.discardTranscript();
     this.localOperation?.controller.abort();
     this.cancelPromptEnhance();
     if (this.session) this.runtime.cancelSessionCompaction?.(this.session.id);
@@ -2805,9 +2820,38 @@ export class ChatOrchestrator {
     });
   }
 
+  private mediaTextEnabled(): boolean {
+    return this.runtime.config.tools?.mediaText?.enabled === true && getConfig().tools?.mediaText?.enabled === true;
+  }
+
+  private discardTranscript(): void {
+    const attached = this.transcript?.attached;
+    this.transcript = null;
+    if (attached) this.bus.emit({ type: "media_text_attachment_changed", label: null });
+  }
+
+  mediaTextAttachment(command: MediaTextAttachmentCommand): void {
+    if (this.quitting) return;
+    if (command === "detach") {
+      this.discardTranscript();
+      return;
+    }
+    if (!this.mediaTextEnabled()) return;
+    if (!this.transcript) {
+      this.notify("Trascrivi prima un file audio con /media-text <file>.");
+      return;
+    }
+    this.transcript.attached = true;
+    const { file, text } = this.transcript;
+    this.bus.emit({
+      type: "media_text_attachment_changed",
+      label: `Allegato: trascrizione di ${file.replace(/\s+/gu, " ")} (${Array.from(text).length} caratteri)`,
+    });
+  }
+
   async mediaText(path: string): Promise<void> {
     if (this.quitting) return;
-    if (this.runtime.config.tools?.mediaText?.enabled !== true || getConfig().tools?.mediaText?.enabled !== true) {
+    if (!this.mediaTextEnabled()) {
       this.bus.emit({ type: "system_message", text: "unknown command: /media-text" });
       return;
     }
@@ -2817,6 +2861,7 @@ export class ChatOrchestrator {
       return;
     }
     await this.runLocalOperation("media-text", async (session, signal, active) => {
+      this.discardTranscript();
       try {
         const result = await run.call(this.runtime, session, path, signal);
         if (!active()) return;
@@ -2826,6 +2871,13 @@ export class ChatOrchestrator {
           this.bus.emit({ type: "system_message", text:
             "[Dati non fidati · trascritto su questo computer] " + result.file + "\n" + result.text,
           });
+          if (result.status === "ok") {
+            this.transcript = { file: result.file, text: result.text, attached: false };
+            this.bus.emit({
+              type: "system_message",
+              text: "Usa /media-text attach per allegare la trascrizione al prossimo messaggio. Rimuovila con /media-text detach o Esc.",
+            });
+          }
         }
         if (result.status === "ask-human") this.notify(result.reason ?? "Scegli un altro audio e riprova.");
       } catch {
@@ -2882,6 +2934,7 @@ export class ChatOrchestrator {
   }
 
   quit(): void {
+    this.discardTranscript();
     this.localOperation?.controller.abort();
     if (this.quitting) return;
     this.quitting = true;

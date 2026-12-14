@@ -156,6 +156,13 @@ export function selectMetaBarPlan(
   return planMetaBar(selectMetaBarFit(state, terminal));
 }
 
+export function selectComposerLabel(state: TuiState): string | null {
+  const { composerNotice, mediaTextAttachmentLabel } = state;
+  return composerNotice && mediaTextAttachmentLabel
+    ? `${composerNotice} · ${mediaTextAttachmentLabel}`
+    : composerNotice ?? mediaTextAttachmentLabel;
+}
+
 /**
  * The left slot's rigid width.
  *
@@ -168,7 +175,7 @@ export function selectMetaBarPlan(
 function leftSlotWidth(state: TuiState): number {
   const outage = state.providerOutage;
   if (outage) return formatProviderOutageParts(outage).head.length;
-  return state.composerNotice?.length ?? 0;
+  return selectComposerLabel(state)?.length ?? 0;
 }
 
 /**

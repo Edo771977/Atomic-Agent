@@ -203,6 +203,8 @@ export function reduceTuiState(state: TuiState, action: TuiAction): TuiState {
     case "local_operation_started":
       if (action.sessionId !== state.session.sessionId) return state;
       return { ...state, localOperation: { id: action.operationId, kind: action.kind }, status: "running", runStartedAt: Date.now(), aborting: false, abortArmed: false };
+    case "media_text_attachment_changed":
+      return { ...state, mediaTextAttachmentLabel: action.label };
     case "local_operation_settled":
       if (action.sessionId !== state.session.sessionId || state.localOperation?.id !== action.operationId) return state;
       return { ...state, localOperation: null, status: "idle", runStartedAt: null, pendingApproval: null, approvalPathDraft: null, approvalPreviewPage: null, aborting: false, abortArmed: false };

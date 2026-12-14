@@ -1,4 +1,5 @@
 import { literalRuntimeMessage } from "../mentions/mention-block.js";
+import { MEDIA_TEXT_USAGE } from "./commands/media-text-command.js";
 import {
   dispatchSlashCommand,
   ENHANCE_USAGE,
@@ -174,6 +175,10 @@ export function handleEditorSubmit(
   // Either way it is never dropped, which is the whole point.
   if (!canAcceptMessage(state)) {
     if (!canTypeMessage(state)) return;
+    if (state.mediaTextAttachmentLabel) {
+      dispatch({ type: "system_message", text: "Aspetta la fine del turno per inviare il messaggio con la trascrizione." });
+      return;
+    }
     submitWhileBusy(trimmed, state.whileBusyMode, dispatch, callbacks);
     return;
   }
@@ -345,6 +350,13 @@ export function runSlashCommand(
 ): void {
   const skills = skillSlashCommands(state.skillsPanel);
   const result = dispatchSlashCommand(raw, skills);
+  if (via === "menu" && raw === "/media-text" && result.systemMessage === MEDIA_TEXT_USAGE) {
+    reportBuiltInSlashCommand(raw, via, callbacks);
+    dispatch({ type: "ui_mode_set", mode: "chat" });
+    dispatch({ type: "chat_focus_set", focus: "editor" });
+    dispatch({ type: "input_changed", value: "/media-text " });
+    return;
+  }
   if (result.ownCommandArgs !== undefined) {
     if (!canAcceptMessage(state)) {
       dispatch({ type: "system_message", text: "Wait for the current turn to finish before reviewing or confirming a command." });
@@ -524,6 +536,7 @@ export function runSlashCommand(
   if (result.goalCommand) callbacks.onGoalCommand?.(result.goalCommand);
   if (result.scenarioCommand !== undefined) callbacks.onScenarioCommand?.(result.scenarioCommand);
   if (result.mediaTextPath !== undefined) callbacks.onMediaText?.(result.mediaTextPath);
+  if (result.mediaTextAttachment !== undefined) callbacks.onMediaTextAttachment?.(result.mediaTextAttachment);
   if (result.enhancePromptText !== undefined) {
     callbacks.onPromptEnhanceRequested?.(result.enhancePromptText);
   }

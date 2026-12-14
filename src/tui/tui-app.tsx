@@ -75,6 +75,7 @@ import type { TuiAction } from "./tui-action.js";
 import {
   approvalHotkey,
   codingModeMenuOwnsKey,
+  mediaTextAttachmentOwnsEsc,
   handleAppKey,
   submitApprovalPath,
   handlePanelEscape,
@@ -159,6 +160,7 @@ import {
   RAIL_GUTTER_COLUMNS,
 } from "./layout.js";
 import {
+  selectComposerLabel,
   selectExtraChromeRows,
   selectMetaBarFit,
   selectMetaBarRows,
@@ -427,6 +429,7 @@ export interface TuiAppCallbacks {
   onGoalCommand?(command: import("./commands/goal-command.js").GoalCommand): void;
   onScenarioCommand?(command: string): void;
   onMediaText?(path: string): void;
+  onMediaTextAttachment?(command: "attach" | "detach"): void;
   /** `/enhance <text>`: rewrite the draft once and hand it back to the composer. */
   onPromptEnhanceRequested?(draft: string): void;
   /** Idle Esc: stop a running `/enhance` (no-op when none is running). */
@@ -2167,7 +2170,8 @@ export function TuiApp({
         key,
         state.vimMode && vimClaimsEsc(vimEscClaim.current),
       ) !== null ||
-      codingModeMenuOwnsKey(state, key),
+      codingModeMenuOwnsKey(state, key) ||
+      mediaTextAttachmentOwnsEsc(state, key, state.vimMode && vimClaimsEsc(vimEscClaim.current)),
     [state],
   );
 
@@ -2409,6 +2413,7 @@ export function TuiApp({
           : outageTickFrom + (outageElapsedMs ?? 0),
       )
     : null;
+  const composerLabel = selectComposerLabel(state);
   const promptLeftSlot =
     outage && outageParts ? (
       <ProviderOutageReadout
@@ -2417,14 +2422,14 @@ export function TuiApp({
         givenUp={outage.givenUp}
         mouseLayer={MOUSE_LAYER_PANEL}
       />
-    ) : state.composerNotice ? (
+    ) : composerLabel ? (
       // A Box that truncates itself: `MetaLeft` hands its slot straight
       // into the row, so the slot owns both its wrapping and its shrink
       // order. The notice yields before the route for the same reason the
       // outage reason does — the route is what the row is for.
       <Box flexShrink={META_SLOT_SHRINK} minWidth={0}>
         <Text color={theme.colors.railSuccess} wrap="truncate">
-          {state.composerNotice}
+          {composerLabel}
         </Text>
       </Box>
     ) : null;

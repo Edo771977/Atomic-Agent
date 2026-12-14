@@ -1,6 +1,6 @@
 import { constants, type BigIntStats } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ReadTargetCheck } from "../../read-scope/confine-reads.js";
 import type { ToolContext } from "../../tool-registry.js";
 
@@ -8,7 +8,8 @@ export const MEDIA_AUDIO_BYTES = 25 * 1024 * 1024;
 export class MediaFileTooLargeError extends Error {}
 const refused = (): never => { throw new Error("Media file admission unavailable"); };
 export const insideMediaRoot = (root: string, path: string): boolean => {
-  const rel = relative(root, path); return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`));
+  const rel = relative(root, path);
+  return rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`));
 };
 const equalPath = (a: string, b: string): boolean => relative(a, b) === "";
 const sameId = (a: BigIntStats, b: BigIntStats): boolean => a.dev === b.dev && a.ino === b.ino;

@@ -51,6 +51,7 @@ import type { RewindPoint } from "../session/session-rewind.js";
  */
 export type TuiAction =
   | { type: "local_operation_started"; sessionId: string; operationId: number; kind: "scenario" | "media-text" }
+  | { type: "media_text_attachment_changed"; label: string | null }
   | { type: "local_operation_settled"; sessionId: string; operationId: number }
   | { type: "runtime_info"; line: string }
   /**

@@ -1,4 +1,4 @@
-import { splitMentionedFiles } from "../mentions/mention-block.js";
+import { typedUserWords } from "../mentions/mention-block.js";
 /**
  * Checks a stored name against what the user actually wrote, across
  * every stored session (ATO-199 / ATO-200).
@@ -82,7 +82,7 @@ export function groundingTextsOf(lines: readonly ChatLine[]): string[] {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
     if (line.kind !== "user") continue;
-    const typed = splitMentionedFiles(line.text)?.typed ?? line.text;
+    const typed = typedUserWords(line.text);
     out.push(typed);
     const previous = i > 0 ? lines[i - 1]! : null;
     if (previous?.kind === "assistant_reply" && isBareConfirmation(typed)) {

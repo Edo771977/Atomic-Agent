@@ -465,6 +465,7 @@ export interface RewindChoiceState {
 export interface TuiState {
   /** Human local operation; no parameter value or model turn is recorded. */
   localOperation?: { id: number; kind: "scenario" | "media-text" } | null;
+  mediaTextAttachmentLabel: string | null;
   /** Accepted locally; the runtime will echo it once the selected model is ready. */
   pendingModelMessage?: { sessionId: string; text: string } | null;
   session: TuiSessionInfo;
@@ -1121,6 +1122,7 @@ export function createInitialTuiState(
     approvalPreviewPage: null,
     composerHasSelection: false,
     composerNotice: null,
+    mediaTextAttachmentLabel: null,
     nextStepSuggestion: null,
     providerOutage: null,
     sessionDelete: null,

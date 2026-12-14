@@ -1,5 +1,6 @@
 import { knownSecretsFromEnv, maskKnownSecretsDeep, type KnownSecret } from "../error-reporting/secret-detector.js";
-import { splitMentionedFiles } from "../mentions/mention-block.js";
+import { splitLocalTranscript } from "../mentions/local-transcript.js";
+import { typedUserWords } from "../mentions/mention-block.js";
 import { typedArgsOfRendered } from "./rendered-command-texts.js";
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
 import { estimateTokens } from "../prompt/token-budget.js";
@@ -19,8 +20,8 @@ export type ConversationTurn = {
       kind: "user";
       text: string;
       /**
-       * Set when `text` came from a plugin command template: the part the
-       * person typed. The read scope looks for named paths here instead.
+       * The typed words when a command template or an appended source
+       * supplied part of `text`. The read scope uses these words instead.
        */
       namedPathsText?: string;
       /**
@@ -182,8 +183,11 @@ export function steeredUserTurn(
 }
 
 function namedPathsField(text: string): { namedPathsText?: string } {
-  const typed = typedArgsOfRendered(text) ?? splitMentionedFiles(text)?.typed;
-  return typed !== undefined ? { namedPathsText: typed } : {};
+  const transcript = splitLocalTranscript(text);
+  const renderedArgs = typedArgsOfRendered(transcript?.typed ?? text);
+  if (renderedArgs !== undefined) return { namedPathsText: renderedArgs };
+  const typed = typedUserWords(text);
+  return typed !== text ? { namedPathsText: typed } : {};
 }
 
 export function assistantToolCallTurn(params: {
