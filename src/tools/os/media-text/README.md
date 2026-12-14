@@ -31,7 +31,10 @@ absolute PATH directories outside the project and the agent state directory.
 A missing executable returns immediately. After consent the runtime calls
 the installed executable with separate arguments in the private directory,
 with a minimal environment, no user configuration files and no model access
-through the audio path. The language inventory and recognition share one
+through the audio path. A user TESSDATA_PREFIX passes through only when it
+resolves to a local absolute directory outside the project and every
+protected input. Names with bidi controls or invisible marks are refused
+before admission so the consent preview shows the real name. The language inventory and recognition share one
 30 s deadline. Only exact ita and eng inventory entries qualify, in that order.
 Language loading failures with a successful exit still withhold the result.
 No download, installation or network fallback is available.

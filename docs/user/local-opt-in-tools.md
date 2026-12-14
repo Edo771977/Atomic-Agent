@@ -179,8 +179,10 @@ Su Windows scegli i dati italiano e inglese durante l’installazione,
 aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
 Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
 Controlla con **tesseract --list-langs** che i dati siano nella cartella
-standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
-nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
+standard dell’installazione oppure in quella indicata da TESSDATA_PREFIX.
+L’agente usa TESSDATA_PREFIX solo se è un percorso assoluto di una cartella
+fuori dal progetto e dallo stato dell’agente, altrimenti lo ignora. Non
+installa nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
 disponibile. Se mancano entrambe, chiede di installarle e riprovare.
 
 Prima di chiedere conferma, il comando cerca Tesseract nel PATH escludendo

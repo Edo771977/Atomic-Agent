@@ -187,6 +187,12 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
     delete (deps as unknown as Record<string, unknown>)[key]; expect((await call()).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); expect(fake.run).not.toHaveBeenCalled();
   });
   it("outside scope asks for a scoped file", async () => { put(resolve(root, "../outside.wav")); expect((await call("../outside.wav")).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); });
+  it.each(["\u202e", "\u2066", "\u200f", "\u061c", "\u200b", "\ufeff", "\x85"])("name with deceptive character %j asks before admission", async mark => {
+    const path = "memo" + mark + "vaw.wav";
+    put(join(root, path));
+    expect((await call(path)).status).toBe("ask-human");
+    expect(prompts).toEqual([]); expect(deps.checkRead).not.toHaveBeenCalled(); expect(fake.reads).not.toHaveBeenCalled();
+  });
   it("absolute input asks for a project-relative choice", async () => { expect((await call(join(root, "memo.wav"))).status).toBe("ask-human"); expect(fake.reads).not.toHaveBeenCalled(); });
   it("protected lexical input refused before consent and bytes", async () => {
     deps.protectedInputs = () => [join(root, "memo.wav")]; expect((await call()).status).toBe("ask-human"); expect(prompts).toHaveLength(0); expect(fake.reads).not.toHaveBeenCalled();
@@ -429,7 +435,7 @@ describe("OCR simulated", () => {
       expect(options.timeoutMs).toBeLessThanOrEqual(30000);
       expect(options.requireLanguages).toBe(true);
       expect(options.env).toBeDefined();
-      expect(Object.keys(options.env).filter(key => !["SystemRoot", "OMP_THREAD_LIMIT", "LANG"].includes(key))).toEqual([]);
+      expect(Object.keys(options.env).filter(key => !["SystemRoot", "OMP_THREAD_LIMIT", "LANG", "TESSDATA_PREFIX"].includes(key))).toEqual([]);
     }
     expect(fake.removed).toHaveBeenCalledOnce();
     expect(fake.files.has(fileKey(copy))).toBe(false);
@@ -438,6 +444,37 @@ describe("OCR simulated", () => {
     inventory("osd\r\n" + lang + "\r\n");
     expect((await call("scan.png")).image?.languages).toBe(lang);
     expect(fake.run.mock.calls[1]![1].at(-1)).toBe(lang);
+  });
+  describe("TESSDATA_PREFIX", () => {
+    const envOf = () => fake.run.mock.calls.map(([, , options]) => options.env.TESSDATA_PREFIX);
+    afterEach(() => { vi.unstubAllEnvs(); });
+    it("keeps an installed data directory outside the project", async () => {
+      const data = resolve("D:/installed/tessdata");
+      put(data, Buffer.alloc(0), { kind: "dir", ino: 40n });
+      vi.stubEnv("TESSDATA_PREFIX", data);
+      expect((await call("scan.png")).status).toBe("ok");
+      expect(envOf()).toEqual([data, data]);
+    });
+    it.each([
+      ["inside the project", (): string => join(root, "tessdata")],
+      ["inside a protected input", (): string => { deps.protectedInputs = () => [resolve("D:/state")]; return resolve("D:/state/tessdata"); }],
+      ["linked into the project", (): string => { put(resolve("D:/link"), Buffer.alloc(0), { kind: "link", target: join(root, "tessdata") }); return resolve("D:/link"); }],
+      ["relative", (): string => "tessdata"],
+      ["missing", (): string => resolve("D:/nowhere")],
+      ["a file", (): string => { put(resolve("D:/file"), Buffer.from("x")); return resolve("D:/file"); }],
+    ] as const)("drops a prefix %s", async (_label, setup) => {
+      put(join(root, "tessdata"), Buffer.alloc(0), { kind: "dir", ino: 41n });
+      vi.stubEnv("TESSDATA_PREFIX", setup());
+      expect((await call("scan.png")).status).toBe("ok");
+      expect(envOf()).toEqual([undefined, undefined]);
+    });
+    it("is not even inspected after denial", async () => {
+      vi.stubEnv("TESSDATA_PREFIX", resolve("D:/installed/tessdata"));
+      answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); };
+      expect((await call("scan.png")).status).toBe("ask-human");
+      expect(fake.run).not.toHaveBeenCalled();
+      expect(fake.opened).not.toHaveBeenCalled();
+    });
   });
   it("missing Tesseract", async () => {
     deps.resolveTesseract = () => null;

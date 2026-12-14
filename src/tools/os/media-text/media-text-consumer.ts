@@ -65,6 +65,24 @@ async function consent(deps: MediaTextConsumerDependencies, ctx: Context, kind: 
   } finally { clearTimeout(timer); }
 }
 
+/** Bidi controls and invisible marks can make the consent preview show another name. */
+const deceptiveName = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u;
+
+/** Keep a user-configured TESSDATA_PREFIX only when it is a local absolute directory
+ * outside the project and every protected input, so a workspace cannot supply
+ * traineddata or configs to the engine. Otherwise Tesseract uses its built-in path. */
+async function tessdataPrefix(ctx: Context, deps: MediaTextConsumerDependencies): Promise<string | undefined> {
+  const value = process.env.TESSDATA_PREFIX;
+  const local = (path: string) => process.platform === "win32" ? /^[a-z]:[\\/]/i.test(path) : isAbsolute(path);
+  if (!value || !local(value) || /[\x00-\x1f]/.test(value)) return;
+  try {
+    const real = await realpath(value);
+    if (!local(real) || !(await lstat(real)).isDirectory()) return;
+    const roots = [ctx.workingDir, await realpath(ctx.workingDir), ...deps.protectedInputs(ctx).filter(isAbsolute)];
+    return roots.some(root => insideMediaRoot(root, value) || insideMediaRoot(root, real)) ? undefined : real;
+  } catch { return; }
+}
+
 function boundedText(masked: string, source = "audio locale"): { text: string; incomplete: boolean } {
   const lines = cleanTranscript(masked).split("\n"), kept: string[] = [];
   let text = frameUntrustedText("", source);
@@ -96,15 +114,15 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     ctx.signal.throwIfAborted();
     if (!deps || ![deps.checkRead, deps.readRoots, deps.protectedInputs, deps.maskOutput, deps.resolveModel, deps.resolveBinaries,
       deps.networkAllowed, deps.allowedDownloadOrigin, deps.privateTemp?.verify].every(fn => typeof fn === "function") || !deps.approvals?.request) return ask();
-    if (typeof path !== "string" || !path || path.length > 32768 || isAbsolute(path) || win32.isAbsolute(path) || /[\x00-\x1f]/.test(path) ||
+    if (typeof path !== "string" || !path || path.length > 32768 || isAbsolute(path) || win32.isAbsolute(path) || /[\x00-\x1f\x7f-\x9f]/.test(path) || deceptiveName.test(path) ||
         (process.platform === "win32" && (path.includes(":") || path.split(/[\\/]/).some(part => part !== "." && part !== ".." && /[. ]$/.test(part))))) return ask();
     const kind = mediaKindForPath(path);
     if (!image && kind !== "audio") return ask("Formato non ancora supportato. Scegli un file audio supportato o un’immagine PNG o JPEG statica.");
     // Metadata only. Even the read guard can prompt, so check availability first.
     const binary = image ? deps.resolveTesseract?.() : undefined;
     if (image && (!binary || !isAbsolute(binary))) return ask(installOcr);
-    const name = resolve(ctx.workingDir, path);
-    const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
+    const name = resolve(ctx.workingDir, path), limit = image ? IMAGE_BYTES : undefined;
+    const pin = await admitMediaFile(name, ctx, deps, undefined, limit);
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
     let model: Exclude<ModelResolution, { kind: "error" }> | undefined;
     if (image) {
@@ -118,7 +136,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
         "testo estratto su questo computer, nessun invio al provider",
       ].join("\n"), name, true);
       phase = "ammissione";
-      await admitMediaFile(name, ctx, deps, pin);
+      await admitMediaFile(name, ctx, deps, pin, limit);
     } else {
       binaries = deps.resolveBinaries(); ctx.signal.throwIfAborted();
       if (!binaries.whisper) return ask("Motore locale non disponibile: installa whisper.cpp e torna alla persona.");
@@ -126,7 +144,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       phase = "consenso";
       await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider`, name);
       phase = "ammissione";
-      await admitMediaFile(name, ctx, deps, pin);
+      await admitMediaFile(name, ctx, deps, pin, limit);
       phase = "modello";
       const resolution = await deps.resolveModel(); ctx.signal.throwIfAborted();
       if (resolution.kind === "error") return ask();
@@ -137,7 +155,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
         phase = "consenso";
         await consent(deps, ctx, "download", `${model.url}\n${model.model.sizeBytes} byte\nSHA-256 ${model.model.sha256}\nLimiti: 512 MiB, 10 minuti. Scegli un modello installato per evitare il download.`, model.url);
         phase = "ammissione";
-        await admitMediaFile(name, ctx, deps, pin);
+        await admitMediaFile(name, ctx, deps, pin, limit);
         if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url)) return ask();
       }
     }
@@ -156,7 +174,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       modelPath = model.kind === "ready" ? model.path : await downloadMediaModel(model, ctx.signal, deps, ctx.workingDir, directory => deps.privateTemp.verify(directory));
     }
     phase = "ammissione";
-    await admitMediaFile(name, ctx, deps, pin);
+    await admitMediaFile(name, ctx, deps, pin, limit);
     const deadline = new AbortController(); timer = setTimeout(() => deadline.abort(), timeout);
     processingDeadline = performance.now() + timeout;
     const signal = AbortSignal.any([ctx.signal, deadline.signal]), processing = { ...ctx, signal };
@@ -176,11 +194,13 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     phase = "elaborazione";
     let stdout: string, info: MediaTextConsumerResult["image"];
     if (dimensions && binary) {
+      const tessdata = await tessdataPrefix(ctx, deps); checkProcessing();
       const run = async (args: string[]) => {
         checkProcessing();
         const result = await runMediaProcess(binary, args, {
           cwd: folder, signal, requireLanguages: true, timeoutMs: Math.max(1, processingDeadline! - performance.now()),
-          env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
+          env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(tessdata ? { TESSDATA_PREFIX: tessdata } : {}),
+            ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
         });
         checkProcessing();
         return result;
