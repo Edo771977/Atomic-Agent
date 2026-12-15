@@ -1,4 +1,4 @@
-import { MEDIA_TEXT_USAGE, parseMediaTextPath, type MediaTextAttachmentCommand } from "./media-text-command.js";
+import { parseMediaTextRequest, type MediaTextAttachmentCommand } from "./media-text-command.js";
 import { toSlashCommands } from "../menu/menu-registry.js";
 import {
   CODING_MODES,
@@ -35,6 +35,7 @@ export interface SlashDispatchCallbacks {
 export interface SlashDispatchResult {
   readonly scenarioCommand?: string;
   readonly mediaTextPath?: string;
+  readonly mediaTextLanguages?: string;
   readonly mediaTextAttachment?: MediaTextAttachmentCommand;
   readonly skillInvocation?: { name: string; input: string };
   /** A plugin command: the caller renders its template and sends it as the message. */
@@ -498,8 +499,7 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       if (parsed.args === "attach" || parsed.args === "detach") {
         return pureActions([], { mediaTextAttachment: parsed.args });
       }
-      const path = parseMediaTextPath(parsed.args);
-      return path === null ? pureActions([], { systemMessage: MEDIA_TEXT_USAGE }) : pureActions([], { mediaTextPath: path });
+      return pureActions([], parseMediaTextRequest(parsed.args));
     }
     case "goal": {
       const goal = parseGoalCommand(parsed.args);

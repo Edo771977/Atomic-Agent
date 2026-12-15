@@ -2849,7 +2849,7 @@ export class ChatOrchestrator {
     });
   }
 
-  async mediaText(path: string): Promise<void> {
+  async mediaText(path: string, languages?: string): Promise<void> {
     if (this.quitting) return;
     if (!this.mediaTextEnabled()) {
       this.bus.emit({ type: "system_message", text: "unknown command: /media-text" });
@@ -2863,7 +2863,9 @@ export class ChatOrchestrator {
     await this.runLocalOperation("media-text", async (session, signal, active) => {
       this.discardTranscript();
       try {
-        const result = await run.call(this.runtime, session, path, signal);
+        const result = languages === undefined
+          ? await run.call(this.runtime, session, path, signal)
+          : await run.call(this.runtime, session, path, signal, languages);
         if (!active()) return;
         // The text enters only the selected chat's transient rendering state.
         // notify would also send it to the technical event feed.

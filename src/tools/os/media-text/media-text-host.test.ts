@@ -331,3 +331,75 @@ it.runIf(e2e).for(Array.from({ length: 20 }, (_, i) => i + 1))("OCR native: synt
     }
   } finally { fetch.mockRestore(); live.mockRestore(); }
 });
+
+const languageSamples = [
+  ["fra", "La façade de l’école est déjà rénovée."],
+  ["deu", "Grüße aus München für die Straße."],
+  ["chi_sim", "这是一个中文测试"],
+  ["fra+eng", "École française et café. English project notes."],
+] as const;
+
+function characterErrors(reference: string, actual: string): number {
+  let row = Array.from({ length: actual.length + 1 }, (_, i) => i);
+  for (const letter of reference) {
+    const next = [row[0]! + 1];
+    for (let i = 0; i < actual.length; i++) {
+      next.push(Math.min(next[i]! + 1, row[i + 1]! + 1, row[i]! + Number(letter !== actual[i])));
+    }
+    row = next;
+  }
+  return row[actual.length]!;
+}
+
+// Host-only. Install all requested data and a simplified Chinese font first.
+describe.runIf(e2e)("explicit OCR native", () => {
+  for (const [languages, reference] of languageSamples) {
+    it.each(Array.from({ length: 20 }, (_, i) => i + 1))(languages + " round %i", { timeout: 30_000 }, async round => {
+      const f = await fixture();
+      const canvasPackage = "@napi-rs/canvas";
+      const { createCanvas, GlobalFonts } = await import(canvasPackage);
+      if (process.env.ATOMIC_AGENT_MEDIA_TEXT_CJK_FONT) {
+        GlobalFonts.registerFromPath(process.env.ATOMIC_AGENT_MEDIA_TEXT_CJK_FONT, "Fixture CJK");
+      }
+      const canvas = createCanvas(1600, 180), pen = canvas.getContext("2d");
+      pen.fillStyle = "white"; pen.fillRect(0, 0, canvas.width, canvas.height);
+      pen.fillStyle = "black";
+      pen.font = languages === "chi_sim" ? '54px "Fixture CJK", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif' : "50px sans-serif";
+      pen.fillText(reference, 50, 105);
+      const file = round % 2 ? "città projet.png" : "città projet.jpg";
+      await writeFile(join(f.project, file), round % 2 ? canvas.toBuffer("image/png") : canvas.toBuffer("image/jpeg", 95));
+      const config = configs.loadConfig();
+      config.paths.stateDir = f.scratch;
+      config.tools.mediaText = { enabled: true };
+      const live = vi.spyOn(configs, "getConfig").mockReturnValue(config);
+      const gate = new ApprovalGate({ emit: req => { gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+      const consumer = createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []);
+      const events = channel("child_process");
+      let peakKiB = 0;
+      const listener = (event: unknown) => {
+        const child = (event as { process: ChildProcess }).process;
+        child.once("spawn", () => {
+          if (process.platform !== "linux" || !child.spawnargs.includes("-l")) return;
+          const timer = setInterval(async () => {
+            const status = await readFile("/proc/" + child.pid + "/status", "utf8").catch(() => "");
+            peakKiB = Math.max(peakKiB, Number(/VmHWM:\s+(\d+)/.exec(status)?.[1] ?? 0));
+          }, 2);
+          child.once("close", () => clearInterval(timer));
+        });
+      };
+      events.subscribe(listener);
+      try {
+        const start = performance.now();
+        const result = await consumer.execute(file, { sessionId: "host", workingDir: f.project, stepIndex: 0, signal: new AbortController().signal }, languages);
+        const ms = performance.now() - start;
+        expect(result, result.reason).toMatchObject({ status: "ok", image: { languages }, untrusted: true });
+        const actual = result.text!.split("\n").slice(2, -1).join(" ").trim().normalize("NFC");
+        const errors = characterErrors(reference, actual);
+        expect(errors).toBeLessThan(reference.length);
+        expect(await readdir(f.scratch)).toEqual([]);
+        expect(residualProcesses(f.scratch)).toBe(0);
+        console.info("OCR-METRIC " + JSON.stringify({ languages, round, ms, peakKiB: peakKiB || null, errors, chars: reference.length }));
+      } finally { events.unsubscribe(listener); live.mockRestore(); }
+    });
+  }
+});

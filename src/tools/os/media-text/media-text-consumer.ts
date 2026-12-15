@@ -12,6 +12,7 @@ import { admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescr
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
 import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage } from "./media-text-image.js";
+import { ocrLanguageError } from "./media-text-languages.js";
 import { mediaKindForPath } from "./media-text.js";
 
 type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIndex">;
@@ -77,14 +78,18 @@ function boundedText(masked: string, source = "audio locale"): { text: string; i
 }
 
 /** One human-selected relative file and one request; never persists a transcript. */
-export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies): Promise<MediaTextConsumerResult> {
+export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
+  if (requested !== undefined) {
+    const error = ocrLanguageError(path, requested);
+    if (error) return ask(error);
+  }
   if (typeof deps?.maskOutput !== "function") return ask();
   // The real read guard may itself ask for a protected-state/policy decision.
   // Presentation therefore covers the entire request, not just our two prompts.
-  return withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps));
+  return withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps, requested));
 }
 
-async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies): Promise<MediaTextConsumerResult> {
+async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
   const ext = typeof path === "string" ? extname(path).toLowerCase() : "";
   const image = [".png", ".jpg", ".jpeg"].includes(ext);
   const timeout = image ? IMAGE_MS : PROCESS_MS;
@@ -114,7 +119,8 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       await consent(deps, ctx, "file", [
         relative(ctx.workingDir, name), pin.info.size + " byte",
         "Massimo 8192 pixel per lato, 20 megapixel, 30 s",
-        "Lingue ita+eng o la sola disponibile. Risoluzione e lingue verificate dopo il consenso.",
+        requested ? "Lingue richieste " + requested + ". Risoluzione e lingue verificate dopo il consenso." :
+          "Lingue ita+eng o la sola disponibile. Risoluzione e lingue verificate dopo il consenso.",
         "testo estratto su questo computer, nessun invio al provider",
       ].join("\n"), name, true);
       phase = "ammissione";
@@ -163,6 +169,27 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const checkProcessing = (): void => { if (performance.now() >= processingDeadline!) deadline.abort(); signal.throwIfAborted(); };
     phase = "copia";
     const copy = join(folder, `input${ext}`);
+    const runOcr = async (binary: string, args: string[]) => {
+      checkProcessing();
+      const result = await runMediaProcess(binary, args, {
+        cwd: folder, signal, requireLanguages: true, timeoutMs: Math.max(1, processingDeadline! - performance.now()),
+        env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
+      });
+      checkProcessing();
+      return result;
+    };
+    const inventory = async (binary: string) => {
+      const result = await runOcr(binary, ["--list-langs"]);
+      return result.code === 0 ? new Set(result.stdout.split(/\r?\n/).map(line => line.trim())) : undefined;
+    };
+    // Only explicit requests probe before opening the descriptor. The default
+    // path still checks the primary image before any process starts.
+    if (requested && binary) {
+      const installed = await inventory(binary);
+      if (!installed) return ask("Inventario OCR non verificabile. Controlla Tesseract e riprova.");
+      const missing = requested.split("+").find(code => !installed.has(code));
+      if (missing) return ask("Lingua OCR " + missing + " assente nella cartella predefinita. Installala a mano seguendo la guida docs/user/local-opt-in-tools.md e riprova.");
+    }
     const bytes = await readMediaDescriptor(pin, processing, deps);
     let dimensions: ReturnType<typeof inspectImage> | undefined;
     try {
@@ -176,21 +203,16 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     phase = "elaborazione";
     let stdout: string, info: MediaTextConsumerResult["image"];
     if (dimensions && binary) {
-      const run = async (args: string[]) => {
-        checkProcessing();
-        const result = await runMediaProcess(binary, args, {
-          cwd: folder, signal, requireLanguages: true, timeoutMs: Math.max(1, processingDeadline! - performance.now()),
-          env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
-        });
-        checkProcessing();
-        return result;
-      };
-      const inventory = await run(["--list-langs"]);
-      const installed = new Set(inventory.stdout.split(/\r?\n/).map(line => line.trim()));
-      const languages = ["ita", "eng"].filter(lang => installed.has(lang)).join("+");
-      if (inventory.code !== 0 || !languages) return ask(installOcr);
-      const result = await run([copy, "stdout", "-l", languages]);
-      if (result.code !== 0 || !result.stdout.trim()) return ask("Testo non verificabile. Scegli un’immagine più nitida o reinstalla i dati ita e eng di Tesseract.");
+      let languages = requested;
+      if (languages === undefined) {
+        const installed = await inventory(binary);
+        languages = ["ita", "eng"].filter(lang => installed?.has(lang)).join("+");
+        if (!languages) return ask(installOcr);
+      }
+      const result = await runOcr(binary, [copy, "stdout", "-l", languages]);
+      if (result.code !== 0 || !result.stdout.trim()) return ask(requested
+        ? "Testo non verificabile. Scegli un’immagine più nitida o controlla i dati Tesseract per " + requested + "."
+        : "Testo non verificabile. Scegli un’immagine più nitida o reinstalla i dati ita e eng di Tesseract.");
       info = { width: dimensions.width, height: dimensions.height, languages };
       stdout = result.stdout;
     } else {

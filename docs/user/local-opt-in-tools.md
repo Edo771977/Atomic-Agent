@@ -179,16 +179,40 @@ incompleto mostra solo righe intere e non si può allegare. Le pagine molto
 dense possono superare i 30 secondi anche entro i limiti di dimensione.
 In quel caso ritaglia una porzione della pagina e riprova.
 
-Installa a mano Tesseract e i dati per italiano e inglese. Le versioni
+Per scegliere la lingua di una sola immagine, usa
+`/media-text --lang <lingue> <immagine>`. Per esempio, scrivi
+`/media-text --lang fra foto.jpg` oppure
+`/media-text --lang fra+eng "scheda tecnica.png"`.
+Metti `--lang` subito dopo il comando. Il resto dopo le lingue è un solo
+percorso relativo. Per indicare un file chiamato `--lang` scrivi `./--lang`
+(restano validi i limiti sui formati). L’opzione non vale per l’audio.
+
+Puoi unire con `+` fino a tre codici distinti, senza spazi, nell’ordine
+desiderato. Usa tre lettere minuscole e, se serve, un trattino basso
+seguito da altre tre a cinque lettere minuscole, come in `chi_sim` o
+`deu_frak`. Sono esclusi `osd` ed `equ`. La conferma mostra la scelta.
+Dopo la conferma il comando controlla l’inventario prima di aprire
+l’immagine. Se manca una lingua, indica quale installare e si ferma.
+Più lingue possono richiedere più tempo. Inventario e riconoscimento
+condividono lo stesso limite di 30 secondi.
+
+Installa a mano Tesseract e i dati delle lingue desiderate. Le versioni
 3.x e il wrapper Snap (`/snap/bin/tesseract`) non sono supportati.
 Su Linux installa il pacchetto di sistema. Su Debian o
 Ubuntu puoi usare **sudo apt install tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng**.
-Su Windows scegli i dati italiano e inglese durante l’installazione,
-aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
+Per aggiungere francese, tedesco e cinese semplificato usa
+`sudo apt install tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-chi-sim`.
+Su Windows riapri il programma di installazione, seleziona le lingue
+aggiuntive nei dati linguistici e controlla che i file come
+`fra.traineddata` siano in `tessdata` accanto a `tesseract.exe`.
+Poi aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
 Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
 Controlla con **tesseract --list-langs** che i dati siano nella cartella
 standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
-nulla. Se trova entrambe le lingue usa **ita+eng**, altrimenti usa quella
+nulla. Se la shell usa quella variabile, il suo elenco può includere dati
+esterni che il comando non vede. Verifica l’elenco in un terminale senza
+la variabile e installa i dati nella cartella predefinita del motore.
+Senza `--lang`, se trova italiano e inglese usa **ita+eng**, altrimenti usa quella
 disponibile. Se mancano entrambe, chiede di installarle e riprovare.
 
 Prima di chiedere conferma, il comando cerca Tesseract nel PATH escludendo

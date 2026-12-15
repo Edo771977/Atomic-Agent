@@ -25,7 +25,11 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 
 The human-only audio and image text command `/media-text <file>` appears in menu, help
 and completion when **tools.mediaText.enabled** is true. It uses the normal
-turn cancellation and approval UI. The menu prefills the composer with the
+turn cancellation and approval UI. For images, an initial `--lang` selects
+one to three installed codes for this request, e.g.
+`/media-text --lang fra+eng "sub/fiche été.png"`. The parser preserves one
+literal path after the codes. Use `./--lang` for the literal filename.
+The language choice reaches the one-shot prompt and result. The menu prefills the composer with the
 command. The masked transcript is shown in the current chat. The slash
 namespace keeps attachment actions alongside transcription without a new
 key binding. `/media-text attach` puts a filename/count label in the composer.
