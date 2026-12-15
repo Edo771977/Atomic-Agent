@@ -1,5 +1,6 @@
 import { constants, type BigIntStats } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ReadTargetCheck } from "../../read-scope/confine-reads.js";
 import type { ToolContext } from "../../tool-registry.js";
@@ -113,28 +114,55 @@ export async function readMediaDescriptor(pin: MediaAdmission, ctx: Context, dep
   } finally { await handle.close(); }
 }
 
-// Only Unicode-listed emoji sequences can consume a joiner (Node >=25).
-const emojiSequence = new RegExp("\\p{RGI_Emoji_ZWJ_Sequence}", "gv");
+// ZWNJ is ordinary spelling. Extended_Pictographic includes space reserved
+// for future emoji. Check each join independently, including family chains.
 export function deceptiveMediaName(value: string): boolean {
-  return /[\p{Cc}\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u.test(value.replace(emojiSequence, ""));
+  return /[\p{Cc}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u.test(value) ||
+    /(?<!\p{Extended_Pictographic}\ufe0f?\p{Emoji_Modifier}?)\u200d|\u200d(?![\p{Extended_Pictographic}\p{Emoji_Modifier}])/u.test(value);
 }
 
-export async function inspectTessdata(value: string, ctx: Context, deps: MediaAdmissionDependencies, state: string):
+export async function inspectTessdata(value: string, ctx: Context, deps: MediaAdmissionDependencies, state: string, requested?: string):
 Promise<{ directory?: string; warning?: string }> {
   const ignore = (why: string) => ({ warning: "TESSDATA_PREFIX ignorata: " + why + "." });
   const local = (path: string) => isAbsolute(path) && !/^[\\/]{2}|\p{Cc}/u.test(path) &&
     (process.platform !== "win32" || /^[a-z]:[\\/]/i.test(path));
   if (!local(value)) return ignore("serve un percorso locale assoluto senza controlli");
+  let directory: string;
+  const protectedPaths: string[] = [];
   try {
-    const directory = await realpath(value);
+    directory = await realpath(value);
     if (!local(directory)) return ignore("destinazione non locale o con controlli");
     if (!(await lstat(directory)).isDirectory()) return ignore("la destinazione non è una cartella");
-    for (const root of [ctx.workingDir, state, ...deps.protectedInputs(ctx)]) {
-      const canonical = await protectedReal(root);
-      if ([root, canonical].some(path => insideMediaRoot(path, directory) || insideMediaRoot(path, value))) {
-        return ignore("cartella nel progetto o in un percorso protetto");
+    const home = homedir();
+    const canonicalHome = await protectedReal(home);
+    for (const path of [value, directory]) {
+      if (equalPath(path, dirname(path)) || equalPath(path, home) || equalPath(path, canonicalHome)) {
+        return ignore("radice o cartella personale troppo ampia");
       }
     }
-    return { directory };
+    for (const root of [ctx.workingDir, state, ...deps.protectedInputs(ctx)]) {
+      const canonical = await protectedReal(root);
+      protectedPaths.push(root, canonical);
+      if ([root, canonical].some(path => [value, directory].some(candidate =>
+        insideMediaRoot(path, candidate) || insideMediaRoot(candidate, path)))) {
+        return ignore("cartella sovrapposta al progetto o a un percorso protetto");
+      }
+    }
   } catch { return ignore("cartella assente o non verificabile"); }
+
+  // An absent language is normal (inventory decides). Once an entry exists,
+  // even a dangling link must stop the request instead of silently falling back.
+  for (const code of requested?.split("+") ?? ["ita", "eng"]) {
+    ctx.signal.throwIfAborted();
+    const file = join(directory, code + ".traineddata");
+    try { await lstat(file); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    const target = await realpath(file);
+    if (!local(target) || protectedPaths.some(path => insideMediaRoot(path, target)) ||
+        !(await lstat(target)).isFile()) return refused();
+  }
+  return { directory };
 }

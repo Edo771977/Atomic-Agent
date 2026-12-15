@@ -124,12 +124,12 @@ Implementation contracts: [LSP](../../src/tools/os/fs/lsp/README.md),
 [scenario replay](../../src/tools/browser/README.md),
 [app storage](../../src/tools/app/README.md).
 
-
 ## Trascrivere un file audio
 
 Per audio e immagini evita controlli, segni bidi e caratteri invisibili in
-ogni parte del percorso. Il joiner U+200D è ammesso nelle emoji composte.
-
+ogni parte del percorso. Sono ammessi U+200C nelle parole (per esempio
+`نامه‌ها.png` e `मैं‌ने.jpg`) e U+200D tra emoji o tra emoji e modificatore,
+anche senza il selettore di variante VS16.
 
 Imposta **tools.mediaText.enabled** a **true** nella configurazione e riavvia
 Atomic Agent. Nel terminale scrivi `/media-text <file>` con un percorso
@@ -223,13 +223,20 @@ aggiuntive nei dati linguistici e controlla che i file come
 Poi aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
 Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
 Controlla con **tesseract --list-langs** quali dati sono disponibili.
-Se imposti TESSDATA_PREFIX il consenso annuncia la cartella personalizzata
+Se TESSDATA_PREFIX è vuota o contiene solo spazi, il comando la ignora
+senza avvisi. Altrimenti il consenso annuncia la cartella personalizzata
 senza mostrarne il percorso. Dopo il consenso il comando usa la cartella per
 inventario e OCR solo se è locale, assoluta, esistente, senza controlli e
-fuori dal progetto e dagli input protetti (stato incluso), anche risolvendo
-i collegamenti. Esclude UNC e percorsi dispositivo. In caso contrario spiega
-perché la ignora e usa i dati standard. Anche senza `--lang` può quindi
-trovare italiano o inglese nella cartella personalizzata. Non installa nulla.
+separata da progetto, stato e input protetti. Controlla il percorso indicato
+e quello risolto, escludendo anche le cartelle che li contengono, la home,
+le radici, UNC e i percorsi dispositivo. Se la cartella non è ammessa, spiega
+perché la ignora e usa i dati standard. Puoi usare una sottocartella dedicata
+come `~/tessdata` indicandone il percorso assoluto.
+
+Prima dell’inventario controlla solo i file `*.traineddata` delle lingue
+richieste (ita ed eng senza `--lang`). Se un file punta nel progetto, nello
+stato o in un input protetto, oppure non è verificabile, il comando si ferma.
+Controlla i collegamenti o scegli un’altra cartella e riprova.
 Senza `--lang`, se trova italiano e inglese usa **ita+eng**, altrimenti usa quella
 disponibile. Se mancano entrambe, chiede di installarle e riprovare.
 
