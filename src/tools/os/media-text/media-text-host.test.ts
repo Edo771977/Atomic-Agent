@@ -417,7 +417,7 @@ it.runIf(e2e && !!process.env.ATOMIC_AGENT_MEDIA_TEXT_TEST_DATA).each(
   const live = vi.spyOn(configs, "getConfig").mockReturnValue(config);
   try {
     vi.stubEnv("TESSDATA_PREFIX", undefined);
-    expect(execFileSync("tesseract", ["--list-langs"], { encoding: "utf8" }).split(/\\s+/)).not.toContain("qaa");
+    expect(execFileSync("tesseract", ["--list-langs"], { encoding: "utf8" }).split(/\s+/)).not.toContain("qaa");
     await mkdir(data);
     await writeFile(join(data, "qaa.traineddata"), await readFile(process.env.ATOMIC_AGENT_MEDIA_TEXT_TEST_DATA!));
     vi.stubEnv("TESSDATA_PREFIX", data);
