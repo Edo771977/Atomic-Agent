@@ -20,7 +20,7 @@ and language availability therefore appear with the result, after consent.
 The 10 MiB limit applies to the whole file, including trailers. After consent,
 [header checks](media-text-image.ts) walk PNG chunks and JPEG markers on the
 verified descriptor bytes. APNG, duplicate JPEG frame headers and dimensions
-over 8192 per side or 20 million pixels are rejected before execution. The
+over 8192 per side or 20 million pixels are rejected before recognition. The
 private copy ends at the validated IEND CRC or the first top-level EOI after
 scan start. APP2 MPF stays in the JPEG. Secondary images, video and padding
 after the primary image stay out of the copy. Tesseract decodes the pixels
@@ -32,7 +32,13 @@ A missing executable returns immediately. After consent the runtime calls
 the installed executable with separate arguments in the private directory,
 with a minimal environment, no user configuration files and no model access
 through the audio path. The language inventory and recognition share one
-30 s deadline. Only exact ita and eng inventory entries qualify, in that order.
+30 s deadline. Without an explicit selection, only exact ita and eng inventory
+entries qualify, in that order, after the image checks. With `--lang`, validate
+one to three distinct text codes before admission. After consent check exact
+inventory membership before opening the descriptor. A missing code returns
+to the person without fallback. Pass the original validated order as one
+argument after `-l`. No TESSDATA_PREFIX or extra options are forwarded.
+See the [installation guide](../../../../docs/user/local-opt-in-tools.md#estrarre-il-testo-di-unimmagine).
 Language loading failures with a successful exit still withhold the result.
 No download, installation or network fallback is available.
 

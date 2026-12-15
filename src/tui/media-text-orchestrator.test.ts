@@ -168,7 +168,7 @@ function attachmentFixture(text = speech) {
     onQuit: () => orchestrator.quit(),
     onApprovalDecision: vi.fn(),
     onMessageSubmitted: (message: string) => orchestrator.sendMessage(message),
-    onMediaText: (path: string) => { void orchestrator.mediaText(path); },
+    onMediaText: (path: string, languages?: string) => { void orchestrator.mediaText(path, languages); },
     onMediaTextAttachment: (verb: "attach" | "detach") => orchestrator.mediaTextAttachment(verb),
   } as Parameters<typeof runSlashCommand>[3];
   const command = (line: string, via: "slash" | "menu" = "slash") => runSlashCommand(line, state, bus.emit, callbacks, via);
@@ -413,4 +413,23 @@ it("OCR shows actual dimensions and languages, stays transient and attaches once
   expect(userNamedPaths([userTurn(sent)])).toEqual([]);
   expect(pickOriginalRequest({ current: sent, earlierTurns: [] })).toBe(request);
   expect(f.state().mediaTextAttachmentLabel).toBeNull();
+});
+
+it("explicit OCR routes the language and holds the French frame until send", async () => {
+  const f = attachmentFixture();
+  vi.mocked(f.runtime.runMediaText!).mockResolvedValue({
+    status: "ok", mode: "locale", untrusted: true, incomplete: false, text: "école [redacted]", file: "scan.png",
+    image: { width: 800, height: 600, languages: "fra+eng" },
+  });
+  f.command("/media-text --lang fra+eng scan.png");
+  await vi.waitFor(() => expect(f.emit).toHaveBeenCalledWith({ type: "system_message", text: expect.stringContaining("école") }));
+  expect(f.runtime.runMediaText).toHaveBeenCalledWith(expect.anything(), "scan.png", expect.anything(), "fra+eng");
+  f.command("/media-text attach");
+  for (const sink of [f.saved, f.sidecar, f.trace, f.memory, f.runTurn]) expect(sink).not.toHaveBeenCalled();
+  expect(JSON.stringify(stripEphemeral(f.row))).not.toContain("école");
+  f.orchestrator.sendMessage(request);
+  const sent = f.runTurn.mock.calls[0]![0];
+  expect(sent).toContain("école [redacted]");
+  expect(isWrappedUntrusted(sent.slice(sent.indexOf("<<<UNTRUSTED")), frameLabel)).toBe(true);
+  expect(typedTextOf(sent)).toBe(request);
 });

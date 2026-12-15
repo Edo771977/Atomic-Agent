@@ -1572,14 +1572,14 @@ export function createRuntimeTurnService(
 
   const mediaTextEnabled = () => config.tools?.mediaText?.enabled === true && getConfig().tools?.mediaText?.enabled === true;
   const mediaTextDisabled = () => mediaTextUnavailable("unknown command: /media-text");
-  const runMediaText = async (session: SessionState, path: string, signal: AbortSignal) => {
+  const runMediaText = async (session: SessionState, path: string, signal: AbortSignal, languages?: string) => {
     if (!mediaTextEnabled()) return mediaTextDisabled();
     return runHumanOperation(session, signal, async fresh => {
       if (!mediaTextEnabled()) return mediaTextDisabled();
       if (!deps.mediaTextConsumer) return mediaTextUnavailable("Trascrizione indisponibile: riavvia l'agente e riprova.");
       const result = await deps.mediaTextConsumer().execute(path, {
         sessionId: fresh.id, workingDir: fresh.workingDir, stepIndex: 0, signal, incognito: isIncognitoSession(fresh),
-      });
+      }, languages);
       signal.throwIfAborted();
       return result;
     });

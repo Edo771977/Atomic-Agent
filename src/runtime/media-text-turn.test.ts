@@ -205,3 +205,25 @@ it("OCR marks only the owning session and never expands photographed mentions", 
   expect(gate.outsideContentSources("ordinary")).toEqual(["a local image text extraction"]);
   expect(gate.outsideContentSources("other")).toEqual([]);
 });
+
+it("explicit OCR stays transient and marks only the owner on send", async () => {
+  const row = deps.sessions.sessionStore.load("ordinary")!;
+  const execute = vi.fn<ReturnType<NonNullable<RuntimeTurnDependencies["mediaTextConsumer"]>>["execute"]>(async () => ({
+    status: "ok", mode: "locale", untrusted: true, incomplete: false, text: "école [redacted]", image: { width: 800, height: 600, languages: "fra" },
+  }));
+  deps.mediaTextConsumer = () => ({ execute });
+  const signal = new AbortController().signal;
+  const result = await createRuntimeTurnService(config, deps).runMediaText(row, "scan.jpg", signal, "fra");
+  expect(execute).toHaveBeenCalledWith("scan.jpg", expect.anything(), "fra");
+  expect(deps.sessions.sessionStore.save).not.toHaveBeenCalled();
+  expect(JSON.stringify(row)).not.toContain("école");
+  const gate = new ApprovalGate({ emit: vi.fn() });
+  const prepare = createRuntimeMentionInput({
+    registry: { invoke: vi.fn(), observeDispatch: vi.fn(), dispatchRefusal: vi.fn() }, approvals: gate, readConfig: () => config,
+  });
+  const userMessage = attachLocalTranscript("Read.", "scan.jpg", result.text!, "image");
+  expect(gate.outsideContentSources(row.id)).toEqual([]);
+  await prepare(row, { userMessage, signal });
+  expect(gate.outsideContentSources(row.id)).toEqual(["a local image text extraction"]);
+  expect(gate.outsideContentSources("other")).toEqual([]);
+});

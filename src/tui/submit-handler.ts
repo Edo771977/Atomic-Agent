@@ -535,7 +535,10 @@ export function runSlashCommand(
   if (result.projectView) callbacks.onProjectViewRequested?.();
   if (result.goalCommand) callbacks.onGoalCommand?.(result.goalCommand);
   if (result.scenarioCommand !== undefined) callbacks.onScenarioCommand?.(result.scenarioCommand);
-  if (result.mediaTextPath !== undefined) callbacks.onMediaText?.(result.mediaTextPath);
+  if (result.mediaTextPath !== undefined) {
+    if (result.mediaTextLanguages === undefined) callbacks.onMediaText?.(result.mediaTextPath);
+    else callbacks.onMediaText?.(result.mediaTextPath, result.mediaTextLanguages);
+  }
   if (result.mediaTextAttachment !== undefined) callbacks.onMediaTextAttachment?.(result.mediaTextAttachment);
   if (result.enhancePromptText !== undefined) {
     callbacks.onPromptEnhanceRequested?.(result.enhancePromptText);

@@ -2,6 +2,7 @@
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 import { insideMediaRoot } from "../tools/os/media-text/media-text-admission.js";
+import { ocrLanguageError } from "../tools/os/media-text/media-text-languages.js";
 import { mediaKindForPath } from "../tools/os/media-text/media-text.js";
 import { stripVTControlCharacters } from "node:util";
 import type { ApprovalGate } from "../approval/approval-gate.js";
@@ -54,7 +55,12 @@ export const mediaTextUnavailable = (reason: string): MediaTextConsumerResult =>
 
 export function createMediaTextConsumer(deps: Dependencies) {
   return {
-    async execute(path: string, ctx: ToolContext): Promise<MediaTextConsumerResult> {
+    async execute(path: string, ctx: ToolContext, languages?: string): Promise<MediaTextConsumerResult> {
+      // Reject before directory probes and audio staging maintenance.
+      if (languages !== undefined) {
+        const error = ocrLanguageError(path, languages);
+        if (error) return mediaTextUnavailable(error);
+      }
       const models = whisperModelsDir(deps.localModelsDataDir);
       const directories = mediaTextDirectories(deps.stateDir, models, ctx.workingDir, ctx.signal);
       let result: MediaTextConsumerResult;
@@ -81,7 +87,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
           },
           networkAllowed: () => !deps.offline() && !isOfflineNetwork(),
           allowedDownloadOrigin: isWhisperModelDownloadOrigin,
-        });
+        }, languages);
       } catch {
         result = mediaTextUnavailable("Preparazione non verificabile: scegli un normale file audio o chiedi assistenza alla persona.");
       }

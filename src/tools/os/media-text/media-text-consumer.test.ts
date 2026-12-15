@@ -1,3 +1,4 @@
+import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { crc32 } from "node:zlib";
 import { join, resolve } from "node:path";
 import { EventEmitter } from "node:events";
@@ -452,6 +453,78 @@ describe("OCR simulated", () => {
     expect(fake.opened).not.toHaveBeenCalled();
     expect(fake.run).not.toHaveBeenCalled();
   });
+  it.each(["", "+fra", "fra++eng", "fra+", "fra+fra", "fra+eng+ita+deu", "fra/eng", "fra\\eng",
+    "..", "../fra", "fra.traineddata", "fra eng", "-c", "--tessdata-dir", "--oem", "--psm", "--user-words", "fra=1",
+    "fra\n", "fra\teng", "fra\x00", "fra\x7f", "fra+osd", "equ", "FRA", "fr", "fra_aa", "fra_abcdef"])("explicit OCR rejects %j before admission", async languages => {
+    const result = await consumeMediaText("scan.png", ctx, deps, languages);
+    expect(result).toMatchObject({ status: "ask-human", reason: "Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png." });
+    expect(deps.resolveTesseract).not.toHaveBeenCalled();
+    expect(deps.checkRead).not.toHaveBeenCalled();
+    expect(prompts).toEqual([]);
+    for (const fn of [fake.opened, fake.reads, fake.run]) expect(fn).not.toHaveBeenCalled();
+  });
+  it("explicit OCR refuses audio without admission", async () => {
+    expect((await consumeMediaText("memo.wav", ctx, deps, "fra")).reason).toContain("la scelta della lingua per l'audio non è ancora supportata");
+    expect(prompts).toEqual([]);
+    for (const fn of [deps.checkRead, fake.opened, fake.reads, fake.run]) expect(fn).not.toHaveBeenCalled();
+  });
+  it("default OCR exact main output and consent", async () => {
+    expect(await call("scan.png")).toEqual({ status: "ok", file: "scan.png", incomplete: false, mode: "locale", untrusted: true,
+      text: frameUntrustedText("ordinary words", "immagine locale"), image: { width: 800, height: 600, languages: "ita+eng" } });
+    expect(prompts[0]!.preview).toBe(["scan.png", png().length + " byte", "Massimo 8192 pixel per lato, 20 megapixel, 30 s",
+      "Lingue ita+eng o la sola disponibile. Risoluzione e lingue verificate dopo il consenso.",
+      "testo estratto su questo computer, nessun invio al provider"].join("\n"));
+    expect(fake.copied.mock.invocationCallOrder[0]).toBeLessThan(fake.run.mock.invocationCallOrder[0]!);
+  });
+  it.each(["fra", "fra+eng", "chi_sim", "deu_frak+chi_sim+fra"])("explicit OCR exact argv and consent %s", async languages => {
+    const path = "sub/日本 città.png";
+    put(join(root, path), png(), { kind: "link", target: join(root, "scan.png"), ino: 11n });
+    inventory("chi_sim\nfra\ndeu_frak\neng");
+    const result = await consumeMediaText(path, ctx, deps, languages);
+    expect(result).toMatchObject({ status: "ok", file: path, image: { languages } });
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]!.preview).toContain(languages);
+    expect(fake.run.mock.calls.map(([cmd, args]) => [cmd, args])).toEqual([
+      [bin, ["--list-langs"]], [bin, [fake.copied.mock.calls[0]![0], "stdout", "-l", languages]],
+    ]);
+    for (const [, , options] of fake.run.mock.calls) {
+      expect(options.env).toEqual({ OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) });
+      expect(options.requireLanguages).toBe(true);
+      expect(options.timeoutMs).toBeLessThanOrEqual(30000);
+    }
+  });
+  it("explicit OCR unavailable inventory never opens the file or publishes diagnostics", async () => {
+    fake.run.mockResolvedValueOnce({ code: 1, stdout: "fra", stderr: sentinel });
+    const result = await consumeMediaText("scan.png", ctx, deps, "fra");
+    expect(result).toMatchObject({ status: "ask-human", reason: expect.stringMatching(/inventario/i) });
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(fake.opened).not.toHaveBeenCalled();
+    expect(fake.run).toHaveBeenCalledOnce();
+  });
+  it("explicit OCR missing second language before bytes, no fallback", async () => {
+    inventory("fra\neng\nita\ndeu_frak");
+    const result = await consumeMediaText("scan.png", ctx, deps, "fra+deu");
+    expect(result).toMatchObject({ status: "ask-human", reason: expect.stringMatching(/deu.*predefinita.*guida/i) });
+    expect(fake.run).toHaveBeenCalledOnce();
+    expect(fake.opened).not.toHaveBeenCalled();
+    expect(fake.reads).not.toHaveBeenCalled();
+  });
+  it.each(["deny", "cancel"])("explicit OCR consent %s", async action => {
+    answer = req => {
+      if (action === "cancel") controller.abort();
+      else gate.resolve({ approvalId: req.approvalId, approved: false });
+    };
+    expect((await consumeMediaText("scan.png", ctx, deps, "fra")).status).toBe("ask-human");
+    expect(prompts[0]!.preview).toContain("fra");
+    for (const fn of [fake.opened, fake.reads, fake.run]) expect(fn).not.toHaveBeenCalled();
+  });
+  it("explicit OCR with failed language load withholds partial output", async () => {
+    inventory("fra\neng");
+    fake.run.mockResolvedValueOnce({ code: null, stdout: sentinel });
+    const result = await consumeMediaText("scan.png", ctx, deps, "fra+eng");
+    expect(result.reason).toContain("fra+eng");
+    expect(result.text).toBeUndefined();
+  });
   it("missing languages", async () => {
     inventory("eng_bad\nosd\nfra\nita+eng");
     expect((await call("scan.png")).reason).toMatch(/installa.*ita.*eng/i);
@@ -547,7 +620,7 @@ describe("OCR simulated", () => {
     put(join(root, "alias.png"), png(), { kind: "link", target: join(root, "scan.png"), ino: 11n });
     expect((await call("alias.png")).status).toBe("ok");
   });
-  it("Windows 8.3 on D drive", async () => {
+  it.each([undefined, "fra"])("Windows 8.3 on D drive %s", async languages => {
     vi.spyOn(process, "platform", "get").mockReturnValue("win32"); fake.windowsPaths = true;
     ctx.workingDir = "D:\\PROJEC~1"; deps.readRoots = () => [ctx.workingDir];
     deps.privateTemp.path = "E:\\private";
@@ -556,7 +629,8 @@ describe("OCR simulated", () => {
       put(p, Buffer.alloc(0), { kind: "dir", ino: 19n }); put(join(p, "scan.png"), png());
     }
     deps.resolveTesseract = () => "E:\\installed\\tesseract.exe";
-    expect((await call(".\\scan.png")).status).toBe("ok");
+    if (languages) inventory("fra");
+    expect(await consumeMediaText(".\\scan.png", ctx, deps, languages)).toMatchObject({ status: "ok", image: { languages: languages ?? "ita+eng" } });
   });
   it.each(["read", "copy", "inventory", "ocr"])("cancellation during %s discards late answers", async phase => {
     if (phase === "read") fake.onRead = () => controller.abort();
@@ -584,16 +658,18 @@ describe("OCR simulated", () => {
     expect(result.status).toBe("ask-human"); expect(result.text).toContain("first line");
     expect(result.text).not.toContain("漢"); expect(Buffer.byteLength(result.text!)).toBeLessThanOrEqual(16384);
   });
-  it("masks filename, OCR, approval, sidecar, ledger, warnings and failures", async () => {
+  it.each([undefined, "fra"])("masks filename, OCR, approval, sidecar, ledger, warnings and failures %s", async languages => {
     const path = sentinel + ".png", ledger: ToolApprovalRecord[] = [], sinks: unknown[] = [];
     put(join(root, path), png());
     for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation((...values) => { sinks.push(values); });
     answer = req => { sinks.push(approvalRequestPayload(req, gate), gate.pendingRequest(req.approvalId)); gate.resolve({ approvalId: req.approvalId, approved: true }); };
-    inventory("eng"); fake.run.mockResolvedValueOnce(success(sentinel + "\nordinary"));
-    const result = await runWithApprovalLedger(ledger, () => call(path));
+    inventory(languages ?? "eng"); fake.run.mockResolvedValueOnce(success(sentinel + "\nordinary"));
+    const result = await runWithApprovalLedger(ledger, () => consumeMediaText(path, ctx, deps, languages));
+    expect(result.image?.languages).toBe(languages ?? "eng");
+    expect(result.text).toContain("redacted");
     expect(result.status).toBe("ok"); expect(result.text).toContain("ordinary"); expect(result.file).toContain("redacted");
     fake.run.mockRejectedValueOnce(Error(sentinel));
-    sinks.push(await call(path), result, ledger, prompts);
+    sinks.push(await consumeMediaText(path, ctx, deps, languages), result, ledger, prompts);
     expect(JSON.stringify(sinks)).not.toContain(sentinel);
   });
 });
