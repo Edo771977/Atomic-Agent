@@ -116,6 +116,10 @@ Implementation contracts: [LSP](../../src/tools/os/fs/lsp/README.md),
 
 ## Trascrivere un file audio
 
+Per audio e immagini evita controlli, segni bidi e caratteri invisibili in
+ogni parte del percorso. Il joiner U+200D è ammesso nelle emoji composte.
+
+
 Imposta **tools.mediaText.enabled** a **true** nella configurazione e riavvia
 Atomic Agent. Nel terminale scrivi `/media-text <file>` con un percorso
 relativo alla cartella di lavoro della sessione. Racchiudi tra virgolette i
@@ -188,9 +192,9 @@ percorso relativo. Per indicare un file chiamato `--lang` scrivi `./--lang`
 (restano validi i limiti sui formati). L’opzione non vale per l’audio.
 
 Puoi unire con `+` fino a tre codici distinti, senza spazi, nell’ordine
-desiderato. Usa tre lettere minuscole e, se serve, un trattino basso
-seguito da altre tre a cinque lettere minuscole, come in `chi_sim` o
-`deu_frak`. Sono esclusi `osd` ed `equ`. La conferma mostra la scelta.
+desiderato. Usa tre lettere minuscole e, se serve, fino a due suffissi
+di tre a cinque lettere minuscole preceduti da un trattino basso, come
+in `chi_sim_vert`. Separa opzione, lingue e file con spazi o tab. Sono esclusi `osd` ed `equ`. La conferma mostra la scelta.
 Dopo la conferma il comando controlla l’inventario prima di aprire
 l’immagine. Se manca una lingua, indica quale installare e si ferma.
 Più lingue possono richiedere più tempo. Inventario e riconoscimento
@@ -207,11 +211,14 @@ aggiuntive nei dati linguistici e controlla che i file come
 `fra.traineddata` siano in `tessdata` accanto a `tesseract.exe`.
 Poi aggiungi la cartella di tesseract.exe al PATH e riavvia il terminale.
 Su macOS con Homebrew usa **brew install tesseract tesseract-lang**.
-Controlla con **tesseract --list-langs** che i dati siano nella cartella
-standard dell’installazione. L’agente ignora TESSDATA_PREFIX e non installa
-nulla. Se la shell usa quella variabile, il suo elenco può includere dati
-esterni che il comando non vede. Verifica l’elenco in un terminale senza
-la variabile e installa i dati nella cartella predefinita del motore.
+Controlla con **tesseract --list-langs** quali dati sono disponibili.
+Se imposti TESSDATA_PREFIX il consenso annuncia la cartella personalizzata
+senza mostrarne il percorso. Dopo il consenso il comando usa la cartella per
+inventario e OCR solo se è locale, assoluta, esistente, senza controlli e
+fuori dal progetto e dagli input protetti (stato incluso), anche risolvendo
+i collegamenti. Esclude UNC e percorsi dispositivo. In caso contrario spiega
+perché la ignora e usa i dati standard. Anche senza `--lang` può quindi
+trovare italiano o inglese nella cartella personalizzata. Non installa nulla.
 Senza `--lang`, se trova italiano e inglese usa **ita+eng**, altrimenti usa quella
 disponibile. Se mancano entrambe, chiede di installarle e riprovare.
 

@@ -21,7 +21,7 @@ export interface MediaAdmissionDependencies {
   protectedInputs: (ctx: Context) => readonly string[];
 }
 type Pin = { path: string; info: BigIntStats };
-export interface MediaAdmission { name: string; real: string; info: BigIntStats; pins: Pin[] }
+export interface MediaAdmission { name: string; real: string; info: BigIntStats; pins: Pin[]; maxBytes: number }
 
 /** Resolve missing protected paths through an existing ancestor; never invent a canonical root. */
 async function protectedReal(path: string): Promise<string> {
@@ -78,12 +78,13 @@ async function inspectMediaFile(name: string, ctx: Context, deps: MediaAdmission
     }
   }
   if (!equalPath(real, await realpath(name))) return refused();
-  ctx.signal.throwIfAborted(); return { name, real, info, pins };
+  ctx.signal.throwIfAborted(); return { name, real, info, pins, maxBytes };
 }
 
 /** Refuse protected/changed files before a read guard can ask a futile question.
  * Every guard await is followed by the same live inspection, without another prompt. */
 export async function admitMediaFile(name: string, ctx: Context, deps: MediaAdmissionDependencies, previous?: MediaAdmission, maxBytes = MEDIA_AUDIO_BYTES): Promise<MediaAdmission> {
+  maxBytes = previous?.maxBytes ?? maxBytes;
   let admitted = await inspectMediaFile(name, ctx, deps, previous, maxBytes);
   for (const path of [name, admitted.real]) {
     if (await deps.checkRead("os.fs.read", { path }, ctx) !== null) return refused();
@@ -110,4 +111,30 @@ export async function readMediaDescriptor(pin: MediaAdmission, ctx: Context, dep
     await admitMediaFile(pin.name, ctx, deps, pin);
     ctx.signal.throwIfAborted(); return bytes;
   } finally { await handle.close(); }
+}
+
+// Only Unicode-listed emoji sequences can consume a joiner (Node >=25).
+const emojiSequence = new RegExp("\\p{RGI_Emoji_ZWJ_Sequence}", "gv");
+export function deceptiveMediaName(value: string): boolean {
+  return /[\p{Cc}\u061c\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u.test(value.replace(emojiSequence, ""));
+}
+
+export async function inspectTessdata(value: string, ctx: Context, deps: MediaAdmissionDependencies, state: string):
+Promise<{ directory?: string; warning?: string }> {
+  const ignore = (why: string) => ({ warning: "TESSDATA_PREFIX ignorata: " + why + "." });
+  const local = (path: string) => isAbsolute(path) && !/^[\\/]{2}|\p{Cc}/u.test(path) &&
+    (process.platform !== "win32" || /^[a-z]:[\\/]/i.test(path));
+  if (!local(value)) return ignore("serve un percorso locale assoluto senza controlli");
+  try {
+    const directory = await realpath(value);
+    if (!local(directory)) return ignore("destinazione non locale o con controlli");
+    if (!(await lstat(directory)).isDirectory()) return ignore("la destinazione non è una cartella");
+    for (const root of [ctx.workingDir, state, ...deps.protectedInputs(ctx)]) {
+      const canonical = await protectedReal(root);
+      if ([root, canonical].some(path => insideMediaRoot(path, directory) || insideMediaRoot(path, value))) {
+        return ignore("cartella nel progetto o in un percorso protetto");
+      }
+    }
+    return { directory };
+  } catch { return ignore("cartella assente o non verificabile"); }
 }

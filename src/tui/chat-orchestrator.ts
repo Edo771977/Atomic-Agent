@@ -2887,6 +2887,7 @@ export class ChatOrchestrator {
           }
         }
         if (result.status === "ask-human") this.notify(result.reason ?? "Scegli un altro audio e riprova.");
+        else if (result.reason) this.bus.emit({ type: "system_message", text: result.reason });
       } catch {
         if (active()) this.notify("Trascrizione interrotta: controlla il file audio e riprova.");
       }

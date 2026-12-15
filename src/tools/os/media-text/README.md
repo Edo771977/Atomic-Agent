@@ -37,7 +37,16 @@ entries qualify, in that order, after the image checks. With `--lang`, validate
 one to three distinct text codes before admission. After consent check exact
 inventory membership before opening the descriptor. A missing code returns
 to the person without fallback. Pass the original validated order as one
-argument after `-l`. No TESSDATA_PREFIX or extra options are forwarded.
+argument after `-l`. Codes allow up to two lowercase suffixes (47 characters total
+including separators). Consent mentions a configured TESSDATA_PREFIX without
+disclosing it. Only after approval, resolve a local absolute directory outside
+project, private state and protected paths for both calls, including default
+ita/eng selection. An invalid override yields a fixed warning and system defaults.
+Image rechecks retain the original 10 MiB ceiling. Audio and image names reject
+controls, bidi and invisible marks except joiners in Unicode RGI emoji sequences.
+
+With ATOMIC_AGENT_MEDIA_TEXT_E2E=1 set ATOMIC_AGENT_MEDIA_TEXT_TEST_DATA to
+an English traineddata file to test a custom directory under code qaa (20 rounds).
 See the [installation guide](../../../../docs/user/local-opt-in-tools.md#estrarre-il-testo-di-unimmagine).
 Language loading failures with a successful exit still withhold the result.
 No download, installation or network fallback is available.
