@@ -270,6 +270,17 @@ Scenario saves revalidate the canonical JSON encoding against the per-scenario b
 
 ## Browser-only scenario replay (sw4 partial)
 
+Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
+The stored content and trust digest include the entire step. Replay polls the
+guarded full ARIA view at 100 ms intervals for one exact role/name, rechecking
+trust and cancellation. The same wait default and ceiling apply. Mixed satisfies
+neither state. Playwright omits false, so a missing flag permits one read-only
+Chromium Accessibility.getFullAXTree lookup per sample in the replay context
+on the same single-frame page. No page script or interaction is added. An
+unreadable result asks the human. Numbered outcomes stay transient, outside
+the page view, trace, history and archive. Check cannot accompany screen.
+
+
 `createScenarioReplay` is a host API, absent from the model catalog, UI and default
 runtime. `SCENARIO_CAPABILITY` stays inert. The host supplies the canonical store,
 agent-owned Playwright backend, live approval gate, domain policy, read/input check,

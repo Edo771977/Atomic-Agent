@@ -66,10 +66,21 @@ For example, create the following file for your own local test application:
   "params": [],
   "steps": [
     { "kind": "navigate", "url": "http://127.0.0.1:8000/" },
-    { "kind": "click", "target": { "role": "button", "name": "Continue" } }
+    { "kind": "click", "target": { "role": "button", "name": "Continue" } },
+    { "kind": "check", "target": { "role": "checkbox", "name": "Salvato" }, "state": "checked", "timeoutMs": 5000 }
   ]
 }
 ```
+
+Use the last step if Continue selects a checkbox named Salvato. A check reads
+one exact accessible name and role (checkbox, radio, switch or menuitemcheckbox).
+Choose checked or unchecked. A mixed state satisfies neither. The optional
+timeout is an integer from 1 to 30000 ms and defaults to 10000 ms. During
+the wait the agent checks again without repeating the action. Missing or
+ambiguous targets stop replay. Review the live page if state is unavailable.
+The terminal reports the step number and outcome without saving the check
+result. Adding a check changes the digest and requires fresh trust. Earlier
+versions of the agent reject definitions containing this new step.
 
 Parameters have no saved defaults. Each use opens a private TUI screen whose
 input is hidden and never enters composer history or the input event bus.

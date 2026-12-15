@@ -7,6 +7,7 @@ import { withApprovalPresentation } from "../approval/approval-presentation.js";
 import { readAdmittedFile } from "../tools/read-scope/read-admitted-file.js";
 import { parseScenarioContract, type ScenarioContract } from "../tools/browser/scenario-contract.js";
 import { createScenarioStore, type ScenarioStoreDependencies } from "../tools/browser/scenario-store.js";
+import { ScenarioCheckError } from "../tools/browser/scenario-check.js";
 import { createScenarioReplay, SCENARIO_REPLAY_LIMITS, type ScenarioReplayDependencies } from "../tools/browser/scenario-replay.js";
 import type { ToolContext } from "../tools/tool-registry.js";
 
@@ -146,7 +147,9 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           if (!deps.browserEnabled()) throw Error("The browser is disabled. Enable browser access before replay, then retry.");
           const backend = deps.backend(), policy = deps.policy();
           if (!backend.scenarioReplayAllowed() || policy.userProfile) throw Error("Replay requires the agent-owned browser. Choose the agent browser and retry.");
-          ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps · Project: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
+          const checks = entry.scenario.steps.flatMap((step, i) => step.kind === "check"
+            ? ["\n" + (i + 1) + ". check " + step.target.role + " " + JSON.stringify(step.target.name) + " " + step.state] : []).join("");
+          ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps${checks} · Project: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
           if (!entry.trusted) await store!.trust(command.value, ctx);
           active(ctx); replaying = true;
           const result = await withExplicitBrowserApprovals(() => createScenarioReplay({ store: store!, backend, policy, dangerous: deps.approval, checkRead: deps.checkRead,
@@ -154,10 +157,11 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
             ...(deps.knownSecrets ? { knownSecrets: deps.knownSecrets } : {}),
             requestParameter: (parameter, signal) => ui.requestParameter({ name: deps.maskOutput(parameter.name), secret: parameter.secret }, signal),
           }).run(command.value, ctx));
-          return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n[Untrusted page view]\n${result.text}`)), untrusted: true as const };
+          return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n${result.checks?.map(line => line + "\n").join("") ?? ""}[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {
         // Replay errors can contain arbitrary page/parameter values. Never echo them.
+        if (replaying && error instanceof ScenarioCheckError) return { ok: false, text: error.message };
         const replayReason = ctx.signal.aborted || error instanceof Error && error.message === "Scenario replay cancelled or time limit exceeded."
           ? "Replay cancelled or its time limit expired." : "Replay stopped because the next step could not be verified or completed.";
         const message = replaying ? `${replayReason} An action may be partially complete. Ask the human to review the scenario and live page before trying again; no step was retried automatically.`

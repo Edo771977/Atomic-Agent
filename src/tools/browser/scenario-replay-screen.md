@@ -11,6 +11,8 @@ The host option defaults off. Disabled or non-Linux use refuses before desktop o
 browser startup. Only a nonempty sequence of screen steps skips Chromium.
 An empty scenario counts as a browser scenario and requires the agent-owned
 browser, just like mixed and browser-only scenarios.
+A browser `check` step cannot be combined with any `screen` step.
+Replay refuses that combination before starting either backend.
 Screen-only content still needs trust, the Linux host gate and per-capture consent. No runtime config
 key, tool catalog entry, grammar, prefix, recorder or UI is added.
 

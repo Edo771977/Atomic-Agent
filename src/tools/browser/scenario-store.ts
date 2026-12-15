@@ -31,7 +31,7 @@ function canonical(value: unknown): string {
   if (value !== null && typeof value === "object") return "{" + Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => JSON.stringify(k) + ":" + canonical(v)).join(",") + "}";
   return JSON.stringify(value);
 }
-const digest = (scenario: Readonly<ScenarioContract>) => createHash("sha256").update(canonical(scenario)).digest("hex");
+export const scenarioDigest = (scenario: Readonly<ScenarioContract>) => createHash("sha256").update(canonical(scenario)).digest("hex");
 function parse(raw: string): Readonly<ScenarioContract> {
   const scenario = parseScenarioContract(raw); if (!scenario) throw refused(); return scenario;
 }
@@ -91,7 +91,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
   const trustKey = (file: string, name: string, ctx: ToolContext) => JSON.stringify([ctx.sessionId, nativeKey(file), name]);
   const get = async (name: string, ctx: ToolContext) => {
     const snapshot = await load(ctx), scenario = snapshot.scenarios.find(s => s.name === name); if (!scenario) throw refused();
-    const hash = digest(scenario), key = trustKey(snapshot.file, name, ctx);
+    const hash = scenarioDigest(scenario), key = trustKey(snapshot.file, name, ctx);
     const trusted = trusts.get(key) === hash; if (!trusted) trusts.delete(key);
     return Object.freeze({ scenario, hash, trusted });
   };
@@ -114,7 +114,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
       scenarios.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
       const bytes = canonical({ version: 1, scenarios }); if (Buffer.byteLength(bytes) > MAX_BYTES) throw refused();
       await requireFsApproval(deps.approval, { kind: "write", paths: [snapshot.file], targetPaths: [snapshot.file], sessionId: ctx.sessionId,
-        tool: "scenario.store", reason: "Save inert scenario data", preview: digest(scenario), workingDir: ctx.workingDir, trustConfigPaths: deps.approval.trustConfigPaths }, ctx.signal);
+        tool: "scenario.store", reason: "Save inert scenario data", preview: scenarioDigest(scenario), workingDir: ctx.workingDir, trustConfigPaths: deps.approval.trustConfigPaths }, ctx.signal);
       snapshot.verify();
       if (!stat(snapshot.directory)) mkdirSync(snapshot.directory, { mode: 0o700 });
       const temporary = join(snapshot.directory, `.scenario-${randomBytes(16).toString("hex")}.tmp`);
@@ -132,15 +132,15 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
         const remaining = stat(temporary);
         if (remaining && staged && remaining.dev === staged.dev && remaining.ino === staged.ino && !remaining.isSymbolicLink() && nativeKey(native(snapshot.directory)) === nativeKey(snapshot.directory)) unlinkSync(temporary);
       }
-      const key = trustKey(snapshot.file, scenario.name, ctx); if (trusts.get(key) !== digest(scenario)) trusts.delete(key);
-      return { name: scenario.name, hash: digest(scenario), untrusted: true as const };
+      const key = trustKey(snapshot.file, scenario.name, ctx); if (trusts.get(key) !== scenarioDigest(scenario)) trusts.delete(key);
+      return { name: scenario.name, hash: scenarioDigest(scenario), untrusted: true as const };
     },
     trust: async (name: string, ctx: ToolContext) => {
       const before = await get(name, ctx);
       await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "scenario.trust", category: "other", askEveryLevel: true,
         reason: "Trust this exact scenario content; every browser step retains its existing guards", preview: before.hash + "\n" + canonical(before.scenario), workdir: ctx.workingDir }, ctx.signal, true);
       const after = await get(name, ctx); if (after.hash !== before.hash) throw refused();
-      const snapshot = await load(ctx); if (digest(snapshot.scenarios.find(s => s.name === name)!) !== before.hash) throw refused();
+      const snapshot = await load(ctx); if (scenarioDigest(snapshot.scenarios.find(s => s.name === name)!) !== before.hash) throw refused();
       trusts.set(trustKey(snapshot.file, name, ctx), before.hash);
       return Object.freeze({ ...after, trusted: true });
     },

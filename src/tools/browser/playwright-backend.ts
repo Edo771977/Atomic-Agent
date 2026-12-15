@@ -354,6 +354,25 @@ export class PlaywrightBackend implements BrowserBackend {
     return toRefDescription(raw, page.url());
   }
 
+  /** AI snapshots omit false. Read the browser accessibility tree only,
+   * without page evaluation, DOM access, input, or a network request. */
+  async scenarioCheckedState(role: string, name: string, url: string): Promise<string | undefined> {
+    if (!this.replayContextOnly) return;
+    const page = await this.requireActivePage();
+    this.requestGuards.throwIfRefused(page);
+    if (page.url() !== url || page.frames().length !== 1) return;
+    const session = await page.context().newCDPSession(page);
+    try {
+      const { nodes } = await session.send("Accessibility.getFullAXTree");
+      this.requestGuards.throwIfRefused(page);
+      if (page.url() !== url || page.frames().length !== 1) return;
+      const matches = nodes.filter(node => !node.ignored && node.role?.value === role && node.name?.value === name);
+      if (matches.length !== 1) return;
+      const value = matches[0]!.properties?.find(p => p.name === "checked")?.value.value;
+      return value === "false" ? "unchecked" : value === "true" ? "checked" : value === "mixed" ? "mixed" : undefined;
+    } finally { await session.detach(); }
+  }
+
   async currentUrl(): Promise<string> {
     const page = await this.requireActivePage();
     return page.url();
