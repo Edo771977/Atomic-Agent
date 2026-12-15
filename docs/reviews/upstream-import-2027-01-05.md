@@ -47,16 +47,22 @@ La [#613](https://github.com/Edo771977/Atomic-Agent/pull/613) conserva la lettur
 
 **Eseguiti** `npm run --silent upstream:status -- --upstream-ref upstream/main` prima e dopo `git fetch upstream main`. Punta invariata `898d119cafc5a4fb3c793fa15f67524debc98ea8`. SHA-256 identico `17927481ae75264017a8e3a897304732845ca14792a4c2404c422d94c4fefe73`. Su 1034 patch, 119 identiche, 21 presenti, 66 pulite e 828 in conflitto. Nessun nuovo commit da classificare secondo il [perimetro](../user/fork-scope.md). Nessuna sotto-ondata proposta.
 
-**Eseguita** la ricerca di “Premature close” nei log dei tre job Bubblewrap della #612. Zero occorrenze. Sei test verdi di sandbox-git-integration per job, 44435 ms normale, 32083 ms ARM64 e 35532 ms root.
+**Eseguita** la ricerca di “Premature close” nei sei log Bubblewrap completati di A e B. Zero occorrenze. Sei test verdi di sandbox-git-integration per job. Durate in millisecondi.
+
+| Run | Normale | ARM64 | Root |
+|---|---:|---:|---:|
+| [#612](https://github.com/Edo771977/Atomic-Agent/actions/runs/49656498662) | 44435 | 32083 | 35532 |
+| [#613](https://github.com/Edo771977/Atomic-Agent/actions/runs/49657557348) | 31796 | 21643 | 35048 |
 
 ## D. Consegna
 
-**Eseguiti** lint, imports:check, typecheck:tests e docs:check per A e B. Nessun nuovo errore rispetto alle 659 diagnostiche censite. Il primo docs:check di A segnalava checksum diversi per gli archivi. Riproduzione identica su main con gli stessi file in CRLF e `npm run docs:check`. Ripristinati nel clone i byte LF di Git, senza modifiche agli archivi nelle PR. Controllo superato. Eseguito `git merge-tree --write-tree` per A e B contro main e fra loro, senza conflitti.
+**Eseguiti** lint, imports:check, typecheck:tests e docs:check sui tre rami. Nessun nuovo errore rispetto alle 659 diagnostiche censite. Il primo docs:check di A segnalava checksum diversi per gli archivi. Riproduzione identica su main con gli stessi file in CRLF e `npm run docs:check`. Ripristinati nel clone i byte LF di Git, senza modifiche agli archivi nelle PR. Controllo superato. Eseguito `git merge-tree --write-tree` per ogni ramo contro main e per le tre coppie, senza conflitti. Verificato anche il delta strutturale del ledger.
 
-**Eseguita** la lettura delle PR aperte alle 22:58:10 del 15 dicembre, ora di Roma, prima della pubblicazione del rapporto.
+**Eseguita** la lettura delle PR aperte alle 23:01:41 del 15 dicembre, ora di Roma. Il push di questa fotografia riavvia i controlli sulla #614. I job ancora in corso non hanno un esito definitivo.
 
 | Ordine | PR e livello | Head | CI GitHub |
 |---|---|---|---|
 | 1 | [#612](https://github.com/Edo771977/Atomic-Agent/pull/612) [sicurezza] | `ae9610088` | 11 IN_PROGRESS, 10 SUCCESS |
-| 2 | [#613](https://github.com/Edo771977/Atomic-Agent/pull/613) [sicurezza] | `ffcdafa67` | 21 IN_PROGRESS |
+| 2 | [#613](https://github.com/Edo771977/Atomic-Agent/pull/613) [sicurezza] | `ffcdafa67` | 11 IN_PROGRESS, 10 SUCCESS |
+| 3 | [#614](https://github.com/Edo771977/Atomic-Agent/pull/614) [doc/test] | `1700073ac` | 16 IN_PROGRESS |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab05391` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
