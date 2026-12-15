@@ -527,7 +527,7 @@
       "scenario-consumer-e2e e scenario-consumer-files"
     ],
     "ci": {
-      "observedAtRome": "2026-12-15T11:23:13+01:00",
+      "observedAtRome": "2026-12-15T11:24:51+01:00",
       "openPullRequests": {
         "604": {
           "head": "70ffb1fd14cfc04aa72a04b7a7a1e9559430607e",
@@ -748,6 +748,96 @@
               "name": "Windows core reliability",
               "state": "IN_PROGRESS",
               "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159069"
+            }
+          ]
+        },
+        "606": {
+          "head": "5116b9942dd0edfffab1da538e80a6ee9f8231f9",
+          "level": "[doc/test]",
+          "order": "3",
+          "counts": {
+            "IN_PROGRESS": 16
+          },
+          "checks": [
+            {
+              "name": "native-linux",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133211/job/152450124257"
+            },
+            {
+              "name": "W10.2 sample (grammar, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130776"
+            },
+            {
+              "name": "W10.2 sample (grammar, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130607"
+            },
+            {
+              "name": "W10.2 sample (grammar, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130564"
+            },
+            {
+              "name": "W10.2 sample (skipped, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130673"
+            },
+            {
+              "name": "W10.2 sample (skipped, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130742"
+            },
+            {
+              "name": "W10.2 sample (skipped, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130585"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130931"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130633"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130720"
+            },
+            {
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130372"
+            },
+            {
+              "name": "test (no canvas)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130253"
+            },
+            {
+              "name": "Offline process smoke",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130002"
+            },
+            {
+              "name": "macOS verify browser",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130570"
+            },
+            {
+              "name": "Windows inert runner diagnosis",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130264"
+            },
+            {
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49518133217/job/152450130478"
             }
           ]
         },

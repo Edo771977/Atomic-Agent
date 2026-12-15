@@ -47,12 +47,12 @@ node node_modules/vitest/vitest.mjs run --maxWorkers=3 src/tui/scenario- src/run
 
 Il [ledger della notte](upstream-import-2026-12-15-night29-ledger.json) conserva i dati storici e aggiunge il delta con base, prove e fotografia per job. **Eseguiti** lint, imports:check, typecheck:tests senza errori nuovi e docs:check. Il primo checkout Windows in CRLF non conserva i checksum di docs/archive. Riproduzione su main con core.autocrlf=true e npm run docs:check, già documentata nella notte 28. Ripristinati i byte LF di Git, senza modifiche versionate all'archivio. **Eseguito** git merge-tree --write-tree contro main e per ogni coppia dei tre rami, zero conflitti. Per il documento 0 mutazioni tentate e 0 uccise, controllo di copertura e derivazione del ledger. Nessun nuovo test su processi o filesystem reali da ripetere. Nessuna modifica alle soglie o alla quarantena.
 
-**Eseguita** la lettura delle PR aperte alle 11:23 del 15 dicembre 2026, ora di Roma. I controlli in corso hanno esito ancora aperto. Tutte le basi sono main.
+**Eseguita** la lettura delle PR aperte alle 11:24 del 15 dicembre 2026, ora di Roma. I controlli in corso hanno esito ancora aperto. Tutte le basi sono main. Per #606 la tabella riguarda il primo commit. La pubblicazione di questo aggiornamento avvia nuovi controlli.
 
 | Ordine | PR e livello | Head | CI osservata |
 |---|---|---|---|
 | 1 | [#604](https://github.com/Edo771977/Atomic-Agent/pull/604) [doc/test] | `70ffb1fd1` | 11 IN_PROGRESS, 10 SUCCESS |
 | 2 | [#605](https://github.com/Edo771977/Atomic-Agent/pull/605) [sicurezza] | `ad2526197` | 11 IN_PROGRESS, 8 SUCCESS |
-| 3 | night29/phase-report [doc/test] | Questo documento | Non eseguita al momento della fotografia. Numero e CI successivi al push nella descrizione della PR. |
+| 3 | [#606](https://github.com/Edo771977/Atomic-Agent/pull/606) [doc/test] | `5116b9942` | 16 IN_PROGRESS |
 | Fuori sequenza | [#600](https://github.com/Edo771977/Atomic-Agent/pull/600) [sicurezza] | `f4c746802` | 1 FAILURE, 14 SUCCESS · [W10.2 complete-step cost (skipped)](https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030872) |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab05391` | 1 FAILURE, 14 SUCCESS · [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
