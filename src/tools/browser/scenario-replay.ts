@@ -176,7 +176,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           return matches[0]!;
         };
         const checks: string[] = [];
-        let completed = 0;
+        let completed = 0, acted = false;
         for (const step of initial.scenario.steps) {
           await verify();
           // file://localhost is admitted only by the existing native file URL,
@@ -186,7 +186,12 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
               await checkScenarioState(step, completed + 1, controller.signal, SCENARIO_REPLAY_LIMITS.targetRefs, verify, async () => {
                 const result = await invoke("browser.read_aria", { mode: "full" });
                 return { text: pageText(result), url: String(result.details.url) };
-              }, url => replay!.scenarioCheckedState(step.target.role, step.target.name, url));
+              }, (url, explicit) => explicit
+                ? replay!.scenarioCheckedState(step.target.role, step.target.name, url, explicit)
+                : replay!.scenarioCheckedState(step.target.role, step.target.name, url)).catch(error => {
+                  if (acted && error instanceof ScenarioCheckError) error.message += ". Attenzione, un'azione potrebbe essere già stata completata in parte.";
+                  throw error;
+                });
               checks.push("passo " + (completed + 1) + ": verifica superata");
               break;
             case "screen": screenText = pageText(await invoke("screen.elements", {})); break;
@@ -216,6 +221,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
             case "act": await invoke("browser.act", { ...step.action, ...(step.target ? { ref: await resolveTarget(step.target) } : {}) }); break;
             default: throw refusal();
           }
+          if (step.kind === "click" || step.kind === "type" || step.kind === "act") acted = true;
           controller.signal.throwIfAborted(); completed++;
         }
         const text = initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));

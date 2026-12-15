@@ -37,9 +37,9 @@ async function boundedRead<T>(read: () => Promise<T>, signal: AbortSignal, end: 
 
 export async function checkScenarioState(step: Check, number: number, signal: AbortSignal, maxRefs: number,
   verify: () => Promise<void>, read: () => Promise<{ text: string; url: string }>,
-  fallback: (url: string) => Promise<string | undefined>): Promise<void> {
+  lookup: (url: string, explicit?: string) => Promise<string | undefined>): Promise<void> {
   const end = performance.now() + (step.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS);
-  let observed = false;
+  let last: string | undefined, interval = 100;
   for (;;) {
     await verify();
     let state: string | undefined;
@@ -50,31 +50,34 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
       if (!nodes.some(Boolean) && !text.startsWith("url: ")) throw new ScenarioCheckError(number, "unknown");
       if (nodes.filter(node => node?.ref).length > maxRefs) throw new ScenarioCheckError(number, "unknown");
       const matches = nodes.filter(node => node?.role === step.target.role && (node.name ?? "") === step.target.name);
-      if (matches.length !== 1) throw new ScenarioCheckError(number, "missing");
-      const node = matches[0]!;
-      if (!node.ref) throw new ScenarioCheckError(number, "unknown");
-      const flags = node.flags.filter(flag => /^checked(?:=|$)/.test(flag));
-      if (!flags.length) {
-        await verify();
-        state = await boundedRead(() => fallback(url), signal, end);
-      } else if (flags.length === 1) {
-        state = flags[0] === "checked" || flags[0] === "checked=true" ? "checked" :
+      if (matches.length > 1) throw new ScenarioCheckError(number, "missing");
+      const node = matches[0];
+      if (!node) state = "missing";
+      else {
+        if (!node.ref) throw new ScenarioCheckError(number, "unknown");
+        const flags = node.flags.filter(flag => /^checked(?:=|$)/.test(flag));
+        const explicit = flags[0] === "checked" || flags[0] === "checked=true" ? "checked" :
           flags[0] === "checked=false" ? "unchecked" : flags[0] === "checked=mixed" ? "mixed" : undefined;
+        if (flags.length > 1 || (flags.length && !explicit)) throw new ScenarioCheckError(number, "unknown");
+        await verify();
+        state = await boundedRead(() => lookup(url, explicit), signal, end);
       }
     } catch (error) {
       await verify();
-      if (error instanceof ReadDeadline && observed) break;
+      if (error instanceof ReadDeadline && last) break;
       throw error instanceof ScenarioCheckError ? error : new ScenarioCheckError(number, "unknown");
     }
     await verify();
     if (!state) throw new ScenarioCheckError(number, "unknown");
-    observed = true;
+    if (state === "ambiguous") throw new ScenarioCheckError(number, "missing");
+    last = state;
     const remaining = end - performance.now();
     if (state === step.state && remaining >= 0) return;
     if (remaining <= 0) break;
-    await pause(Math.min(100, remaining), signal);
+    await pause(Math.min(interval, remaining), signal);
+    interval = Math.min(500, interval + 100);
     await verify();
     if (performance.now() >= end) break;
   }
-  throw new ScenarioCheckError(number, step.state);
+  throw new ScenarioCheckError(number, last === "missing" ? "missing" : step.state);
 }

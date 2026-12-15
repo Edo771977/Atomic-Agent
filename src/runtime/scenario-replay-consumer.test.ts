@@ -17,6 +17,7 @@ beforeEach(() => {
   const gate = new ApprovalGate({ level: 1, emit: request => { requests.push(request); payloads.push(approvalRequestPayload(request, gate)); gate.resolve({ approvalId: request.approvalId, approved: request.tool !== deny }); } });
   child = {
     ensureReady: vi.fn(async () => {}), shutdown: vi.fn(async () => { secrets = []; }),
+    scenarioCheckedState: async (_role: string, _name: string, _url: string, explicit?: string) => explicit,
     scenarioReplayDownloadAttempts: () => 0, scenarioReplaySecrets: () => secrets, retainScenarioSecret: (value: string) => secrets.push({ label: "scenario", value }),
     currentUrl: vi.fn(async () => url), hasRef: vi.fn(async () => true),
     snapshot: vi.fn(async () => ({ url, title: "ordinary", digest: "snapshot", refs: ["e1", "e2"], text: names.map((name, i) => `- button [ref=e${i + 1}]: ${name}`).join("\n") + '\n- textbox [ref=e9]: City\n' + (secrets[0]?.value ?? "") })),
@@ -191,4 +192,61 @@ it("keeps the last contrary state if the next poll crosses the deadline", async 
   const result = run().catch(error => error);
   await vi.advanceTimersByTimeAsync(201);
   expect((await result).message).toContain("passo 1: verifica fallita (atteso checked)");
+});
+
+it.each(["within", "late", "duplicate", "abort"])("waits only for missing targets: %s", async mode => {
+  vi.useFakeTimers();
+  const controller = new AbortController(); ctx.signal = controller.signal;
+  let visible = false;
+  checkPage(() => visible ? box + " [checked]" : mode === "duplicate" ? box + "\n" + box.replace("e1", "e2") : '- button "Save" [ref=e2]', "checked", 450);
+  setTimeout(() => { visible = true; if (mode === "abort") controller.abort(); }, mode === "late" ? 451 : 50);
+  const pending = run();
+  const assertion = mode === "within" ? expect(pending).resolves.toMatchObject({ completed: 1 }) :
+    expect(pending).rejects.toThrow(mode === "abort" ? /cancelled/ : /passo 1: bersaglio mancante o ambiguo/);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(child.shutdown).toHaveBeenCalledTimes(mode === "duplicate" ? 1 : 0);
+  await vi.advanceTimersByTimeAsync(500); await assertion;
+  expect(child.snapshot).toHaveBeenCalledTimes(mode === "duplicate" || mode === "abort" ? 1 : 3);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("bounds 30 seconds of guarded dispatches", async () => {
+  vi.useFakeTimers();
+  const times: number[] = [];
+  deps.dispatchGuard = vi.fn(() => null);
+  checkPage(() => { times.push(performance.now()); return box + " [checked=false]"; }, "checked", 30000);
+  const assertion = expect(run()).rejects.toThrow(/verifica fallita/);
+  await vi.advanceTimersByTimeAsync(30001); await assertion;
+  expect(times).toHaveLength(62);
+  expect(times.slice(0, 7)).toEqual([0, 100, 300, 600, 1000, 1500, 2000]);
+  expect(deps.checkRead).toHaveBeenCalledTimes(times.length);
+  expect(deps.dispatchGuard).toHaveBeenCalledTimes(times.length);
+  expect(vi.mocked(deps.store.get).mock.calls.length).toBeGreaterThanOrEqual(times.length * 3);
+});
+
+it.each(["checked", "unknown"] as const)("warns on %s only after an action", async state => {
+  vi.useFakeTimers();
+  const warning = "un'azione potrebbe essere già stata completata in parte";
+  const click = scenario.steps[1]!;
+  checkPage(() => '- button [ref=e2]: Send\n' + box + (state === "checked" ? " [checked=false]" : ""));
+  const failure = async () => {
+    const pending = run().catch((e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(50); return pending;
+  };
+  scenario.steps.unshift({ kind: "navigate", url });
+  const first = await failure();
+  expect(first).toContain("passo 2:"); expect(first).not.toContain(warning);
+  scenario.steps.splice(1, 0, click); names = ["other", "Send"];
+  const second = await failure();
+  expect(second).toContain("passo 3:"); expect(second).toContain(warning);
+  expect(child.click).toHaveBeenCalledTimes(1); safe(second);
+});
+
+it.each(["missing", "ambiguous"])("handles %s from the frame lookup", async disposition => {
+  vi.useFakeTimers();
+  checkPage(box, "unchecked", 300);
+  child.scenarioCheckedState = vi.fn(async () => disposition);
+  const assertion = expect(run()).rejects.toThrow(/bersaglio mancante o ambiguo/);
+  await vi.advanceTimersByTimeAsync(301); await assertion;
+  expect(child.scenarioCheckedState).toHaveBeenCalledTimes(disposition === "missing" ? 2 : 1);
 });

@@ -272,12 +272,16 @@ Scenario saves revalidate the canonical JSON encoding against the per-scenario b
 
 Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 The stored content and trust digest include the entire step. Replay polls the
-guarded full ARIA view at 100 ms intervals for one exact role/name, rechecking
-trust and cancellation. The same wait default and ceiling apply. Mixed satisfies
-neither state. Playwright omits false, so a missing flag permits one read-only
-Chromium Accessibility.getFullAXTree lookup per sample in the replay context
-on the same single-frame page. No page script or interaction is added. An
-unreadable result asks the human. Numbered outcomes stay transient, outside
+guarded full ARIA view for one exact role/name, rechecking trust, read scope,
+dispatch policy and cancellation on each poll. Intervals grow in 100 ms steps
+from 100 to 500 ms. A missing target shares the state deadline. Ambiguity
+stops immediately. Mixed satisfies neither state. Playwright omits false.
+For omitted flags or multiple frames, the agent-owned replay context reads
+Page.getFrameTree and Accessibility.getFullAXTree by frame on the same URL.
+Only the main frame supplies state. A duplicate in a child frame vetoes
+the check. No page script or interaction is added. Unreadable state asks
+the human. Failed checks after click, type or act warn that an action may
+already be partially complete. Numbered outcomes stay transient, outside
 the page view, trace, history and archive. Check cannot accompany screen.
 
 

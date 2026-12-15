@@ -149,7 +149,7 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           if (!backend.scenarioReplayAllowed() || policy.userProfile) throw Error("Replay requires the agent-owned browser. Choose the agent browser and retry.");
           const checks = entry.scenario.steps.flatMap((step, i) => step.kind === "check"
             ? ["\n" + (i + 1) + ". check " + step.target.role + " " + JSON.stringify(step.target.name) + " " + step.state] : []).join("");
-          ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps${checks} · Project: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
+          ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps${checks}\nProject: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
           if (!entry.trusted) await store!.trust(command.value, ctx);
           active(ctx); replaying = true;
           const result = await withExplicitBrowserApprovals(() => createScenarioReplay({ store: store!, backend, policy, dangerous: deps.approval, checkRead: deps.checkRead,
