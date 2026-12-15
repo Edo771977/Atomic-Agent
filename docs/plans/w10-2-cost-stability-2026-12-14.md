@@ -115,3 +115,9 @@ Questa simulazione non riproduce gli effetti di una vera modifica sul JIT
 o sull’allocazione. Per decidere, confrontare in CI la serie indipendente
 con quella attuale e un rallentamento noto. Lasciare visibili le code della
 distribuzione. Nessuna modifica al gate, alla soglia o al workflow in questa PR.
+
+## Decisione del proprietario (14 dicembre 2026): opzione 2
+
+La [PR #602](https://github.com/Edo771977/Atomic-Agent/pull/602) applica
+la mediana di tre processi a tutti i 63 casi. Soglia invariata a 1,2.
+Ogni rapporto singolo sopra 1,35 genera un avviso.

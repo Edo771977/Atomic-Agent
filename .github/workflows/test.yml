@@ -40,14 +40,16 @@ concurrency:
 
 jobs:
   w102-cost:
-    name: W10.2 complete-step cost (${{ matrix.path }})
+    name: W10.2 sample (${{ matrix.path }}, ${{ matrix.sample }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         path: [grammar, skipped, native_tools]
+        sample: [1, 2, 3]
     env:
+      ATOMIC_AGENT_W102_SAMPLE: w102-${{ matrix.path }}-${{ matrix.sample }}.jsonl
       ATOMIC_AGENT_W102_COST_GATE: "1"
       ATOMIC_AGENT_W102_COST_PATH: ${{ matrix.path }}
     steps:
@@ -60,7 +62,45 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Compare all step costs and outcomes with main
+      - name: Measure all step costs and compare outcomes with main
+        run: node scripts/run-tests.mjs src/agent/step/step-main-parity.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: w102-${{ matrix.path }}-${{ matrix.sample }}
+          path: ${{ env.ATOMIC_AGENT_W102_SAMPLE }}
+          if-no-files-found: error
+          retention-days: 1
+
+  w102-verdict:
+    needs: w102-cost
+    if: ${{ !cancelled() }}
+    name: W10.2 complete-step cost (${{ matrix.path }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        path: [grammar, skipped, native_tools]
+    env:
+      ATOMIC_AGENT_W102_COLLECT_DIR: w102-results
+      ATOMIC_AGENT_W102_COST_GATE: "1"
+      ATOMIC_AGENT_W102_COST_PATH: ${{ matrix.path }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "25.7"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: w102-${{ matrix.path }}-*
+          path: w102-results
+          merge-multiple: true
+      - name: Compare the three independent ratios for every case
         run: node scripts/run-tests.mjs src/agent/step/step-main-parity.test.ts
 
   test:

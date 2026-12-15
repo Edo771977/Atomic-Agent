@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import { PRE_W16_W18_TOOL_DESCRIPTORS } from "../../llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js";
@@ -229,6 +233,76 @@ describe("sixth review: parity outside the retained guarantees", () => {
   });
 });
 
+function assessCost(ratios: number[]) {
+  if (ratios.length !== 3 || ratios.some(r => !Number.isFinite(r) || r <= 0)) {
+    throw new Error("expected three positive W10.2 ratios");
+  }
+  const value = median(ratios);
+  return { ratios, median: value, passed: value <= 1.2, spikes: ratios.filter(r => r > 1.35) };
+}
+
+describe("independent process costs", () => {
+  it("allows equality and reports individual spikes", () => {
+    expect(assessCost([1.36, 1, 1.2])).toMatchObject({ median: 1.2, passed: true, spikes: [1.36] });
+  });
+  it("rejects a majority above the limit even with a fast outlier", () => {
+    expect(assessCost([1.201, 1.35, 0.8])).toMatchObject({ median: 1.201, passed: false, spikes: [] });
+  });
+  it("rejects incomplete or invalid measurements", () => {
+    expect(() => assessCost([1, 1])).toThrow();
+    expect(() => assessCost([1, NaN, 1])).toThrow();
+  });
+});
+
+// Keep the original file order within each process. Use a fresh result file
+// per child so that console formatting cannot affect the comparison.
+function costKey(bytes: number, path: Path, label: string) {
+  return JSON.stringify([bytes, path, label]);
+}
+
+async function measureTransport(path: Path, filter: string[]) {
+  const vitest = fileURLToPath(new URL("../../../node_modules/vitest/vitest.mjs", import.meta.url));
+  const folder = mkdtempSync(join(tmpdir(), "w102-"));
+  const file = join(folder, "ratios.jsonl");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        vitest, "run", "src/agent/step/step-main-parity.test.ts", ...filter,
+      ], {
+        stdio: "inherit", windowsHide: true,
+        env: { ...process.env, ATOMIC_AGENT_W102_COST_PATH: path, ATOMIC_AGENT_W102_SAMPLE: file, ATOMIC_AGENT_STATE_DIR: "" },
+      });
+      child.once("error", reject);
+      child.once("close", (code, signal) => code === 0 ? resolve() : reject(new Error(`W10.2 ${path} exited with ${signal ?? code}`)));
+    });
+    return readSample(file);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function readSample(file: string) {
+  const ratios = new Map<string, number>();
+  for (const line of readFileSync(file, "utf8").trim().split("\n")) {
+    const { key, ratio } = JSON.parse(line);
+    if (ratios.has(key)) throw new Error(`Duplicate W10.2 sample ${key}`);
+    ratios.set(key, ratio);
+  }
+  return ratios;
+}
+
+async function sampleTransport(path: Path, filter: string[]) {
+  const directory = process.env.ATOMIC_AGENT_W102_COLLECT_DIR;
+  if (directory) {
+    return [1, 2, 3].map(index => readSample(join(directory, `w102-${path}-${index}.jsonl`)));
+  }
+  const results = await Promise.allSettled(Array.from({ length: 3 }, () => measureTransport(path, filter)));
+  return results.map(result => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
+}
+
 // Every PR/main push runs this entire matrix across three required transport jobs.
 // Keep the ordinary functional suite within its own job deadline.
 const costPath = process.env.ATOMIC_AGENT_W102_COST_PATH;
@@ -240,7 +314,28 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
     { label: "unknown tools", unit: '{"tool":"x","n":1}\n' },
     { label: "long name", unit: "a." }, { label: "think openers", unit: "<think>" },
   ];
+  const output = process.env.ATOMIC_AGENT_W102_SAMPLE;
+  if (output && process.env.ATOMIC_AGENT_W102_COLLECT_DIR) throw new Error("Ambiguous W10.2 mode");
+  const samples = new Map<Path, ReturnType<typeof sampleTransport>>();
+  let filter: string[] = [];
+  beforeAll(({}, suite) => {
+    // A focused local run should only measure the requested cases.
+    const selected = suite.tasks.filter(task => task.mode === "run");
+    if (selected.length !== suite.tasks.length) {
+      filter = ["-t", selected.map(task => task.name).join("|")];
+    }
+  });
   for (const bytes of [65_536, 262_144, 1_048_576]) for (const path of paths.filter(path => costPath === undefined || path === costPath)) it.each(forms)(`${bytes / 1024} KiB ${path}: $label`, async ({ unit, label }) => {
+    const key = costKey(bytes, path, label);
+    if (!output) {
+      if (!samples.has(path)) samples.set(path, sampleTransport(path, filter));
+      const runs = await samples.get(path)!;
+      const decision = assessCost(runs.map(run => run.get(key) ?? NaN));
+      console.info("W10.2", JSON.stringify({ bytes, path, label, ...decision }));
+      for (const spike of decision.spikes) console.warn(`\n::warning::W10.2 ${bytes / 1024} KiB ${path} ${label} ratio ${spike} > 1.35`);
+      expect(decision.passed).toBe(true);
+      return;
+    }
     const repeated = unit.repeat(Math.ceil(bytes / unit.length)).slice(0, bytes);
     const text = label === "long name" ? JSON.stringify({ tool: repeated, args: {} }) : repeated;
     const qwen = label === "think openers";
@@ -268,7 +363,8 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
       console.info("main-relative-step-budget", JSON.stringify({ bytes, path, label,
         mainMs: sampled.mainMs, branchMs: sampled.branchMs, ratio: sampled.ratio,
         pairRatios: sampled.pairs.map(p => p.branch / p.main), samples: sampled.pairs.length }));
-      expect(sampled.ratio).toBeLessThanOrEqual(1.2);
+      expect(sampled.ratio).toBeGreaterThan(0);
+      appendFileSync(output, JSON.stringify({ key, ratio: sampled.ratio }) + "\n");
     } finally { reference.dispose(); candidateFixture.dispose(); }
   // Three paired five-minute observations can exceed the old per-case 30 minutes.
   // The transport job retains its existing hard 60-minute ceiling.
