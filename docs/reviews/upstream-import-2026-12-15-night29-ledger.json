@@ -1,0 +1,929 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-13",
+    "requestedReportFilename": "upstream-import-2026-12-28.md",
+    "baseMain": "e9b2a143642e22bfdb81a3a6718577311ff29a73",
+    "path": null,
+    "reason": "Notte 24: proposta del comando TUI media-text e follow-up di revisione in due PR indipendenti; le altre decisioni sono ereditate dalla notte 23.",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-13-night23-ledger.json",
+    "previousLedgerGitRef": "e9b2a143642e22bfdb81a3a6718577311ff29a73",
+    "previousLedgerSha256": "9913e71bc70cf8c6e6312b47a757fe5a62aba5a4485f0dc46c7b1fb89026279e",
+    "identitySource": "docs/reviews/upstream-import-2026-12-12-ledger.json",
+    "identitySourceGitRef": "7707e7b6d2e295665d5f2a72afc725955bee560c",
+    "identitySourceSha256": "c3b1b8973ec725da02bd0b6dc58b0929f94281e192fd19b0d073c625d210eb07",
+    "inheritedEntries": 355,
+    "excluded475": 15,
+    "identityCountsMeasuredAtSource": {
+      "già-nel-fork": 184,
+      "esclusa-475": 15,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 7
+    },
+    "previousMetadataCountsHistorical": [
+      186,
+      149,
+      5
+    ],
+    "countDiscrepancy": "Full identity source: 184/149/7; inherited delta metadata: 186/149/5. Historical metadata is preserved, not certified or silently normalized.",
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "brokerBuilt": false,
+    "mergedByThisChat": false,
+    "defaultChanged": false,
+    "productionChanged": false,
+    "proposedProductionChangePullRequests": [
+      593,
+      594
+    ]
+  },
+  "ownerDecisions": [
+    {
+      "item": "#2001",
+      "state": "chiusa",
+      "limit": "Headless conserva allowlist solo restrittive, output bounded e rifiuto quando manca il consenso; non aggiunge una TTY."
+    },
+    {
+      "item": "#1756",
+      "state": "chiusa",
+      "limit": "I grant restano vincolati al turno; #1867 resta rinviata e subagent.run escluso."
+    },
+    {
+      "item": "#2047 sw1–sw5",
+      "state": "chiusa",
+      "limit": "Store/catalogo/UI restano opt-in; il renderer isolato disponibile è Linux, senza bridge runtime."
+    },
+    {
+      "item": "#555 TCP iframe",
+      "state": "chiusa",
+      "limit": "0 HTTP e 0 byte nei casi bloccati, ma TCP possibile e causa non attribuita; nessun altro lavoro di attribuzione per decisione del proprietario."
+    },
+    {
+      "item": "#1680 Windows",
+      "state": "chiusa",
+      "limit": "Ultimo tentativo sotto 60/60: backend di produzione assente, conservati soltanto contratto, test e misure."
+    },
+    {
+      "item": "#1680 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Serve un host macOS reale con accessibility e fixture propria."
+    },
+    {
+      "item": "#1827",
+      "state": "rinviata a macOS",
+      "limit": "Le venti prove native del cache mount su macOS non sono eseguite."
+    },
+    {
+      "item": "#1905 Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): os.code.lsp isolato rifiuta su Windows; tools.lsp.enabled spento per un confine stretto. initialize confinato 0/20 prima di tsserver con Node installato (libuv 1.52.1). Riapertura: runtime di sistema con libuv >= 1.53 e due serie A2 20+20."
+    },
+    {
+      "item": "#1905 macOS",
+      "state": "rinviata a macOS",
+      "limit": "Confine letture legacy non provato su un host macOS reale."
+    },
+    {
+      "item": "#2047 renderer Windows",
+      "state": "chiusa",
+      "limit": "Chiusa con il limite per decisione del proprietario (13 dicembre 2026): app_open resta rifiutato su Windows; rendering confinato 0/20. Riaprire solo dopo #1905 Windows e un rendering confinato positivo."
+    },
+    {
+      "item": "#2047 renderer macOS",
+      "state": "rinviata a macOS",
+      "limit": "Isolamento renderer da verificare su un host macOS reale."
+    },
+    {
+      "item": "#1691 click Linux",
+      "state": "rinviata",
+      "limit": "API host e fix #579 presenti; seguito CJK proposto in #588: sottostringhe cinesi semplificate/tradizionali e giapponesi normalizzate, confini latini invariati; consumer, testo, tasti e recorder restano rinviati."
+    },
+    {
+      "item": "#1691 testo/tasti/recorder",
+      "state": "rinviata",
+      "limit": "Nessun consumer del click deciso; nessuna implementazione aggiunta."
+    },
+    {
+      "item": "#1855 / #1867",
+      "state": "rinviata",
+      "limit": "Hook di sessione e seguito fan-out restano rinviati; consenso persona congelato."
+    },
+    {
+      "item": "#1691 replay browser",
+      "state": "consumer opt-in presente su main, default off",
+      "limit": "Candidata 2 decisa dal proprietario: /scenario list/save/trust/replay nella TUI, trust per contenuto/sessione/nascita e approvazioni vive, input privato. Nessun tool modello, endpoint sidecar, screen o recorder. Resta il limite #555.",
+      "forkPr": 591,
+      "reportPr": 592
+    },
+    {
+      "item": "#590 / media-text",
+      "state": "Opzione spenta di default. Eseguiti 20 giri italiani con il modello da 148 MB, WER 0%, p50/p95 2.425/2.606 ms. Senza ATOMIC_AGENT_WHISPER_MODEL_IT, 20 casi italiani saltati con motivo e 20 inglesi eseguiti con WER 0%. Limite 30%. Allegato simulato. OCR della Notte 27 invariato.",
+      "forkPr": 598,
+      "limit": "Un PNG o JPEG statico di progetto, Tesseract installato, ita ed eng secondo disponibilità. Un consenso, 10 MiB, 20 MP, 8192 pixel per lato, 30 s, 16 KiB. Nessuna rete o visione. Solo il testo mascherato allegato entra in cronologia all’invio umano."
+    },
+    {
+      "item": "staging media-text",
+      "state": "pulizia al primo uso del consumer proposta",
+      "forkPr": 594,
+      "limit": "Rimozione delle sole directory di staging orfane con età maggiore di un’ora nella cartella dei modelli, senza seguire collegamenti."
+    },
+    {
+      "item": "rifiniture scenario/CJK",
+      "state": "proposte",
+      "forkPr": 593,
+      "limit": "Comando scenario sconosciuto quando spento. Etichette sensibili CJK estese; eccezione limitata all’esatta etichetta normalizzata per crittografia."
+    },
+    {
+      "item": "W10.2 / CI",
+      "state": "Opzione 2 del 14 dicembre 2026. Tre processi per caso, mediana a 1,20 e avviso individuale sopra 1,35. Eseguita la validazione su GitHub, rilevati 5/5 al 25% e 5/5 al 40%. Zero falsi allarmi su 630 casi in dieci matrici con runner distinti.",
+      "forkPr": 602,
+      "limit": "Provider e dispatch simulati. Tre runner distinti per trasporto. Nessun retry o cambio di timeout."
+    }
+  ],
+  "estimatesOnlyInProgress": {},
+  "prerequisites": {
+    "1A": "requires stable production A2, not merely merging doc/test #583",
+    "1B": "requires rendering plus spy positive; B failed JPEG 20/20"
+  },
+  "ownerDecision": {
+    "date": "2026-12-13",
+    "closed": [
+      "#1905 Windows",
+      "#2047 renderer Windows"
+    ],
+    "reopen": {
+      "1905 Windows": "system runtime with libuv >= 1.53, working confined child pipes, verified executable identity, then two consecutive 20+20 A2 series",
+      "2047 renderer Windows": "after #1905 Windows reopens and a positive confined render is measured"
+    }
+  },
+  "night24Evidence": {
+    "simulated": {
+      "mediaFocusedPassed": 505,
+      "promptPassed": 467,
+      "mediaMutations": {
+        "attempted": 8,
+        "killed": 8
+      },
+      "reviewMutations": {
+        "attempted": 4,
+        "killed": 4
+      },
+      "windowsDifferentDriveAndShortAlias": "fixture"
+    },
+    "executed": {
+      "windowsPythonIterations": 20,
+      "cjkCasesPerIteration": 29,
+      "gIAndProc": "simulated fixtures",
+      "modelStagingIterations": 20,
+      "loopbackRequests": 20,
+      "leftoverModelStaging": 0,
+      "processTreeIterations": 20,
+      "remainingSyntheticProcessTrees": 0,
+      "legacyDescriptorAndDownloadIterations": 20,
+      "legacyLoopbackRequests": 60
+    },
+    "notExecuted": [
+      "Venti turni con ffmpeg/whisper.cpp e modello già installati; l’host non soddisfa i prerequisiti.",
+      "Interazione AT-SPI con un desktop Linux reale.",
+      "Riproduzione sul commit main puro di Bubblewrap arm64."
+    ],
+    "ci": {
+      "observedAtRome": "2026-12-13T15:54:25+01:00",
+      "pullRequests": {
+        "594": {
+          "head": "b6c20fc4a94b6c80247e9a4fc5cd94a75a13db63",
+          "base": "main",
+          "state": "OPEN",
+          "checks": [
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898818",
+              "name": "bubblewrap (arm64)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899624",
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899653",
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899593",
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899525",
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898885",
+              "name": "bubblewrap (root)",
+              "state": "IN_PROGRESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131030/job/151111898619",
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "workflow": "LSP read isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131229/job/151111899296",
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898968",
+              "name": "bubblewrap (normal)",
+              "state": "IN_PROGRESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899682",
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131229/job/151111899051",
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131026/job/151111898631",
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899652",
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899497",
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131062/job/151111898736",
+              "name": "image-smoke",
+              "state": "IN_PROGRESS",
+              "workflow": "Self-host image"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899285",
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49124131150/job/151111899606",
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            }
+          ],
+          "counts": {
+            "SUCCESS": 9,
+            "IN_PROGRESS": 8
+          }
+        },
+        "593": {
+          "head": "4ef8d4f7bd9467a54fa6820c661fb7cc0e1ef5c1",
+          "base": "main",
+          "state": "OPEN",
+          "checks": [
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849637",
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849138",
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849568",
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849424",
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849375",
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849520",
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849493",
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849332",
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815121/job/151107849414",
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "IN_PROGRESS",
+              "workflow": "Test"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761644",
+              "name": "bubblewrap (arm64)",
+              "state": "FAILURE",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815130/job/151107761475",
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815123/job/151107761436",
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "workflow": "Self-host image"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761331",
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761762",
+              "name": "bubblewrap (root)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815130/job/151107761880",
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "workflow": "TUI (real terminal)"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815159/job/151107761779",
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "workflow": "LSP read isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815174/job/151107761628",
+              "name": "bubblewrap (normal)",
+              "state": "SUCCESS",
+              "workflow": "Bubblewrap isolation"
+            },
+            {
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49122815128/job/151107762894",
+              "name": "promptfoo",
+              "state": "SKIPPED",
+              "workflow": "Prompt regression"
+            }
+          ],
+          "counts": {
+            "IN_PROGRESS": 5,
+            "SUCCESS": 11,
+            "FAILURE": 1,
+            "SKIPPED": 1
+          }
+        }
+      }
+    }
+  },
+  "night29": {
+    "actualDateRome": "2026-12-15",
+    "requestedReportFilename": "upstream-import-2027-01-02.md",
+    "baseMain": "59bd239899360d346d03559104779d92babcbbe5",
+    "previousLedger": "docs/reviews/upstream-import-2026-12-14-night28-ledger.json",
+    "previousLedgerGitRef": "59bd239899360d346d03559104779d92babcbbe5",
+    "previousLedgerSha256": "fb334e6beb1e4aaf05f8d3b57e03101f1235f1457ede5d8f9ae1a4b3f238923e",
+    "historicalMetadata": "metadata e night24Evidence sono ereditati, non descrivono questa consegna.",
+    "prerequisitesVerified": [
+      602,
+      603
+    ],
+    "mergedByThisChat": false,
+    "defaultChanged": false,
+    "brokerBuilt": false,
+    "proposal": {
+      "ownerChoicePending": true,
+      "order": [
+        "Lingue OCR locali",
+        "Verifica di stato nel replay",
+        "Scambio di definizioni"
+      ],
+      "node": {
+        "stable": "26.15.0",
+        "uv": "1.52.1",
+        "indexEntries": 890,
+        "atLeast153": 0
+      }
+    },
+    "executed": {
+      "arm64": {
+        "run": 49515439321,
+        "branch": "night29/arm64-probe",
+        "sha": "ce51003f4698bdfe7277d275e97e6871c6c6cb3c",
+        "remoteBranchDeleted": true,
+        "runners": 6,
+        "runs": 30,
+        "failures": 0,
+        "causeProven": false,
+        "runtimeFix": false
+      },
+      "windowsSelectionIncludingSimulations": {
+        "passed": 238,
+        "failed": 0,
+        "optInNotRun": 2,
+        "sameSandboxFailuresOnMainAndBranch": 36
+      },
+      "upstream": {
+        "fork": "59bd239899360d346d03559104779d92babcbbe5",
+        "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+        "base": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+        "total": 1034,
+        "counts": {
+          "identical": 119,
+          "presente": 21,
+          "pulito": 66,
+          "conflitto": 828
+        },
+        "newCommits": 0,
+        "beforeAndAfterSha256": "3ccfc5442f29d0e4f287f998fb2dc9efc44231143f7d86a4468a4254e94968b6"
+      }
+    },
+    "simulated": {
+      "pipeCases": 2,
+      "scenarioMatrixCases": 8,
+      "redOnMain": {
+        "pipe": 2,
+        "scenario": 2
+      },
+      "mutationsAttemptedKilled": {
+        "604": [
+          4,
+          4
+        ],
+        "605": [
+          3,
+          3
+        ],
+        "documents": [
+          0,
+          0
+        ]
+      }
+    },
+    "notExecuted": [
+      "Serie dopo fix senza causa dimostrata",
+      "Prove dei candidati",
+      "A2 e renderer Windows",
+      "Confini macOS",
+      "scenario-consumer-e2e e scenario-consumer-files"
+    ],
+    "ci": {
+      "observedAtRome": "2026-12-15T11:23:13+01:00",
+      "openPullRequests": {
+        "604": {
+          "head": "70ffb1fd14cfc04aa72a04b7a7a1e9559430607e",
+          "level": "[doc/test]",
+          "order": "1",
+          "counts": {
+            "IN_PROGRESS": 11,
+            "SUCCESS": 10
+          },
+          "checks": [
+            {
+              "name": "W10.2 sample (grammar, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875928"
+            },
+            {
+              "name": "bubblewrap (normal)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340578/job/152443874854"
+            },
+            {
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340905/job/152443875927"
+            },
+            {
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340704/job/152443875243"
+            },
+            {
+              "name": "W10.2 sample (grammar, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876072"
+            },
+            {
+              "name": "bubblewrap (root)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340578/job/152443874702"
+            },
+            {
+              "name": "W10.2 sample (grammar, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876187"
+            },
+            {
+              "name": "bubblewrap (arm64)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340578/job/152443874226"
+            },
+            {
+              "name": "W10.2 sample (skipped, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876094"
+            },
+            {
+              "name": "W10.2 sample (skipped, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876333"
+            },
+            {
+              "name": "W10.2 sample (skipped, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876213"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876196"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876178"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875976"
+            },
+            {
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875853"
+            },
+            {
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340578/job/152443874801"
+            },
+            {
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875873"
+            },
+            {
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875531"
+            },
+            {
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443875892"
+            },
+            {
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876103"
+            },
+            {
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49516340709/job/152443876005"
+            }
+          ]
+        },
+        "605": {
+          "head": "ad2526197abc563d5a7894ee92e075eb4a71441d",
+          "level": "[sicurezza]",
+          "order": "2",
+          "counts": {
+            "IN_PROGRESS": 11,
+            "SUCCESS": 8
+          },
+          "checks": [
+            {
+              "name": "W10.2 sample (grammar, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159510"
+            },
+            {
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277059/job/152447157797"
+            },
+            {
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277069/job/152447157527"
+            },
+            {
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277166/job/152447158891"
+            },
+            {
+              "name": "W10.2 sample (grammar, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159545"
+            },
+            {
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277166/job/152447158089"
+            },
+            {
+              "name": "W10.2 sample (grammar, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159436"
+            },
+            {
+              "name": "W10.2 sample (skipped, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159668"
+            },
+            {
+              "name": "W10.2 sample (skipped, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159546"
+            },
+            {
+              "name": "W10.2 sample (skipped, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159599"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 1)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159447"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 2)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159593"
+            },
+            {
+              "name": "W10.2 sample (native_tools, 3)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159617"
+            },
+            {
+              "name": "test (default install)",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447158939"
+            },
+            {
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159083"
+            },
+            {
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159162"
+            },
+            {
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447158590"
+            },
+            {
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159238"
+            },
+            {
+              "name": "Windows core reliability",
+              "state": "IN_PROGRESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49517277155/job/152447159069"
+            }
+          ]
+        },
+        "600": {
+          "head": "f4c74680224784ddf98fb480b7475f2af3276d16",
+          "level": "[sicurezza]",
+          "order": "Fuori sequenza",
+          "counts": {
+            "SUCCESS": 14,
+            "FAILURE": 1
+          },
+          "checks": [
+            {
+              "name": "bubblewrap (normal)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301207/job/151708031624"
+            },
+            {
+              "name": "native-linux",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301281/job/151708030568"
+            },
+            {
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301306/job/151708030290"
+            },
+            {
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031152"
+            },
+            {
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "FAILURE",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030872"
+            },
+            {
+              "name": "bubblewrap (root)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301207/job/151708031682"
+            },
+            {
+              "name": "bubblewrap (arm64)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301207/job/151708031216"
+            },
+            {
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031180"
+            },
+            {
+              "name": "Renderer network namespace",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301207/job/151708030575"
+            },
+            {
+              "name": "test (default install)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031751"
+            },
+            {
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031008"
+            },
+            {
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031265"
+            },
+            {
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030554"
+            },
+            {
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708031456"
+            },
+            {
+              "name": "Windows core reliability",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030986"
+            }
+          ]
+        },
+        "437": {
+          "head": "56ab053911caf3228d407f1551e2fe692279072d",
+          "level": "livello non dichiarato",
+          "order": "Fuori sequenza",
+          "counts": {
+            "SUCCESS": 14,
+            "FAILURE": 1
+          },
+          "checks": [
+            {
+              "name": "bubblewrap (normal)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971500"
+            },
+            {
+              "name": "image-smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964/job/144017972421"
+            },
+            {
+              "name": "tui pty (ubuntu-latest)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017971511"
+            },
+            {
+              "name": "W10.2 complete-step cost (grammar)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973614"
+            },
+            {
+              "name": "bubblewrap (root)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017972071"
+            },
+            {
+              "name": "tui pty (macos-latest)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862/job/144017972179"
+            },
+            {
+              "name": "W10.2 complete-step cost (skipped)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973532"
+            },
+            {
+              "name": "bubblewrap (arm64)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886/job/144017971918"
+            },
+            {
+              "name": "W10.2 complete-step cost (native_tools)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973692"
+            },
+            {
+              "name": "test (default install)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973466"
+            },
+            {
+              "name": "test (no canvas)",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973452"
+            },
+            {
+              "name": "Offline process smoke",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973622"
+            },
+            {
+              "name": "macOS verify browser",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973612"
+            },
+            {
+              "name": "Windows inert runner diagnosis",
+              "state": "SUCCESS",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973183"
+            },
+            {
+              "name": "Windows core reliability",
+              "state": "FAILURE",
+              "link": "https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
