@@ -85,11 +85,12 @@ for (const positive of [true, false]) {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
-    let requests = 0, afterClick = -1, clicks = 0, title = "", closed = false;
+    let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
+    let firstTitle: string | undefined;
     const server = createServer((_req, res) => {
       requests++;
       res.setHeader("Content-Type", "text/html");
-      res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
+      res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
         + positive + '">Save</button><label><input type="checkbox">Salvato</label>');
     });
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -104,6 +105,8 @@ for (const positive of [true, false]) {
     const create = backend.createScenarioReplaySession.bind(backend);
     vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => {
       const session = await create(signal);
+      const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
+      context.on("console", message => { if (message.text() === "fixture-click") pageClicks++; });
       const click = session.click.bind(session), snapshot = session.snapshot.bind(session), shutdown = session.shutdown.bind(session);
       vi.spyOn(session, "click").mockImplementation(async input => {
         clicks++;
@@ -112,7 +115,11 @@ for (const positive of [true, false]) {
         return result;
       });
       vi.spyOn(session, "snapshot").mockImplementation(async opts => {
-        const snap = await snapshot(opts); if (clicks) title = snap.title; return snap;
+        const snap = await snapshot(opts);
+        // A poll interrupted by context shutdown can no longer read the title.
+        // Capture the first post-click title and count page events throughout.
+        if (clicks) firstTitle ??= snap.title;
+        return snap;
       });
       vi.spyOn(session, "shutdown").mockImplementation(async () => { await shutdown(); closed = true; });
       return session;
@@ -133,7 +140,7 @@ for (const positive of [true, false]) {
       const result = await command("replay ordinary");
       expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
       expect(result.ok).toBe(positive); expect(closed).toBe(true);
-      expect(clicks).toBe(1); expect(title).toBe("1");
+      expect(clicks).toBe(1); expect(pageClicks).toBe(1); expect(firstTitle).toBe("1");
       expect(afterClick).toBeGreaterThan(0); expect(requests - afterClick).toBe(0);
       expect(active.sessionStore.load(session.id)).toBeNull();
       for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
@@ -148,7 +155,7 @@ for (const positive of [true, false]) {
       const residual = owned.filter(row => live.get(row.pid) === row.birth);
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       expect(residual).toEqual([]);
-      console.info("CHECK_METRIC " + JSON.stringify({ positive, round, requests, clicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
+      console.info("CHECK_METRIC " + JSON.stringify({ positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
     }
   }, 30000);
 }
