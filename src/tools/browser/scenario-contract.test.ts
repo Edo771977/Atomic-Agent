@@ -40,3 +40,26 @@ it("preserves local-file metadata and literal code as inert text, never an execu
   expect((globalThis as Record<string, unknown>).SCENARIO_EXECUTED).toBeUndefined();
   expect(parseScenarioContract(" ".repeat(262145))).toBeNull(); expect(parseScenarioContract("{" )).toBeNull();
 });
+
+const check = { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: "checked" };
+it.each(["checkbox", "radio", "switch", "menuitemcheckbox"])("version 1 check %s", role => {
+  const steps = [...ordinary.steps, check, { ...check, target: { role, name: "日本" }, state: "unchecked", timeoutMs: 30000, url: "https://example.test", pageDigest: "old" }];
+  expect(parse({ ...ordinary, steps })?.steps).toEqual(steps);
+});
+it.each([{ target }, { target: { ...check.target, ref: "e1" } }, { value: true }, { state: "mixed" }, { timeoutMs: 30001 }, { timeoutMs: 0 }, { timeoutMs: 1.5 }])("rejects check %j", patch => {
+  expect(parse({ ...ordinary, steps: [{ ...check, ...patch }] })).toBeNull();
+  expect(parse({ ...ordinary, steps: [check] })).not.toBeNull();
+});
+it("round trips all prior step families without adding defaults", () => {
+  const steps = [...ordinary.steps, { kind: "screen" }, ...["back","forward","hover"].map(action => ({ kind: "act", target, action: { action } })),
+    ...[{ action: "key", key: "Enter" }, { action: "dialog", accept: true }, { action: "wait", state: "visible", timeoutMs: 30000 }]
+      .map(action => ({ kind: "act", target, action }))];
+  expect(parse({ ...ordinary, steps })).toEqual({ ...ordinary, steps });
+});
+
+it("adding check changes the canonical digest in memory", async () => {
+  const { scenarioDigest } = await import("./scenario-store.js");
+  const original = parse(ordinary)!;
+  const changed = parse({ ...ordinary, steps: [...ordinary.steps, check] })!;
+  expect(scenarioDigest(original)).not.toBe(scenarioDigest(changed));
+});

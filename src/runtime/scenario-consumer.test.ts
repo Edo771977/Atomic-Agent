@@ -121,3 +121,12 @@ it("does not add approval questions for ordinary admitted navigation or change u
   expect((await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui())).ok).toBe(true); expect(emit).not.toHaveBeenCalled();
   expect((await gate.request({ sessionId: ctx.sessionId, tool: "browser.click", category: "browser_commit", reason: "ordinary standalone" })).approved).toBe(true); expect(emit).not.toHaveBeenCalled();
 });
+
+it("shows the check in replay preflight and the numbered outcome", async () => {
+  const check = { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: "checked" };
+  store.get.mockResolvedValueOnce({ scenario: { ...scenario(), steps: [check] }, hash: "x", trusted: true });
+  run.mockResolvedValueOnce({ completed: 1, checks: ["passo 1: verifica superata"], text: "page", hash: "x" });
+  const result = await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui());
+  expect(present.mock.calls[0]![0]).toMatch(/check.*checkbox.*Salvato.*checked/);
+  expect(result.text).toContain("passo 1: verifica superata");
+});

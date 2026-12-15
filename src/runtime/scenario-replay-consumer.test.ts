@@ -108,3 +108,87 @@ it("ordinary non-secret parameters may appear in approval previews and the retur
   const result = await run(); expect(result.text).toContain(sentinel); expect(sinks.some(value => JSON.stringify(value).includes(sentinel))).toBe(true);
   expect(requests.some(r => r.category === "browser_commit" && r.preview?.includes(sentinel))).toBe(true);
 });
+
+const box = '- checkbox "Salvato" [ref=e1]';
+function checkPage(text: string | (() => string), state = "checked", timeoutMs = 30) {
+  scenario.steps = [{ kind: "check", target: { role: "checkbox", name: "Salvato" }, state, timeoutMs } as ScenarioStep];
+  child.snapshot.mockImplementation(async () => ({ url, title: "ordinary", digest: "snapshot", refs: ["e1"], text: typeof text === "string" ? text : text() }));
+}
+it.each([["checked", "[checked]"], ["unchecked", "[checked=false]"]])("reads %s only", async (state, flag) => {
+  checkPage(box + " " + flag, state, 1000);
+  const result = await run();
+  expect(result).toMatchObject({ completed: 1, checks: ["passo 1: verifica superata"] });
+  expect(child.click).not.toHaveBeenCalled(); expect(child.navigate).not.toHaveBeenCalled(); expect(child.describeRef).not.toHaveBeenCalled();
+  safe(result);
+});
+it.each([["checked","[checked=mixed]"],["unchecked","[checked=mixed]"],["unchecked","[checked]"],["checked","[checked=false]"]])("never passes %s with %s", async (state, flag) => {
+  checkPage(box + " " + flag, state);
+  scenario.steps.push({ kind: "navigate", url });
+  await expect(run()).rejects.toThrow("passo 1: verifica fallita (atteso " + state + ")");
+  expect(child.navigate).not.toHaveBeenCalled();
+});
+it.each([box.replace("Salvato","Saved"), box + "\n" + box.replace("e1","e2"), '- button "Salvato" [ref=e1]', '- checkbox "Salvato [checked]" [ref=e1]'])("refuses ambiguous or changed %s", async text => {
+  checkPage(text);
+  await expect(run()).rejects.toThrow("passo 1: bersaglio mancante o ambiguo");
+});
+it.each(["missing flag","bad snapshot"])("asks the human for %s", async mode => {
+  checkPage(box, "unchecked");
+  if (mode === "bad snapshot") child.snapshot.mockRejectedValue(Error(sentinel));
+  else child.scenarioCheckedState = vi.fn(async () => undefined);
+  await expect(run()).rejects.toThrow("passo 1: non verificabile");
+  safe();
+});
+it.each(["within","late","revoked","cancelled"])("bounded poll %s", async mode => {
+  vi.useFakeTimers();
+  const controller = new AbortController(); ctx.signal = controller.signal;
+  let changed = false;
+  checkPage(() => box + (changed ? " [checked]" : " [checked=false]"), "checked", 300);
+  setTimeout(() => {
+    if (mode === "cancelled") controller.abort();
+    if (mode === "revoked") trusted = false;
+    changed = true;
+  }, mode === "late" ? 350 : 50);
+  const pending = run();
+  const assertion = mode === "within" ? expect(pending).resolves.toMatchObject({ completed: 1 })
+    : expect(pending).rejects.toThrow(mode === "late" ? /verifica fallita/ : mode === "revoked" ? /fresh trust/ : /cancelled/);
+  await Promise.all([assertion, vi.advanceTimersByTimeAsync(500)]);
+  expect(child.snapshot.mock.calls.length).toBeLessThan(8);
+  expect(child.shutdown).toHaveBeenCalled();
+});
+it("rejects check in screen replay before launching a browser", async () => {
+  checkPage(box); scenario.steps.unshift({ kind: "screen" });
+  await expect(run()).rejects.toThrow(/check.*screen/);
+  expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+});
+
+it("bounds a stalled snapshot by check timeout and leaves no pending poll", async () => {
+  vi.useFakeTimers();
+  checkPage(box, "checked", 200);
+  child.snapshot.mockImplementation(async () => new Promise(() => {}));
+  const result = run().catch(error => error);
+  await vi.advanceTimersByTimeAsync(201);
+  expect(child.shutdown).toHaveBeenCalled();
+  expect((await result).message).toContain("passo 1: non verificabile");
+  expect(vi.getTimerCount()).toBe(0);
+});
+it.each(["… [truncated ARIA tree]", '- checkbox "Salvato"', "junk"])("unreadable tree %s", async text => {
+  checkPage(text);
+  await expect(run()).rejects.toThrow("passo 1: non verificabile");
+});
+it("only reads missing state through the exact replay backend", async () => {
+  checkPage(box, "unchecked", 1000);
+  child.scenarioCheckedState = vi.fn(async () => "unchecked");
+  expect((await run()).completed).toBe(1);
+  expect(child.scenarioCheckedState).toHaveBeenCalledWith("checkbox", "Salvato", url);
+  expect(child.click).not.toHaveBeenCalled();
+});
+
+it("keeps the last contrary state if the next poll crosses the deadline", async () => {
+  vi.useFakeTimers();
+  checkPage(box, "checked", 200);
+  child.snapshot.mockResolvedValueOnce({ url, title: "", digest: "a", refs: ["e1"], text: box + " [checked=false]" })
+    .mockImplementation(async () => new Promise(() => {}));
+  const result = run().catch(error => error);
+  await vi.advanceTimersByTimeAsync(201);
+  expect((await result).message).toContain("passo 1: verifica fallita (atteso checked)");
+});

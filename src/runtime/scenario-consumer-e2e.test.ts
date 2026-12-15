@@ -79,3 +79,83 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
     try { expect(residual).toEqual([]); } finally { await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   }
 }, 30000);
+
+for (const positive of [true, false]) {
+  it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + positive + " round %i", async round => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
+    const state = join(root, "state"), project = join(root, "project space", "subproject");
+    mkdirSync(state); mkdirSync(project, { recursive: true });
+    let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
+    let firstTitle: string | undefined;
+    const server = createServer((_req, res) => {
+      requests++;
+      res.setHeader("Content-Type", "text/html");
+      res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
+        + positive + '">Save</button><label><input type="checkbox">Salvato</label>');
+    });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/";
+    const config = structuredClone(USER_CONFIG_DEFAULTS);
+    config.browser.scenarios.enabled = true; config.browser.headless = true; config.browser.allowedDomains = ["127.0.0.1"];
+    config.agent.nameSessions = false; config.tracing.trace.enabled = true;
+    writeFileSync(join(state, "config.json"), JSON.stringify(config));
+    vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state); vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars")); resetConfigCache();
+    const backend = new PlaywrightBackend({ userDataDir: join(root, "agent-browser"), channel: "chrome", headless: true,
+      executablePath: process.env.ATOMIC_AGENT_TEST_CHROME_PATH, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
+    const create = backend.createScenarioReplaySession.bind(backend);
+    vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => {
+      const session = await create(signal);
+      const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
+      context.on("console", message => { if (message.text() === "fixture-click") pageClicks++; });
+      const click = session.click.bind(session), snapshot = session.snapshot.bind(session), shutdown = session.shutdown.bind(session);
+      vi.spyOn(session, "click").mockImplementation(async input => {
+        clicks++;
+        const result = await click(input);
+        afterClick = requests;
+        return result;
+      });
+      vi.spyOn(session, "snapshot").mockImplementation(async opts => {
+        const snap = await snapshot(opts);
+        // A poll interrupted by context shutdown can no longer read the title.
+        // Capture the first post-click title and count page events throughout.
+        if (clicks) firstTitle ??= snap.title;
+        return snap;
+      });
+      vi.spyOn(session, "shutdown").mockImplementation(async () => { await shutdown(); closed = true; });
+      return session;
+    });
+    let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: ProcessIdentity[] = [];
+    const sinks: unknown[] = [];
+    const start = performance.now();
+    try {
+      runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
+      const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
+      const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => null };
+      const steps = [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Save" } },
+        { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: "checked", timeoutMs: 1000 }];
+      writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-15T00:00:00.000Z", params: [], steps }));
+      const command = (text: string) => active.runScenario!(session, text, ui, signal);
+      expect((await command("save test.json")).ok).toBe(true);
+      expect((await command("trust ordinary")).ok).toBe(true);
+      const result = await command("replay ordinary");
+      expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
+      expect(result.ok).toBe(positive); expect(closed).toBe(true);
+      expect(clicks).toBe(1); expect(pageClicks).toBe(1); expect(firstTitle).toBe("1");
+      expect(afterClick).toBeGreaterThan(0); expect(requests - afterClick).toBe(0);
+      expect(active.sessionStore.load(session.id)).toBeNull();
+      for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
+      expect(JSON.stringify(sinks)).not.toContain("passo 3:");
+      const pid = (backend as unknown as { spawnedProc: { pid: number } }).spawnedProc.pid;
+      owned = processTree(pid); expect(owned.length).toBeGreaterThan(0);
+    } finally {
+      await runtime?.shutdown(); await backend.shutdown(); vi.unstubAllEnvs(); resetConfigCache();
+      server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const live = new Map(processRows().map(row => [row.pid, row.birth]));
+      const residual = owned.filter(row => live.get(row.pid) === row.birth);
+      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      expect(residual).toEqual([]);
+      console.info("CHECK_METRIC " + JSON.stringify({ positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
+    }
+  }, 30000);
+}

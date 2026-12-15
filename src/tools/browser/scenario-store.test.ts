@@ -155,3 +155,17 @@ it("reports a future archive version as unsupported and preserves all exact byte
   }
   writeFileSync(path(), JSON.stringify({ version: 1, scenarios: [scenario()] })); expect(await store.list(ctx)).toEqual(["ordinary"]);
 });
+
+it.runIf(process.env.ATOMIC_AGENT_SCENARIO_REPLAY_FS === "1").each(Array.from({ length: 20 }, (_, i) => i))("check changes trust round %i", async () => {
+  const store = createScenarioStore(deps), original = scenario();
+  await store.save(JSON.stringify(original), ctx);
+  const first = await store.trust("ordinary", ctx);
+  const check = { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: "checked" };
+  await store.save(JSON.stringify({ ...original, steps: [...original.steps, check] }), ctx);
+  const changed = await store.get("ordinary", ctx);
+  expect(changed.hash).not.toBe(first.hash);
+  expect(changed.trusted).toBe(false);
+  await store.trust("ordinary", ctx);
+  expect(requests.at(-1)!.preview).toContain('"kind":"check"');
+  expect(requests.at(-1)!.preview).toContain("Salvato");
+});

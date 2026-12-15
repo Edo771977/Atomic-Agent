@@ -8,6 +8,7 @@ export type ScenarioAction = WithoutRef<Exclude<PageActionInput, { action: "uplo
 type StepInfo = { url?: string; pageDigest?: string };
 export type ScenarioStep = StepInfo & (
   { kind: "screen" } | { kind: "navigate"; url: string } | { kind: "search"; query: string; engine?: "google" | "duckduckgo" | "bing" } |
+  { kind: "check"; target: ScenarioTarget & { role: "checkbox" | "radio" | "switch" | "menuitemcheckbox" }; state: "checked" | "unchecked"; timeoutMs?: number } |
   { kind: "click"; target: ScenarioTarget; button?: "left" | "right" | "middle"; modifiers?: ("Alt" | "Control" | "Meta" | "Shift")[] } |
   { kind: "type"; target: ScenarioTarget; text?: string; param?: string; pressEnter?: boolean; clearFirst?: boolean } |
   { kind: "act"; action: ScenarioAction; target?: ScenarioTarget });
@@ -48,6 +49,10 @@ function step(value: unknown, params: Set<string>): boolean {
     case "screen": return keys(s, ["kind"]);
     case "navigate": return keys(s, base) && url(s.url);
     case "search": return keys(s, [...base, "query", "engine"]) && text(s.query, 2000) && s.query.length > 0 && (s.engine === undefined || ["google", "duckduckgo", "bing"].includes(String(s.engine)));
+    case "check": return keys(s, [...base, "target", "state", "timeoutMs"]) && target(s.target) &&
+      ["checkbox", "radio", "switch", "menuitemcheckbox"].includes((s.target as ScenarioTarget).role) &&
+      (s.state === "checked" || s.state === "unchecked") &&
+      (s.timeoutMs === undefined || (integer(s.timeoutMs, 30000) && s.timeoutMs !== 0));
     case "click": return keys(s, [...base, "target", "button", "modifiers"]) && target(s.target) &&
       (s.button === undefined || ["left", "right", "middle"].includes(String(s.button))) &&
       (s.modifiers === undefined || Array.isArray(s.modifiers) && s.modifiers.length <= 4 && s.modifiers.every(m => ["Alt", "Control", "Meta", "Shift"].includes(String(m))));
