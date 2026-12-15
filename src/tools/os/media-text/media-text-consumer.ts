@@ -115,7 +115,8 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
     let model: Exclude<ModelResolution, { kind: "error" }> | undefined;
-    const prefix = image ? process.env.TESSDATA_PREFIX : undefined;
+    const configured = image ? process.env.TESSDATA_PREFIX : undefined;
+    const prefix = configured?.trim() ? configured : undefined;
     if (image) {
       phase = "consenso";
       // Exact dimensions and installed languages require a read and a process.
@@ -174,7 +175,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const checkProcessing = (): void => { if (performance.now() >= processingDeadline!) deadline.abort(); signal.throwIfAborted(); };
     phase = "copia";
     const copy = join(folder, `input${ext}`);
-    const data = prefix === undefined ? undefined : await inspectTessdata(prefix, processing, deps, deps.privateTemp.path);
+    const data = prefix === undefined ? undefined : await inspectTessdata(prefix, processing, deps, deps.privateTemp.path, requested);
     if (data?.warning) warn(data.warning);
     const runOcr = async (binary: string, args: string[]) => {
       checkProcessing();

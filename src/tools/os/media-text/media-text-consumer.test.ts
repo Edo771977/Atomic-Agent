@@ -52,6 +52,8 @@ vi.mock("node:fs/promises", async () => {
     rm: vi.fn(async (p: string) => { fake.removed(p); for (const k of fake.files.keys()) if (k.startsWith(key(p))) fake.files.delete(k); }),
   };
 });
+vi.mock("node:os", async importOriginal => ({ ...await importOriginal<typeof import("node:os")>(),
+  homedir: () => resolve("E:/user home") }));
 const root = resolve("D:/project with spaces"), temp = resolve("D:/private-temp");
 const sentinel = "MEDIA_SENTINEL_CREDENTIAL_928374";
 const fileKey = (p: string) => resolve(p).toLowerCase();
@@ -388,7 +390,7 @@ function jpeg(w = 800, h = 600, progressive = false) {
   return b;
 }
 
-it.each(["\u202a","\u202e","\u2066","\u2069","\u061c","\u200e","\u200f","\u200b","\u200c","\u200d","\u2060","\ufeff","\x01","\x7f","\x85"])("refuses deceptive components %j", async mark => {
+it.each(["\u202a","\u202e","\u2066","\u2069","\u061c","\u200e","\u200f","\u200b","\u200d","\u2060","\ufeff","\x01","\x7f","\x85"])("refuses deceptive components %j", async mark => {
   for (const ext of ["png", "wav"]) {
     const path = sentinel + mark + "/memo." + ext;
     put(join(root, path));
@@ -398,6 +400,10 @@ it.each(["\u202a","\u202e","\u2066","\u2069","\u061c","\u200e","\u200f","\u200b"
     expect(deps.checkRead).not.toHaveBeenCalled();
     expect(prompts).toEqual([]);
   }
+});
+it.each(["fattura\u202Egnp.exe", "a\u200db.png", "a\u200bb.png", "\u200d.png", "1\u200d2.png"])("rejects misleading name %j", async path => {
+  expect((await call(path)).reason).toContain("Nome non verificabile");
+  expect(prompts).toEqual([]);
 });
 it("ordinary multilingual and composed emoji audio", async () => {
   const path = "sub/عربي שלום 日本 città 👩🏽‍💻.wav";
@@ -417,6 +423,66 @@ describe("OCR simulated", () => {
   const dir = (path: string) => put(path, Buffer.alloc(0), { kind: "dir", ino: 42n });
   const data = resolve("E:/user data/tessdata");
   const env = () => fake.run.mock.calls.map(([, , options]) => options.env.TESSDATA_PREFIX);
+  const home = resolve("E:/user home");
+  it.each(["", "   ", "\t "])("treats a blank prefix as absent %j", async path => {
+    vi.stubEnv("TESSDATA_PREFIX", path);
+    const result = await call("scan.png");
+    expect(result.status).toBe("ok");
+    expect(result.reason).toBeUndefined();
+    expect(prompts[0]!.preview).not.toContain("cartella dati personalizzata");
+    expect(env()).toEqual([undefined, undefined]);
+  });
+  it.each(["home", "home alias", "root", "project", "project alias", "state", "input", "raw input"])("ignores broad prefix %s", async kind => {
+    const parent = resolve("D:/project with spaces"), folder = join(parent, "sub project");
+    ctx.workingDir = folder;
+    put(join(folder, "scan.png"), png());
+    let path = data;
+    if (kind === "home") path = home;
+    if (kind === "root") path = resolve(process.platform === "win32" ? "C:/" : "/");
+    if (kind === "project") path = parent;
+    if (kind === "state") { deps.privateTemp.path = join(data, "state"); dir(deps.privateTemp.path); }
+    if (kind.endsWith("input")) deps.protectedInputs = () => [join(data, sentinel)];
+    dir(path);
+    if (kind.endsWith("alias") || kind === "raw input") {
+      const target = kind === "project alias" ? parent : kind === "home alias" ? resolve("E:/real home") : resolve("E:/elsewhere");
+      if (kind === "home alias") put(home, Buffer.alloc(0), { kind: "link", target });
+      dir(target); put(path, Buffer.alloc(0), { kind: "link", target });
+    }
+    vi.stubEnv("TESSDATA_PREFIX", path);
+    const result = await call("scan.png");
+    expect(result.status).toBe("ok");
+    expect(result.reason).toContain("TESSDATA_PREFIX ignorata");
+    expect(env()).toEqual([undefined, undefined]);
+    expect(JSON.stringify([result, prompts])).not.toContain(sentinel);
+  });
+  it.each(["project", "state", "protected", "dangling", "default ita", "default eng"])("stops before inventory for %s traineddata", async kind => {
+    dir(data); vi.stubEnv("TESSDATA_PREFIX", data);
+    const target = join(kind === "project" ? root : kind === "state" ? temp : resolve("E:/personal"), sentinel);
+    if (kind !== "dangling") put(target, Buffer.alloc(0), { ino: 90n });
+    if (kind === "protected" || kind.startsWith("default")) deps.protectedInputs = () => [target];
+    const code = kind === "default ita" ? "ita" : "eng";
+    put(join(data, code + ".traineddata"), Buffer.alloc(0), { kind: "link", target });
+    const result = await consumeMediaText("scan.png", ctx, deps, kind.startsWith("default") ? undefined : "fra+eng");
+    expect(result.status).toBe("ask-human");
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(JSON.stringify([result, prompts, prompts.map(p => approvalRequestPayload(p, gate))])).not.toContain(sentinel);
+  });
+  it("allows an external link and leaves unrequested traineddata alone", async () => {
+    dir(data); vi.stubEnv("TESSDATA_PREFIX", data);
+    const target = resolve("E:/shared data/english");
+    put(target);
+    put(join(data, "eng.traineddata"), Buffer.alloc(0), { kind: "link", target });
+    put(join(data, "ita.traineddata"), Buffer.alloc(0), { kind: "link", target: join(root, "scan.png") });
+    expect((await consumeMediaText("scan.png", ctx, deps, "eng")).status).toBe("ok");
+    expect(env()).toEqual([data, data]);
+    const { lstat } = await import("node:fs/promises");
+    expect(lstat).not.toHaveBeenCalledWith(join(data, "ita.traineddata"));
+  });
+  it.each([join(home, "tessdata"), resolve("/usr/share/tesseract-ocr/5/tessdata")])("allows narrow data %s", async path => {
+    dir(path); vi.stubEnv("TESSDATA_PREFIX", path);
+    expect((await call("scan.png")).status).toBe("ok");
+    expect(env()).toEqual([path, path]);
+  });
   it.each([data, resolve("E:/USERDA~1/TESSDA~1"), resolve("D:/linked data")])("uses canonical data %s", async path => {
     dir(data);
     if (path !== data) put(path, Buffer.alloc(0), { kind: "link", target: data });
@@ -472,7 +538,7 @@ describe("OCR simulated", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(prompts.some(p => p.tool === "media-text.download")).toBe(false);
   });
-  it.each(["scan.png", "sub/日本 città & $(echo).PNG", "scan.jpeg", "sub/a & b.JPG", "sub/عربي שלום 👨‍👩‍👧‍👦.png"])("accepts %s using private argv and one local consent", async path => {
+  it.each(["نامه‌ها.png", "मैं‌ने.jpg", "🏳‍🌈.png", "👨‍👩‍👧‍👦.png", "🏳️‍🌈.png", "🐈‍🦄.jpg", "👩‍🏽.png", "fattura.png", "ab.png", "scan.png", "sub/日本 città & $(echo).PNG", "scan.jpeg", "sub/a & b.JPG", "sub/عربي שלום 👨‍👩‍👧‍👦.png"])("accepts %s using private argv and one local consent", async path => {
     const bytes = /png$/i.test(path) ? png() : jpeg(800, 600, path.endsWith("JPG"));
     put(join(root, path), bytes);
     const result = await call(path);
