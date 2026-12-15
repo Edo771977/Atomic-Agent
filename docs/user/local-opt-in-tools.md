@@ -11,7 +11,7 @@ application to supply its live approval, scope, cancellation and ownership depen
 |---|---|---|
 | Read-only LSP, os.code.lsp | tools.lsp.enabled=true; default false. Restart to rebuild registration/catalog. | Isolated launch asks explicit one-shot trust_config for the resolved binary/project. Model-callable isolated lifecycle is Linux/Bubblewrap only; Windows/macOS refuse. |
 | Linux accessibility elements | Host calls createLinuxScreenAdapter with enabled:true; absent/false is inert. No config key or model tool. | Linux AT-SPI/GI, session accessibility bus and host-selected process/window are required. Every capture asks human one-shot screen_capture at every level. No input or screenshot. |
-| Scenario replay | `browser.scenarios.enabled=true`; default false. Restart, then use the human TUI commands below. No model tool or sidecar endpoint. | Notes memory must be enabled and the session ordinary (non-incognito). Exact-content, session-only trust does not approve actions: each sensitive step keeps the live browser approval funnel, including browser_secret for passwords/payments. Agent-owned Chromium only. |
+| Scenario replay | `browser.scenarios.enabled=true`; default false. The menu and commands follow the current configuration. No model tool or sidecar endpoint. | Notes memory must be enabled and the session ordinary (non-incognito). Exact-content, session-only trust does not approve actions: each sensitive step keeps the live browser approval funnel, including browser_secret for passwords/payments. Agent-owned Chromium only. |
 | Local app tools | tools.apps.enabled=true; default false. Restart. Registers app.list/read/create/update/delete. | Requires notes memory enabled and non-incognito state; reads keep scope/protected-input checks, mutations keep write/Trash funnel. Fusion workers and unreviewed runtime continuations do not receive app tools. Restrictive headless allowlists require exact names. |
 | Local app preview | Sidecar app_open for the owning active session, after app enable/restart. | Explicit one-shot trust_config for opening; only Linux Chromium in verified Bubblewrap network isolation, CDP pipe, restrictive CSP, no runtime bridge. Windows/macOS and unverifiable isolation refuse with a human retry path. |
 
@@ -45,9 +45,9 @@ Keep those diagnostics off when that confidentiality boundary is required.
 
 ## Browser scenarios in the TUI
 
-Save `{"browser":{"scenarios":{"enabled":true}}}` in your config and restart.
-With the option off, these commands explain how to enable it without reading or
-writing a scenario or starting the browser.
+Save `{"browser":{"scenarios":{"enabled":true}}}` in your config. The switch takes effect when the TUI reloads configuration.
+With the option off, the built-in command is absent and does not read or
+write scenarios or start the browser.
 
 | Command | What it does |
 |---|---|

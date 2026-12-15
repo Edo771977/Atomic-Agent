@@ -51,7 +51,7 @@ export const BROWSER_CONNECT_MODES: readonly BrowserConnectMode[] = [
  *   throwaway context (`"context"`) (`../tools/browser/worker-tabs.ts`).
  */
 export interface UserBrowserConfig {
-  /** Human-only saved scenario replay. Disabled by default; restart after changing. */
+  /** Human-only saved scenario replay. Disabled by default. Changes apply on configuration reload. */
   scenarios: { enabled: boolean };
   blockedDomains: string[];
   allowedDomains: string[];

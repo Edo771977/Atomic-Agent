@@ -27,7 +27,7 @@ export interface ScenarioPresentation {
   requestParameter: ScenarioReplayDependencies["requestParameter"];
 }
 export interface ScenarioCommandResult { ok: boolean; text: string; untrusted?: true }
-export const SCENARIO_DISABLED = "Scenario replay is disabled. Set browser.scenarios.enabled=true in config.json and restart.";
+export const SCENARIO_DISABLED = "Scenario replay is disabled. Set browser.scenarios.enabled=true and reload configuration.";
 const MAX_FILE = 262144;
 function bounded(text: string): string {
   const marker = "[scenario output truncated]", lines: string[] = []; let bytes = 0;
