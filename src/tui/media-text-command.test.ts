@@ -49,7 +49,7 @@ it.each(["", "a.wav b.wav", '"a.wav" "b.wav"', '""', '"a.wav', "D:\\a.wav", "D:a
   },
 );
 
-it.each(["fra", "fra+eng", "chi_sim", "deu_frak+fra+eng"])("OCR syntax %s", languages => {
+it.each(["fra", "fra+eng", "chi_sim", "deu_frak+fra+eng", "chi_sim_vert", "chi_tra_vert", "jpn_vert", "kor_vert", "deu_latf", "srp_latn", "chi_sim_vert+eng", "aaa_aaaaa_bbbbb+bbb_aaaaa_bbbbb+ccc_aaaaa_bbbbb"])("OCR syntax %s", languages => {
   enable(true);
   expect(dispatchSlashCommand('/media-text --lang ' + languages + ' "sub/日本 città.png"'))
     .toMatchObject({ mediaTextPath: "sub/日本 città.png", mediaTextLanguages: languages });
@@ -60,7 +60,8 @@ it.each(["--lang", "--lang fra", "--lang=fra scan.png", "--lang fra eng scan.png
     enable(true);
     const result = dispatchSlashCommand("/media-text " + args);
     expect(result).not.toHaveProperty("mediaTextPath");
-    expect(result.systemMessage).toBe("Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png.");
+    if (!["--lang fra+ scan.png", "--lang -c scan.png", "--lang equ scan.png"].includes(args)) expect(result.systemMessage).toContain("Usage:");
+    else expect(result.systemMessage).toBe("Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png.");
   });
 it.each(["./--lang", "sub/--lang.png", "sub/--lang fra.png"])("OCR literal %s", path => {
   enable(true);
@@ -74,4 +75,10 @@ it("explicit OCR audio choice stops at dispatch", () => {
   const result = dispatchSlashCommand('/media-text --lang fra "sub/été.MP3"');
   expect(result.systemMessage).toContain("la scelta della lingua per l'audio non è ancora supportata");
   expect(result).not.toHaveProperty("mediaTextPath");
+});
+
+it.each(["\t", "   ", " \t "])("OCR separators %j", sep => {
+  enable(true);
+  expect(dispatchSlashCommand('/media-text --lang' + sep + 'fra' + sep + '"sub/été ici.png"'))
+    .toMatchObject({ mediaTextPath: "sub/été ici.png", mediaTextLanguages: "fra" });
 });

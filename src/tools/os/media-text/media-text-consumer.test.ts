@@ -64,7 +64,7 @@ const missing = { kind: "download" as const, path: ready.path, url: "https://hug
   model: { id: "fixture", file: "fixture.bin", sizeMb: 1, sizeBytes: 12, sha256: "a".repeat(64), note: "fixture" } };
 const call = (path = "memo.wav") => consumeMediaText(path, ctx, deps);
 beforeEach(() => {
-  vi.useFakeTimers(); vi.clearAllMocks(); fake.run.mockReset(); fake.download.mockReset(); fake.files.clear(); fake.onRead = undefined; fake.windowsPaths = false;
+  vi.stubEnv("TESSDATA_PREFIX", undefined); vi.useFakeTimers(); vi.clearAllMocks(); fake.run.mockReset(); fake.download.mockReset(); fake.files.clear(); fake.onRead = undefined; fake.windowsPaths = false;
   controller = new AbortController(); ctx = { sessionId: "s", workingDir: root, signal: controller.signal, stepIndex: 0 };
   put(join(root, "memo.wav")); put(temp, Buffer.alloc(0), { kind: "dir", ino: 30n }); prompts = [];
   gate = new ApprovalGate({ emit: req => { prompts.push(req); void answer(req, prompts.length); } });
@@ -77,7 +77,7 @@ beforeEach(() => {
   fake.run.mockImplementation(async (_cmd, args) => { if (args.includes("-i")) put(args.at(-1), Buffer.from("converted"), { ino: 902n });
     return { code: 0, stdout: "ordinary transcript\nsecond line", stderr: "" }; }); fake.download.mockResolvedValue(ready.path);
 });
-afterEach(() => { gate.denyPendingForSession("s", "cleanup"); vi.restoreAllMocks(); vi.useRealTimers(); fake.windowsPaths = false; });
+afterEach(() => { vi.unstubAllEnvs(); gate.denyPendingForSession("s", "cleanup"); vi.restoreAllMocks(); vi.useRealTimers(); fake.windowsPaths = false; });
 describe("media-text consumer: simulated filesystem, processes, clock and approvals", () => {
   function windowsFixture(): void {
     vi.spyOn(process, "platform", "get").mockReturnValue("win32"); fake.windowsPaths = true; fake.files.clear();
@@ -387,7 +387,72 @@ function jpeg(w = 800, h = 600, progressive = false) {
   if (progressive) b[3] = 0xc2;
   return b;
 }
+
+it.each(["\u202a","\u202e","\u2066","\u2069","\u061c","\u200e","\u200f","\u200b","\u200c","\u200d","\u2060","\ufeff","\x01","\x7f","\x85"])("refuses deceptive components %j", async mark => {
+  for (const ext of ["png", "wav"]) {
+    const path = sentinel + mark + "/memo." + ext;
+    put(join(root, path));
+    const result = await call(path);
+    expect(result).toMatchObject({ status: "ask-human", reason: "Nome non verificabile. Scegli un file senza caratteri di controllo o invisibili." });
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(deps.checkRead).not.toHaveBeenCalled();
+    expect(prompts).toEqual([]);
+  }
+});
+it("ordinary multilingual and composed emoji audio", async () => {
+  const path = "sub/عربي שלום 日本 città 👩🏽‍💻.wav";
+  put(join(root, path));
+  expect((await call(path)).status).toBe("ok");
+});
 describe("OCR simulated", () => {
+
+  it("reports 10 MiB even on descriptor readmission after inventory", async () => {
+    fake.run.mockImplementationOnce(async () => {
+      fake.files.get(fileKey(join(root, "scan.png")))!.size = 11n * 1024n * 1024n;
+      return success("eng");
+    });
+    expect((await consumeMediaText("scan.png", ctx, deps, "eng")).reason).toContain("10 MiB");
+    expect(fake.opened).not.toHaveBeenCalled();
+  });
+  const dir = (path: string) => put(path, Buffer.alloc(0), { kind: "dir", ino: 42n });
+  const data = resolve("E:/user data/tessdata");
+  const env = () => fake.run.mock.calls.map(([, , options]) => options.env.TESSDATA_PREFIX);
+  it.each([data, resolve("E:/USERDA~1/TESSDA~1"), resolve("D:/linked data")])("uses canonical data %s", async path => {
+    dir(data);
+    if (path !== data) put(path, Buffer.alloc(0), { kind: "link", target: data });
+    vi.stubEnv("TESSDATA_PREFIX", path);
+    expect((await call("scan.png")).status).toBe("ok");
+    expect(env()).toEqual([data, data]);
+    expect(prompts[0]!.preview).toContain("cartella dati personalizzata");
+    expect(JSON.stringify(prompts)).not.toContain(path);
+  });
+  it.each(["relative", "project", "link", "state", "protected", "file", "missing", "control", "unc", "device"])("ignores unsafe data %s", async kind => {
+    const project = join(root, sentinel), protectedPath = resolve("D:/protected");
+    dir(project); dir(protectedPath); deps.protectedInputs = () => [protectedPath];
+    let path = resolve("E:/" + sentinel);
+    if (kind === "relative") path = sentinel;
+    if (kind === "project") path = project;
+    if (kind === "state") path = temp;
+    if (kind === "protected") path = protectedPath;
+    if (kind === "file") put(path);
+    if (kind === "link") put(path, Buffer.alloc(0), { kind: "link", target: project });
+    if (kind === "control") { path += "\x85"; dir(path); }
+    if (kind === "unc" || kind === "device") { path = kind === "unc" ? "//host/share" : "\\\\?\\D:\\data"; dir(path); }
+    vi.stubEnv("TESSDATA_PREFIX", path);
+    const result = await call("scan.png");
+    expect(result.status).toBe("ok");
+    expect(result.reason).toMatch(/TESSDATA_PREFIX ignorata: .+/);
+    expect(env()).toEqual([undefined, undefined]);
+    expect(JSON.stringify([result, prompts])).not.toContain(sentinel);
+  });
+  it("never probes a prefix before consent", async () => {
+    const { realpath } = await import("node:fs/promises");
+    vi.stubEnv("TESSDATA_PREFIX", data);
+    answer = req => { gate.resolve({ approvalId: req.approvalId, approved: false }); };
+    expect((await call("scan.png")).status).toBe("ask-human");
+    expect(realpath).not.toHaveBeenCalledWith(data);
+    expect(fake.run).not.toHaveBeenCalled();
+  });
   const bin = resolve("D:/installed/tesseract.exe");
   const success = (stdout: string) => ({ code: 0, stdout, stderr: "" });
   const inventory = (langs: string) => fake.run.mockResolvedValueOnce(success("List of available languages:\n" + langs));
@@ -407,7 +472,7 @@ describe("OCR simulated", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(prompts.some(p => p.tool === "media-text.download")).toBe(false);
   });
-  it.each(["scan.png", "sub/日本 città & $(echo).PNG", "scan.jpeg", "sub/a & b.JPG"])("accepts %s using private argv and one local consent", async path => {
+  it.each(["scan.png", "sub/日本 città & $(echo).PNG", "scan.jpeg", "sub/a & b.JPG", "sub/عربي שלום 👨‍👩‍👧‍👦.png"])("accepts %s using private argv and one local consent", async path => {
     const bytes = /png$/i.test(path) ? png() : jpeg(800, 600, path.endsWith("JPG"));
     put(join(root, path), bytes);
     const result = await call(path);
@@ -455,7 +520,7 @@ describe("OCR simulated", () => {
   });
   it.each(["", "+fra", "fra++eng", "fra+", "fra+fra", "fra+eng+ita+deu", "fra/eng", "fra\\eng",
     "..", "../fra", "fra.traineddata", "fra eng", "-c", "--tessdata-dir", "--oem", "--psm", "--user-words", "fra=1",
-    "fra\n", "fra\teng", "fra\x00", "fra\x7f", "fra+osd", "equ", "FRA", "fr", "fra_aa", "fra_abcdef"])("explicit OCR rejects %j before admission", async languages => {
+    "fra\n", "fra\teng", "fra\x00", "fra\x7f", "fra+osd", "equ", "FRA", "fr", "fra_aa", "fra_abcdef", "chi_sim_vert_x", "a_bcd", "chi__sim", "chi_sim_", "Chi_sim"])("explicit OCR rejects %j before admission", async languages => {
     const result = await consumeMediaText("scan.png", ctx, deps, languages);
     expect(result).toMatchObject({ status: "ask-human", reason: "Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png." });
     expect(deps.resolveTesseract).not.toHaveBeenCalled();

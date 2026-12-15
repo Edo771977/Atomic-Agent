@@ -8,7 +8,7 @@ import { cleanTranscript, ffmpegToWavArgs, readableWithoutFfmpeg, whisperCliArgs
 import type { ModelResolution } from "../../audio/whisper-models.js";
 import type { ToolContext } from "../../tool-registry.js";
 import { frameUntrustedText } from "../../untrusted-tool-output.js";
-import { admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
+import { deceptiveMediaName, inspectTessdata, admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
 import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage } from "./media-text-image.js";
@@ -79,6 +79,7 @@ function boundedText(masked: string, source = "audio locale"): { text: string; i
 
 /** One human-selected relative file and one request; never persists a transcript. */
 export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
+  if (typeof path === "string" && deceptiveMediaName(path)) return ask("Nome non verificabile. Scegli un file senza caratteri di controllo o invisibili.");
   if (requested !== undefined) {
     const error = ocrLanguageError(path, requested);
     if (error) return ask(error);
@@ -86,10 +87,12 @@ export async function consumeMediaText(path: string, ctx: Context, deps: MediaTe
   if (typeof deps?.maskOutput !== "function") return ask();
   // The real read guard may itself ask for a protected-state/policy decision.
   // Presentation therefore covers the entire request, not just our two prompts.
-  return withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps, requested));
+  let warning: string | undefined;
+  const result = await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps, note => { warning = note; }, requested));
+  return warning ? { ...result, reason: [warning, result.reason].filter(Boolean).join(" ") } : result;
 }
 
-async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
+async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies, warn: (note: string) => void, requested?: string): Promise<MediaTextConsumerResult> {
   const ext = typeof path === "string" ? extname(path).toLowerCase() : "";
   const image = [".png", ".jpg", ".jpeg"].includes(ext);
   const timeout = image ? IMAGE_MS : PROCESS_MS;
@@ -112,6 +115,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
     let model: Exclude<ModelResolution, { kind: "error" }> | undefined;
+    const prefix = image ? process.env.TESSDATA_PREFIX : undefined;
     if (image) {
       phase = "consenso";
       // Exact dimensions and installed languages require a read and a process.
@@ -121,6 +125,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
         "Massimo 8192 pixel per lato, 20 megapixel, 30 s",
         requested ? "Lingue richieste " + requested + ". Risoluzione e lingue verificate dopo il consenso." :
           "Lingue ita+eng o la sola disponibile. Risoluzione e lingue verificate dopo il consenso.",
+        ...(prefix !== undefined ? ["Userò una cartella dati personalizzata se supera i controlli dopo il consenso."] : []),
         "testo estratto su questo computer, nessun invio al provider",
       ].join("\n"), name, true);
       phase = "ammissione";
@@ -169,11 +174,14 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const checkProcessing = (): void => { if (performance.now() >= processingDeadline!) deadline.abort(); signal.throwIfAborted(); };
     phase = "copia";
     const copy = join(folder, `input${ext}`);
+    const data = prefix === undefined ? undefined : await inspectTessdata(prefix, processing, deps, deps.privateTemp.path);
+    if (data?.warning) warn(data.warning);
     const runOcr = async (binary: string, args: string[]) => {
       checkProcessing();
       const result = await runMediaProcess(binary, args, {
         cwd: folder, signal, requireLanguages: true, timeoutMs: Math.max(1, processingDeadline! - performance.now()),
-        env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
+        env: { OMP_THREAD_LIMIT: "1", LANG: "C", ...(data?.directory ? { TESSDATA_PREFIX: data.directory } : {}),
+          ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) },
       });
       checkProcessing();
       return result;
@@ -188,7 +196,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       const installed = await inventory(binary);
       if (!installed) return ask("Inventario OCR non verificabile. Controlla Tesseract e riprova.");
       const missing = requested.split("+").find(code => !installed.has(code));
-      if (missing) return ask("Lingua OCR " + missing + " assente nella cartella predefinita. Installala a mano seguendo la guida docs/user/local-opt-in-tools.md e riprova.");
+      if (missing) return ask("Lingua OCR " + missing + (data?.directory ? " assente nella cartella personalizzata." : " assente nella cartella predefinita.") + " Installala a mano seguendo la guida docs/user/local-opt-in-tools.md e riprova.");
     }
     const bytes = await readMediaDescriptor(pin, processing, deps);
     let dimensions: ReturnType<typeof inspectImage> | undefined;

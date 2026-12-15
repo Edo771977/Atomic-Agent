@@ -403,3 +403,33 @@ describe.runIf(e2e)("explicit OCR native", () => {
     });
   }
 });
+
+// Supply a readable English traineddata file. The private test code must be
+// absent from the system inventory, even on multilingual hosts.
+it.runIf(e2e && !!process.env.ATOMIC_AGENT_MEDIA_TEXT_TEST_DATA).each(
+  Array.from({ length: 20 }, (_, i) => i + 1),
+)("custom OCR directory round %i", { timeout: 30_000 }, async () => {
+  const f = await fixture(), data = join(f.dir, "custom languages");
+  const config = configs.loadConfig();
+  config.paths.stateDir = f.scratch;
+  config.tools.mediaText = { enabled: true };
+  const gate = new ApprovalGate({ emit: req => { gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+  const live = vi.spyOn(configs, "getConfig").mockReturnValue(config);
+  try {
+    vi.stubEnv("TESSDATA_PREFIX", undefined);
+    expect(execFileSync("tesseract", ["--list-langs"], { encoding: "utf8" }).split(/\s+/)).not.toContain("qaa");
+    await mkdir(data);
+    await writeFile(join(data, "qaa.traineddata"), await readFile(process.env.ATOMIC_AGENT_MEDIA_TEXT_TEST_DATA!));
+    vi.stubEnv("TESSDATA_PREFIX", data);
+    const canvasPackage = "@napi-rs/canvas";
+    const canvas = (await import(canvasPackage)).createCanvas(900, 180), pen = canvas.getContext("2d");
+    pen.fillStyle = "white"; pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.fillStyle = "black"; pen.font = "50px sans-serif"; pen.fillText("Project notes", 50, 105);
+    await writeFile(join(f.project, "scan.png"), canvas.toBuffer("image/png"));
+    const consumer = createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []);
+    const result = await consumer.execute("scan.png", { sessionId: "host", workingDir: f.project, stepIndex: 0, signal: new AbortController().signal }, "qaa");
+    expect(result, result.reason).toMatchObject({ status: "ok", image: { languages: "qaa" } });
+    expect(result.text).toContain("Project notes");
+    expect(await readdir(f.scratch)).toEqual([]);
+  } finally { live.mockRestore(); vi.unstubAllEnvs(); }
+});
