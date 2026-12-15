@@ -62,11 +62,12 @@ Nella prima revisione della #610 il [job Renderer network namespace](https://git
 
 **Eseguiti** lint, imports:check, typecheck:tests e docs:check per i tre rami. Nessuna nuova diagnostica rispetto alle 659 censite. Controllati UTF-8, delta strutturale del ledger e `git merge-tree --write-tree` di ogni ramo contro main e delle tre coppie, senza conflitti.
 
-**Eseguita** la lettura delle PR aperte alle 20:26:18 del 15 dicembre, ora di Roma. La PR del rapporto non è ancora aperta in questa fotografia. La chiusura della #600 è riservata al proprietario.
+**Eseguita** la lettura delle PR aperte alle 20:27:29 del 15 dicembre, ora di Roma. Il push di questa fotografia avvia altri controlli sulla PR del rapporto. La chiusura della #600 è riservata al proprietario.
 
 | Ordine | PR e livello | Head | CI GitHub |
 |---|---|---|---|
 | 1 | [#609](https://github.com/Edo771977/Atomic-Agent/pull/609) [sicurezza] | `d9bd46104` | 11 IN_PROGRESS, 1 SKIPPED, 12 SUCCESS |
 | 2 | [#610](https://github.com/Edo771977/Atomic-Agent/pull/610) [sicurezza] | `15832e187` | 11 IN_PROGRESS, 1 SKIPPED, 10 SUCCESS |
+| 3 | [#611](https://github.com/Edo771977/Atomic-Agent/pull/611) [doc/test] | `7bc786d4c` | 16 IN_PROGRESS |
 | Da chiudere, sostituita da A | [#600](https://github.com/Edo771977/Atomic-Agent/pull/600) [sicurezza] | `f4c746802` | 1 FAILURE, 14 SUCCESS · [W10.2 complete-step cost (skipped)](https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030872) |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab05391` | 1 FAILURE, 14 SUCCESS · [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
