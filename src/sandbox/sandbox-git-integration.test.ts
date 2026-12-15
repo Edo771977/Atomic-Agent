@@ -161,12 +161,13 @@ function maskedTail(raw: string) {
   });
 }
 
-async function withGitDiagnostics(body: () => Promise<void>, log = console.error, spawn = git.spawnSandboxGit) {
+async function withGitDiagnostics(body: () => Promise<void>, log = console.error, source: Pick<typeof git, "spawnSandboxGit"> = git) {
+  const spawn = source.spawnSandboxGit;
   const started = performance.now();
   const ms = () => Math.round((performance.now() - started) * 100) / 100;
   const events: [number, string, string?][] = [];
   const children: (() => object)[] = [];
-  const spy = vi.spyOn(git, "spawnSandboxGit").mockImplementation((args, cwd, options) => {
+  const spy = vi.spyOn(source, "spawnSandboxGit").mockImplementation((args, cwd, options) => {
     const role = args.includes("pack-objects") ? "pack-objects" : "index-pack";
     const id = children.length + ":" + role;
     const mark = (event: string, error?: NodeJS.ErrnoException) => {
@@ -185,7 +186,7 @@ async function withGitDiagnostics(body: () => Promise<void>, log = console.error
       stream.once("close", () => mark(name + ":close"));
       stream.once(errorMonitor, error => mark(name + ":error", error));
     }
-    child.once(errorMonitor, error => mark("error", error));
+    (child as EventEmitter).once(errorMonitor, error => mark("error", error));
     for (const event of ["exit", "close"] as const) child.once(event, (status, sig) => {
       code = status; signal = sig; mark(event);
     });
@@ -220,9 +221,11 @@ function fixture() {
 it.each([true, false])("simulated Git pipeline observes both ends, failure=%s", async fail => {
   const producer = fixture(), consumer = fixture(), log = vi.fn();
   const spawn = vi.fn().mockReturnValueOnce(producer).mockReturnValueOnce(consumer);
+  const fake = () => spawn();
+  const source: Pick<typeof git, "spawnSandboxGit"> = { spawnSandboxGit: fake };
   const original = Object.assign(Error("SENTINEL"), { code: "ERR_STREAM_PREMATURE_CLOSE" });
   const result = withGitDiagnostics(async () => {
-    for (const command of ["pack-objects", "index-pack"]) git.spawnSandboxGit([command, "SENTINEL"], ".", { env: {} });
+    for (const command of ["pack-objects", "index-pack"]) source.spawnSandboxGit([command, "SENTINEL"], ".", { env: {} });
     producer.stderr.emit("data", Buffer.from("fatal: broken pipe SENTINEL\nbwrap: Permission denied SENTINEL\nSENTINEL"));
     producer.stdout.emit("close");
     consumer.stdin.on("error", () => {});
@@ -231,7 +234,7 @@ it.each([true, false])("simulated Git pipeline observes both ends, failure=%s", 
     producer.emit("close", 128, null);
     consumer.emit("close", null, "SIGKILL");
     if (fail) throw original;
-  }, log, spawn);
+  }, log, source);
   if (!fail) {
     await result;
     expect(log).not.toHaveBeenCalled();
@@ -250,5 +253,5 @@ it.each([true, false])("simulated Git pipeline observes both ends, failure=%s", 
     expect(children[1]).toMatchObject({ role: "index-pack", code: null, signal: "SIGKILL" });
   }
   expect(spawn).toHaveBeenCalledTimes(2);
-  expect(vi.isMockFunction(git.spawnSandboxGit)).toBe(false);
+  expect(source.spawnSandboxGit).toBe(fake);
 });
