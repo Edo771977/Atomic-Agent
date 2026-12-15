@@ -165,9 +165,12 @@ On Linux, two additional checks require `ATOMIC_AGENT_MEDIA_TEXT_E2E=1`.
 Use an isolated host with no network and an explicitly installed model.
 
 - Set `ATOMIC_AGENT_MEDIA_TEXT_SPEECH=1` and `ATOMIC_AGENT_WHISPER_MODEL`
-  to the local file. Run `npx vitest run src/tools/os/media-text/media-text-linux.test.ts`
-  with espeak-ng, ffmpeg and whisper-cli on PATH. Each of 20 rounds synthesizes
-  Italian and English WAVs and runs both through the runtime. A second call
+  to the absolute path of the installed English test model. Run `npx vitest run src/tools/os/media-text/media-text-linux.test.ts`
+  with espeak-ng, ffmpeg and whisper-cli on PATH. For Italian, also set
+  `ATOMIC_AGENT_WHISPER_MODEL_IT` to an absolute path to a suitable installed
+  multilingual model. Only the test reads this variable. Without it, Vitest
+  reports the Italian cases as skipped and logs the reason. Each enabled
+  voice has 20 rounds with a synthesized WAV through the runtime. A second call
   per voice aborts halfway through the preceding recognition time. The
   simulated attachment checks the slash verb and untrusted frame. Word error
   rate uses lowercase NFC letter and digit sequences and a 30% limit per
