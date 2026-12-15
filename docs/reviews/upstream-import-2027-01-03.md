@@ -46,11 +46,11 @@ Linux Debian in Docker, pacchetti Tesseract ita, eng, fra, deu e chi_sim install
 
 **Eseguiti** lint, imports:check, typecheck:tests (659 diagnostiche già censite, zero nuove) e docs:check per i due rami. Controllo con `git merge-tree --write-tree` di ciascun ramo contro main e dei due rami fra loro, senza conflitti. Confronto strutturale del ledger con la [notte 29](upstream-import-2026-12-15-night29-ledger.json) e controllo UTF-8.
 
-**Eseguita** la lettura delle PR aperte con base main il 15 dicembre, ora di Roma. Stato di #607 alle 16:00. Per il rapporto, secondo nell’ordine, la fotografia precede l’apertura. Le due PR sono indipendenti.
+**Eseguita** la lettura delle PR aperte con base main il 15 dicembre, ora di Roma. Fotografia delle 16:01 dopo il push e l’apertura di entrambe le PR. Per #608 i dati riguardano il primo commit. L’aggiunta di questa fotografia avvia nuovi controlli. Le due PR sono indipendenti.
 
 | Ordine | PR e livello | Head | CI GitHub |
 |---|---|---|---|
 | 1 | [#607](https://github.com/Edo771977/Atomic-Agent/pull/607) [sicurezza] | `1f75f8e2d` | 11 SUCCESS, 11 IN_PROGRESS, 1 QUEUED |
-| 2 | Rapporto [doc/test] | night30/report | Non eseguita al momento della fotografia |
+| 2 | [#608](https://github.com/Edo771977/Atomic-Agent/pull/608) [doc/test] | `e40201bde` | 15 IN_PROGRESS, 1 QUEUED |
 | Fuori sequenza | [#600](https://github.com/Edo771977/Atomic-Agent/pull/600) [sicurezza] | `f4c746802` | 14 SUCCESS, 1 FAILURE · [W10.2 complete-step cost (skipped)](https://github.com/Edo771977/Atomic-Agent/actions/runs/49305301161/job/151708030872) |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab05391` | 14 SUCCESS, 1 FAILURE · [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
