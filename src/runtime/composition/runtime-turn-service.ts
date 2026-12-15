@@ -1561,7 +1561,7 @@ export function createRuntimeTurnService(
     } });
 
   const runScenario = async (session: SessionState, command: string, ui: ScenarioPresentation, signal: AbortSignal): Promise<ScenarioCommandResult> => {
-    if (config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) return { ok: false, text: SCENARIO_DISABLED };
+    if (getConfig().browser.scenarios?.enabled !== true) return { ok: false, text: SCENARIO_DISABLED };
     return runHumanOperation(session, signal, fresh => runInBrowserScope({ sessionId: fresh.id, attended: true }, async () => {
       if (!deps.scenarioConsumer) throw Error("Scenario consumer is unavailable; ask the human to restart.");
       try { return await deps.scenarioConsumer.execute(command,

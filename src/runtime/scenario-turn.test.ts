@@ -1,4 +1,5 @@
 /** Simulated: real runtime turn service and FIFO; in-memory session/consumer dependencies. */
+import { createRuntimeScenarioConsumer } from "./composition/runtime-tool-catalog.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { resolve } from "node:path";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
@@ -172,3 +173,22 @@ it.each(["session", "all"])("does not resurrect permissions explicitly revoked d
     expect(gate.sessionGrants(row.id)).toEqual({ categories: [], shapes: [] }); expect(gate.readScopeGrants.rootsFor(row.id)).toEqual([]); expect(receipt()).toBe(false);
   } finally { close(); }
 });
+
+it.each([[false, false], [false, true], [true, false], [true, true]])(
+  "turn and composed consumer read live scenario state, boot=%s after reload=%s", async (boot, enabled) => {
+    config.browser.scenarios!.enabled = boot;
+    const startup = config;
+    const stateDir = resolve("fixture");
+    Object.assign(startup, { paths: { stateDir, localModelsDataDir: stateDir, userConfigFile: resolve("fixture/config.json") } });
+    const consumer = createRuntimeScenarioConsumer(startup, {} as never, {} as never, {} as never);
+    const service = createRuntimeTurnService(startup, deps);
+    config = { ...startup, browser: { ...startup.browser, scenarios: { enabled } },
+      memory: { notes: { enabled: true } } } as AtomicAgentConfig;
+    const signal = new AbortController().signal;
+    expect((await service.runScenario(deps.sessions.sessionStore.load("ordinary")!, "list", ui, signal)).ok).toBe(enabled);
+    expect(deps.scenarioConsumer!.execute).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    // Stop at syntax validation to exercise the real gate without any I/O.
+    const result = await consumer.execute("", { signal, workingDir: stateDir, sessionId: "ordinary", stepIndex: 0 }, ui);
+    expect(result.text).toContain(enabled ? "Usage:" : "browser.scenarios.enabled");
+  },
+);

@@ -7,7 +7,7 @@ Owner: src/config/
 
 `browser.scenarios.enabled` is additive and unversioned, default `false`, with no
 environment override. An absent block preserves the disabled path; malformed
-blocks or non-boolean values fail validation. Restart after changing it. The
+blocks or non-boolean values fail validation. Changes apply on configuration reload. The
 switch exposes human TUI commands only and grants no content trust, scope or
 browser action approval. [Config tests](../browser-scenarios-config.test.ts).
 

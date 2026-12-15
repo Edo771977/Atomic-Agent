@@ -2807,7 +2807,7 @@ export class ChatOrchestrator {
   /** Human-only commands; factory-owned deferred chats remain in memory. */
   async scenarioCommand(command: string, requestParameter: ScenarioPresentation["requestParameter"]): Promise<void> {
     if (this.quitting) return;
-    if (this.runtime.config.browser.scenarios?.enabled !== true || getConfig().browser.scenarios?.enabled !== true) { this.notify(SCENARIO_DISABLED); return; }
+    if (getConfig().browser.scenarios?.enabled !== true) { this.notify(SCENARIO_DISABLED); return; }
     if (!this.runtime.runScenario) { this.notify("Scenario commands are unavailable. Restart the application and retry."); return; }
     await this.runLocalOperation("scenario", async (session, signal, active) => {
       const present = (text: string) => { if (active()) this.notify(text); };

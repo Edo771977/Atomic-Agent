@@ -164,7 +164,7 @@ export function createRuntimeScenarioConsumer(config: AtomicAgentConfig, backend
   const storeRead = createReadTargetCheck({ ...confinement, readScope: () => "unrestricted" });
   const storeFile = () => join(canonical(config.paths.stateDir), "scenarios", "store.json");
   return createScenarioConsumer({
-    enabled: () => config.browser.scenarios?.enabled === true && getConfig().browser.scenarios?.enabled === true,
+    enabled: () => getConfig().browser.scenarios?.enabled === true,
     browserEnabled: () => getConfig().browser.enabled,
     stateDir: () => config.paths.stateDir,
     memoryEnabled: () => getConfig().memory.notes.enabled,
