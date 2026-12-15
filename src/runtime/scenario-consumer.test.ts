@@ -127,6 +127,7 @@ it("shows the check in replay preflight and the numbered outcome", async () => {
   store.get.mockResolvedValueOnce({ scenario: { ...scenario(), steps: [check] }, hash: "x", trusted: true });
   run.mockResolvedValueOnce({ completed: 1, checks: ["passo 1: verifica superata"], text: "page", hash: "x" });
   const result = await createScenarioConsumer(deps).execute("replay ordinary", ctx, ui());
-  expect(present.mock.calls[0]![0]).toMatch(/check.*checkbox.*Salvato.*checked/);
+  expect(present.mock.calls[0]![0]).toBe('ordinary · x\n1 steps\n1. check checkbox "Salvato" checked\nProject: ' + root +
+    '\nSites: \nContent trust does not approve subsequent actions.');
   expect(result.text).toContain("passo 1: verifica superata");
 });

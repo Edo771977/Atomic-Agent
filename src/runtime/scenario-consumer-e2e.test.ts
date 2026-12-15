@@ -80,8 +80,9 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const positive of [true, false]) {
-  it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + positive + " round %i", async round => {
+for (const mode of ["true", "false", "iframe"]) {
+  const iframe = mode === "iframe", positive = mode !== "false";
+  it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
@@ -90,8 +91,10 @@ for (const positive of [true, false]) {
     const server = createServer((_req, res) => {
       requests++;
       res.setHeader("Content-Type", "text/html");
+      if (iframe && _req.url === "/widget") { res.end("<button>Widget</button>"); return; }
       res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
-        + positive + '">Save</button><label><input type="checkbox">Salvato</label>');
+        + (positive && !iframe) + '">Save</button><label><input type="checkbox"' + (iframe ? " checked" : "") +
+        '>Salvato</label>' + (iframe ? '<iframe src="/widget"></iframe>' : ""));
     });
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/";
@@ -132,7 +135,7 @@ for (const positive of [true, false]) {
       const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
       const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => null };
       const steps = [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Save" } },
-        { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: "checked", timeoutMs: 1000 }];
+        { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: iframe ? "unchecked" : "checked", timeoutMs: 1000 }];
       writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-15T00:00:00.000Z", params: [], steps }));
       const command = (text: string) => active.runScenario!(session, text, ui, signal);
       expect((await command("save test.json")).ok).toBe(true);
@@ -141,6 +144,7 @@ for (const positive of [true, false]) {
       expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
       expect(result.ok).toBe(positive); expect(closed).toBe(true);
       expect(clicks).toBe(1); expect(pageClicks).toBe(1); expect(firstTitle).toBe("1");
+      if (iframe) expect(afterClick).toBe(2);
       expect(afterClick).toBeGreaterThan(0); expect(requests - afterClick).toBe(0);
       expect(active.sessionStore.load(session.id)).toBeNull();
       for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
@@ -155,7 +159,7 @@ for (const positive of [true, false]) {
       const residual = owned.filter(row => live.get(row.pid) === row.birth);
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       expect(residual).toEqual([]);
-      console.info("CHECK_METRIC " + JSON.stringify({ positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
+      console.info("CHECK_METRIC " + JSON.stringify({ iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
     }
   }, 30000);
 }

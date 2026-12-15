@@ -356,20 +356,37 @@ export class PlaywrightBackend implements BrowserBackend {
 
   /** AI snapshots omit false. Read the browser accessibility tree only,
    * without page evaluation, DOM access, input, or a network request. */
-  async scenarioCheckedState(role: string, name: string, url: string): Promise<string | undefined> {
+  async scenarioCheckedState(role: string, name: string, url: string, explicit?: string): Promise<string | undefined> {
     if (!this.replayContextOnly) return;
     const page = await this.requireActivePage();
     this.requestGuards.throwIfRefused(page);
-    if (page.url() !== url || page.frames().length !== 1) return;
+    if (page.url() !== url) return;
+    if (explicit && page.frames().length === 1) return explicit;
     const session = await page.context().newCDPSession(page);
     try {
-      const { nodes } = await session.send("Accessibility.getFullAXTree");
-      this.requestGuards.throwIfRefused(page);
-      if (page.url() !== url || page.frames().length !== 1) return;
-      const matches = nodes.filter(node => !node.ignored && node.role?.value === role && node.name?.value === name);
-      if (matches.length !== 1) return;
-      const value = matches[0]!.properties?.find(p => p.name === "checked")?.value.value;
-      return value === "false" ? "unchecked" : value === "true" ? "checked" : value === "mixed" ? "mixed" : undefined;
+      const { frameTree } = await session.send("Page.getFrameTree");
+      // AX nodes can omit frameId. Scope the query itself, then reject
+      // foreign nodes. Child frames can veto uniqueness, never supply state.
+      const frames = [frameTree];
+      let state: string | undefined;
+      for (const tree of frames) {
+        this.requestGuards.throwIfRefused(page);
+        if (page.url() !== url) return;
+        const frameId = tree.frame.id;
+        const { nodes } = await session.send("Accessibility.getFullAXTree", { frameId });
+        this.requestGuards.throwIfRefused(page);
+        if (page.url() !== url) return;
+        const matches = nodes.filter(node => (!node.frameId || node.frameId === frameId) &&
+          !node.ignored && node.role?.value === role && node.name?.value === name);
+        if (tree === frameTree) {
+          if (!matches.length) return "missing";
+          if (matches.length > 1) return "ambiguous";
+          const value = matches[0]!.properties?.find(p => p.name === "checked")?.value.value;
+          state = value === "false" ? "unchecked" : value === "true" ? "checked" : value === "mixed" ? "mixed" : undefined;
+        } else if (matches.length) return "ambiguous";
+        frames.push(...tree.childFrames ?? []);
+      }
+      return state;
     } finally { await session.detach(); }
   }
 

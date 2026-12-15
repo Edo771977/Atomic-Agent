@@ -76,8 +76,12 @@ Use the last step if Continue selects a checkbox named Salvato. A check reads
 one exact accessible name and role (checkbox, radio, switch or menuitemcheckbox).
 Choose checked or unchecked. A mixed state satisfies neither. The optional
 timeout is an integer from 1 to 30000 ms and defaults to 10000 ms. During
-the wait the agent checks again without repeating the action. Missing or
-ambiguous targets stop replay. Review the live page if state is unavailable.
+the wait the agent checks again without repeating the action. A missing
+target can appear before the deadline. Ambiguity stops replay immediately.
+The control must be in the main frame and unique across the page, including
+iframes. If a check fails or cannot be verified after a click, type or act
+step, the terminal warns that an action may already be partially complete.
+Review the live page before trying again.
 The terminal reports the step number and outcome without saving the check
 result. Adding a check changes the digest and requires fresh trust. Earlier
 versions of the agent reject definitions containing this new step.
