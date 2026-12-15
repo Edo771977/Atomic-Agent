@@ -143,9 +143,9 @@
     },
     {
       "item": "W10.2 / CI",
-      "state": "Opzione 2 del 14 dicembre 2026. Tre processi per caso, mediana a 1,20 e avviso individuale sopra 1,35. Eseguita la validazione su GitHub, rilevati 5/5 al 25% e 5/5 al 40%. Matrici senza rallentamento in corso.",
+      "state": "Opzione 2 del 14 dicembre 2026. Tre processi per caso, mediana a 1,20 e avviso individuale sopra 1,35. Eseguita la validazione su GitHub, rilevati 5/5 al 25% e 5/5 al 40%. Zero falsi allarmi su 630 casi in dieci matrici con runner distinti.",
       "forkPr": 602,
-      "limit": "Provider e dispatch simulati. Stesso runner per i tre processi. Nessun retry o cambio di timeout."
+      "limit": "Provider e dispatch simulati. Tre runner distinti per trasporto. Nessun retry o cambio di timeout."
     }
   ],
   "estimatesOnlyInProgress": {},
