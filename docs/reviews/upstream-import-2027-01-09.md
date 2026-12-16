@@ -48,11 +48,11 @@ Su queste due note la lingua esplicita non ha ridotto gli errori. L’italiano �
 
 **Eseguiti** su ogni ramo lint, imports:check, typecheck:tests e docs:check. Il primo docs:check del rapporto ha segnalato i metadati Status e Owner mancanti, aggiunti prima del push. Nessun nuovo errore sulle 659 diagnostiche censite. **Eseguiti** controllo UTF-8, delta del ledger limitato a scenario e media-text e `git merge-tree --write-tree` con main e fra ogni coppia senza conflitti. Nessun ramo di prova pubblicato. **Non eseguita** la suite integrale locale. Nessuna modifica alle prove instabili, alle soglie o ai timeout.
 
-**Eseguita** la lettura delle PR aperte prima del push del rapporto. W10.2 usa la mediana di tre misure. Nessun errore “Premature close” rilevato nei controlli conclusi della notte a questa lettura. I controlli in corso non costituiscono un esito positivo.
+**Eseguita** la lettura delle PR aperte alle 16:35:11 del 16 dicembre, ora di Roma, dopo i tre push. Il commit che registra questa fotografia riavvia i controlli sulla #625. W10.2 usa la mediana di tre misure ed è ancora in corso. **Eseguito** il controllo dei log dei due job ARM64 conclusi, [#623](https://github.com/Edo771977/Atomic-Agent/actions/runs/49831805086/job/153541511857) e [#624](https://github.com/Edo771977/Atomic-Agent/actions/runs/49833963582/job/153549197164), e dei due job senza canvas. Nessun “Premature close” in questi log. **Non eseguita** la verifica dei log ancora indisponibili dei job in corso.
 
 | Ordine | PR e livello | Head osservato | CI GitHub |
 |---|---|---|---|
 | 1 | [#623](https://github.com/Edo771977/Atomic-Agent/pull/623) [sicurezza] | `ae5704d2c8` | 12 SUCCESS, 11 IN_PROGRESS |
-| 2 | [#624](https://github.com/Edo771977/Atomic-Agent/pull/624) [sicurezza] | `bc642d3820` | 3 IN_PROGRESS, 20 QUEUED |
-| 3 | Rapporto [doc/test] | night36/report | Non eseguita prima del push |
+| 2 | [#624](https://github.com/Edo771977/Atomic-Agent/pull/624) [sicurezza] | `bc642d3820` | 12 SUCCESS, 11 IN_PROGRESS |
+| 3 | [#625](https://github.com/Edo771977/Atomic-Agent/pull/625) [doc/test] | `681b49d1c5` | 11 IN_PROGRESS, 5 QUEUED |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab053911` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
