@@ -46,10 +46,10 @@ Il [bilancio](../plans/phase-balance-2026-12-16.md) ricostruisce i tre candidati
 
 **Eseguita** la ricerca di “Premature close” nei log Bubblewrap della #618. Zero occorrenze. Sei test verdi di sandbox-git-integration in ciascun job, [normale](https://github.com/Edo771977/Atomic-Agent/actions/runs/49791533077/job/153400113598) 42253 ms, [root](https://github.com/Edo771977/Atomic-Agent/actions/runs/49791533077/job/153400113807) 26823 ms e [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49791533077/job/153400113646) 32295 ms. Nessuna modifica ai test instabili o alle soglie.
 
-**Eseguita** la lettura delle PR aperte alle 13:03:14, prima di pubblicare questo rapporto. I job in corso sono provvisori. Le due PR della notte sono indipendenti.
+**Eseguita** la lettura delle PR aperte alle 13:05:31 del 16 dicembre, ora di Roma, dopo il push e l’apertura delle due PR. Le misure W10.2 sono ancora in corso, la valutazione usa la mediana di tre campioni. Il push di questa fotografia riavvia i controlli sulla #619. Le due PR della notte sono indipendenti.
 
 | Ordine | PR e livello | Head | CI GitHub |
 |---|---|---|---|
 | 1 | [#618](https://github.com/Edo771977/Atomic-Agent/pull/618) [sicurezza] | `d90952c59b` | 10 SUCCESS, 11 IN_PROGRESS |
-| 2 | Questo rapporto [doc/test] | night34/report | Non ancora pubblicato alla lettura |
+| 2 | [#619](https://github.com/Edo771977/Atomic-Agent/pull/619) [doc/test] | `d8a64c154` | 14 IN_PROGRESS, 2 QUEUED |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab05391` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
