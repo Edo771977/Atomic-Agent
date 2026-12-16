@@ -28,7 +28,7 @@ const ocrCodes = new Map([
   ["gu", "guj"], ["am", "amh"], ["yi", "yid"], ["lo", "lao"], ["uz", "uzb"], ["fo", "fao"],
   ["ht", "hat"], ["ps", "pus"], ["tk", "tuk"], ["mt", "mlt"], ["sa", "san"], ["lb", "ltz"],
   ["my", "mya"], ["bo", "bod"], ["tl", "tgl"], ["as", "asm"], ["tt", "tat"], ["jw", "jav"],
-  ["su", "sun"],
+  ["su", "sun"], ["nn", "nor"],
 ]);
 const invalidAudio = "Lingua audio non valida. Usa /media-text --lang it nota.wav oppure ometti --lang per il riconoscimento automatico.";
 
@@ -43,6 +43,9 @@ export function mediaLanguageError(path: string, languages: string): string | un
     }
     return invalidAudio;
   }
+  // No dedicated traineddata for haw, ln, ha, ba, sn, so or mg.
+  // Only haw would otherwise pass the three-letter OCR syntax check.
+  if (languages === "haw") return invalidOcrLanguages;
   const hint = ocrCodes.get(languages);
   if (hint) return "Per Tesseract usa " + hint + ". Per l'audio usa " + languages + ".";
   // Three 15-character (3 + 2 × 6) codes and two separators at most.

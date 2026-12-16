@@ -1,3 +1,5 @@
+import { whisperModelById, whisperModelUrl } from "../../audio/whisper-models.js";
+import { invalidOcrLanguages, mediaLanguageError } from "./media-text-languages.js";
 import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { crc32 } from "node:zlib";
 import { join, resolve } from "node:path";
@@ -61,13 +63,20 @@ const put = (p: string, bytes = Buffer.from("RIFF fixture"), extra = {}) => fake
 let ctx: { sessionId: string; workingDir: string; signal: AbortSignal; stepIndex: number };
 let controller: AbortController, deps: MediaTextConsumerDependencies, prompts: ApprovalRequest[], gate: ApprovalGate;
 let answer: (request: ApprovalRequest, index: number) => void | Promise<void>;
-const ready = { kind: "ready" as const, path: resolve("D:/models/local.bin"), label: "installed" };
+const ready = { kind: "ready" as const, path: resolve("D:/models/local.bin"), label: "base" };
+function header(vocab: number) {
+  const bytes = Buffer.alloc(8);
+  bytes.writeUInt32LE(0x67676d6c);
+  bytes.writeInt32LE(vocab, 4);
+  return bytes;
+}
 const missing = { kind: "download" as const, path: ready.path, url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/fixture.bin",
   model: { id: "fixture", file: "fixture.bin", sizeMb: 1, sizeBytes: 12, sha256: "a".repeat(64), note: "fixture" } };
 const call = (path = "memo.wav") => consumeMediaText(path, ctx, deps);
 beforeEach(() => {
   vi.stubEnv("TESSDATA_PREFIX", undefined); vi.useFakeTimers(); vi.clearAllMocks(); fake.run.mockReset(); fake.download.mockReset(); fake.files.clear(); fake.onRead = undefined; fake.windowsPaths = false;
   controller = new AbortController(); ctx = { sessionId: "s", workingDir: root, signal: controller.signal, stepIndex: 0 };
+  put(ready.path, header(51865));
   put(join(root, "memo.wav")); put(temp, Buffer.alloc(0), { kind: "dir", ino: 30n }); prompts = [];
   gate = new ApprovalGate({ emit: req => { prompts.push(req); void answer(req, prompts.length); } });
   answer = req => { gate.resolve({ approvalId: req.approvalId, approved: true }); };
@@ -82,6 +91,10 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); gate.denyPendingForSession("s", "cleanup"); vi.restoreAllMocks(); vi.useRealTimers(); fake.windowsPaths = false; });
 describe("media-text consumer: simulated filesystem, processes, clock and approvals", () => {
   it.each([undefined, "it", "en", "fr", "de", "zh", "ja", "haw", "yue"])("audio exact argv, result and consent %s", async language => {
+    if (language === "yue") {
+      put(ready.path, header(51866));
+      deps.resolveModel = () => ({ ...ready, label: "large-v3-turbo" });
+    }
     const file = "sub/nota vocale.ogg";
     put(join(root, file));
     const result = await consumeMediaText(file, ctx, deps, language);
@@ -111,20 +124,83 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
     expect((await consumeMediaText("memo.wav", ctx, deps, "it")).status).toBe("ok");
   });
   it.each(["tiny.en", "ggml-base.en-q5_1.bin", "SMALL.EN.bin"])("audio English-only %s", async file => {
-    deps.resolveModel = () => ({ ...ready, path: join(root, file) });
+    const path = join(root, file);
+    put(path, header(51864));
+    deps.resolveModel = () => ({ ...ready, path, label: path });
     expect(await consumeMediaText("memo.wav", ctx, deps, "it")).toMatchObject({ status: "ask-human", reason: expect.stringContaining("multilingue") });
     expect(fake.run).not.toHaveBeenCalled();
-    expect(fake.reads).not.toHaveBeenCalled();
+    expect(fake.reads.mock.calls.every(([name]) => name === path)).toBe(true);
     expect((await consumeMediaText("memo.wav", ctx, deps, "en")).status).toBe("ok");
   });
-  it("explicit audio never offers or performs a download", async () => {
-    deps.resolveModel = () => missing;
-    deps.networkAllowed = vi.fn(() => true);
-    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).reason).toContain("installa");
-    expect(prompts).toHaveLength(1);
-    for (const fn of [deps.networkAllowed, fake.download, fake.run, fake.reads]) expect(fn).not.toHaveBeenCalled();
-    deps.resolveModel = () => ready;
-    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).status).toBe("ok");
+  it.each([true, false])("Italian first use, approve download = %s", async approved => {
+    const model = whisperModelById("base")!;
+    deps.resolveModel = () => ({ ...missing, model, url: whisperModelUrl(model) });
+    answer = req => {
+      expect(fake.download).not.toHaveBeenCalled();
+      expect(fake.reads).not.toHaveBeenCalled();
+      gate.resolve({ approvalId: req.approvalId, approved: req.tool === "media-text.file" || approved });
+    };
+    const result = await consumeMediaText("memo.wav", ctx, deps, "it");
+    expect(prompts.map(req => req.tool)).toEqual(["media-text.file", "media-text.download"]);
+    expect(prompts[1]!.preview).toContain(whisperModelUrl(model));
+    expect(prompts[1]!.preview).toContain(model.sha256);
+    expect(fake.download).toHaveBeenCalledTimes(Number(approved));
+    if (approved) {
+      expect(result).toMatchObject({ status: "ok", audioLanguage: "it" });
+      expect(fake.run.mock.calls.at(-1)![1].slice(-4)).toEqual(["-l", "it", "-nt", "-np"]);
+    } else {
+      expect(result.status).toBe("ask-human");
+      expect(fake.reads).not.toHaveBeenCalled();
+      expect(fake.run).not.toHaveBeenCalled();
+    }
+  });
+  it.each(["tiny", "base", "small", "medium", "download", "custom", "replaced"])("rejects yue before consent for %s", async id => {
+    const path = resolve("D:/my models/ggml-large-v3-turbo.bin");
+    put(path, header(id === "custom" ? 51866 : 51865));
+    const model = whisperModelById("base")!;
+    deps.resolveModel = () => id === "download" ? { ...missing, model, url: whisperModelUrl(model) }
+      : { ...ready, path, label: id === "custom" ? path : id === "replaced" ? "large-v3-turbo" : id };
+    expect(await consumeMediaText("memo.wav", ctx, deps, "yue")).toMatchObject({
+      status: "ask-human", reason: expect.stringContaining("large-v3-turbo"),
+    });
+    expect(prompts).toEqual([]);
+    expect(fake.download).not.toHaveBeenCalled();
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(fake.reads.mock.calls.every(([name]) => name === path)).toBe(true);
+    put(path, header(51866));
+    deps.resolveModel = () => ({ ...ready, path, label: "large-v3-turbo" });
+    expect((await consumeMediaText("memo.wav", ctx, deps, "yue")).status).toBe("ok");
+  });
+  it("checks yue again after consent", async () => {
+    deps.resolveModel = () => ({ ...ready, label: "large-v3-turbo" });
+    put(ready.path, header(51866));
+    answer = req => {
+      put(ready.path, header(51865));
+      gate.resolve({ approvalId: req.approvalId, approved: true });
+    };
+    expect((await consumeMediaText("memo.wav", ctx, deps, "yue")).status).toBe("ask-human");
+    expect(fake.run).not.toHaveBeenCalled();
+  });
+  it.each(["renamed", "unreadable", "short", "magic", "unknown"])("custom GGML %s returns to person", async kind => {
+    const path = resolve("D:/my models/" + sentinel + ".bin");
+    deps.resolveModel = () => ({ ...ready, path, label: path });
+    const data = header(kind === "renamed" ? 51864 : kind === "unknown" ? 51867 : 51865);
+    if (kind === "magic") data[0] = 0;
+    if (kind !== "unreadable") put(path, kind === "short" ? data.subarray(0, 7) : data);
+    const result = await consumeMediaText("memo.wav", ctx, deps, "fr");
+    expect(result.status).toBe("ask-human");
+    expect(JSON.stringify([result, prompts])).not.toContain(sentinel);
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(fake.reads.mock.calls.every(([name, buffer]) => name === path && buffer.length === 8)).toBe(true);
+    put(path, header(51865));
+    expect((await consumeMediaText("memo.wav", ctx, deps, "fr")).status).toBe("ok");
+    expect(fake.closed).toHaveBeenCalledWith(path);
+  });
+  it.each(["haw", "ln", "ha", "ba", "sn", "so", "mg", "nn"])("image hint for %s", code => {
+    expect(mediaLanguageError("photo.jpg", code)).toBe(code === "nn" ?
+      "Per Tesseract usa nor. Per l'audio usa nn." : invalidOcrLanguages);
+    expect(mediaLanguageError("photo.jpg", "nor")).toBeUndefined();
+    expect(mediaLanguageError("memo.wav", code)).toBeUndefined();
   });
   it.each(["deny", "cancel"])("explicit audio consent %s", async action => {
     answer = req => {
@@ -150,6 +226,7 @@ describe("media-text consumer: simulated filesystem, processes, clock and approv
   });
   it("explicit audio checks D drive short paths and rejects an escaping link", async () => {
     windowsFixture();
+    put(ready.path, header(51865));
     ctx.workingDir = "D:\\PROJEC~1"; deps.readRoots = () => [ctx.workingDir];
     for (const p of [ctx.workingDir, "D:\\project with spaces"]) {
       put(p, Buffer.alloc(0), { kind: "dir", ino: 19n }); put(join(p, "memo.wav"));

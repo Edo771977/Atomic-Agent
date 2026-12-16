@@ -16,9 +16,15 @@ The TUI, runtime and consumer use [the same validator](media-text-languages.ts)
 before admission. Audio accepts one exact code from whisper.cpp b5454.
 For example, `/media-text --lang it "audio/nota vocale.ogg"` shows the
 selection in the one-shot consent and ephemeral result. Pass it only after
-`-l`. An explicit choice requires an installed model and returns control to
-the person for incompatible English-only names. Omitting the option retains
-automatic detection and the existing separate download decision.
+`-l`. A missing default model follows the usual separate download decision
+even with a language selected. Omitting the option retains automatic detection.
+For explicit languages other than `en`, installed models need a readable GGML
+header (little-endian magic 0x67676d6c and vocabulary size 51865 or 51866).
+A custom filename gives no evidence of language support. For `yue`, require
+the installed catalog ID `large-v3-turbo` and 51866 before any file prompt,
+then check the header again after consent. On 99-language models the token
+would collide with translation. The header check does not authenticate
+weights or prevent substitution before the CLI opens its input.
 
 ## Local image OCR
 
