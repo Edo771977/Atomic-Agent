@@ -299,6 +299,15 @@ Missing identity, pending navigation, a child still loading, empty loader ID,
 refused session or unreadable tree means uniqueness cannot be proved.
 Ask the human in these cases and on a new loader or different origin/path/query.
 A same-document fragment change is allowed.
+
+Keep playwright-core pinned exactly (currently 1.59.1). On upgrade, update
+the manifest and lock, run npm ci and run scenario-browser-link.test.ts
+with ATAG_VERIFY_REQUIRE_BROWSER=1. The CI browser job counts this canary.
+Repeat the live check oopif cases in scenario-consumer-e2e.test.ts with
+ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1. Check toImpl, _id, _pendingDocument
+and _firedLifecycleEvents in scenarioFrameId and adapt the bridge if needed
+before accepting the upgrade. A missing bridge requires human review.
+
 For omitted flags or multiple frames it reads Accessibility.getFullAXTree
 per frame and rechecks the tree. Timeout or abort detaches all check sessions
 and discards late results.

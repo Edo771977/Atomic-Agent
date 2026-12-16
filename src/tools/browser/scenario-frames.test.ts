@@ -132,9 +132,11 @@ it.each(["checked", "unchecked", "duplicate", "denied", "empty", "loading", "loa
       expect(["Page.getFrameTree", "Accessibility.getFullAXTree"]).toContain(method);
   });
 
-it.each(["checked", "unchecked", "timeout", "refused", "ambiguous"])("bounded OOPIF poll %s", async mode => {
+it.each(["checked", "unchecked", "timeout", "refused", "ambiguous", "no bridge", "broken bridge"])("bounded OOPIF poll %s", async mode => {
   const url = "https://example.test/";
   const frames = ["main", "child"].map(id => ({ ...frame(id), url: () => url, evaluate: async () => [] }));
+  if (mode === "no bridge") Object.assign(frames[0]!, { _connection: undefined });
+  if (mode === "broken bridge") frames[1]!._connection.toImpl = () => { throw Error("FRAME_PRIVATE_SENTINEL"); };
   const target = { role: "checkbox", name: "Salvato" };
   const box = { role: { value: target.role }, name: { value: target.name },
     properties: [{ name: "checked", value: { value: String(mode === "checked") } }] };
@@ -162,6 +164,7 @@ it.each(["checked", "unchecked", "timeout", "refused", "ambiguous"])("bounded OO
       .then(() => "passed", error => error.message);
     await vi.advanceTimersByTimeAsync(201);
     expect(await outcome).toBe(mode === "checked" ? "passed" : mode === "unchecked" ? "passo 3: verifica fallita (atteso checked)" :
+      mode.endsWith("bridge") ? "passo 3: non verificabile, collegamento interno al browser non disponibile, chiedi all’umano" :
       mode === "ambiguous" ? "passo 3: bersaglio mancante o ambiguo" : "passo 3: non verificabile, chiedi all’umano");
     if (mode === "timeout") expect(reads).toBe(2);
     expect(detach).toHaveBeenCalledTimes(connect.mock.calls.length - Number(mode === "refused"));

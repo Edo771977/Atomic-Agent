@@ -1087,12 +1087,17 @@ async function enumerateTabs(pages: Page[]): Promise<TabInfo[]> {
 
 // Client GUIDs are not Chromium frame IDs. Use only the in-process
 // Playwright bridge, failing closed if the pinned implementation changes.
-function scenarioFrameId(frame: Frame, main: Frame): string | undefined {
+export function scenarioFrameId(frame: Frame, main: Frame): string | undefined {
   const bridge = frame as unknown as { _connection?: { toImpl?: (frame: Frame) => {
     _id?: string; _pendingDocument?: unknown; _firedLifecycleEvents?: Set<string>;
   } } };
-  const impl = bridge._connection?.toImpl?.(frame);
-  if (!impl || typeof impl._id !== "string" || impl._pendingDocument) return;
-  if (frame !== main && !impl._firedLifecycleEvents?.has("load")) return;
-  return impl._id;
+  try {
+    const impl = bridge._connection?.toImpl?.(frame);
+    if (impl && typeof impl._id === "string" && impl._id && typeof impl._firedLifecycleEvents?.has === "function") {
+      if (impl._pendingDocument || frame !== main && !impl._firedLifecycleEvents.has("load")) return;
+      return impl._id;
+    }
+  } catch { /* Treat internal API errors like a missing bridge, without exposing their text. */ }
+  const read = currentScenarioRead();
+  if (read) read.poll.bridgeMissing = true;
 }
