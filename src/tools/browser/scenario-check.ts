@@ -6,8 +6,9 @@ import type { ScenarioStep } from "./scenario-contract.js";
 type Check = Extract<ScenarioStep, { kind: "check" }>;
 // Only fixed strings and contract enums cross the replay refusal boundary.
 export class ScenarioCheckError extends Error {
-  constructor(number: number, reason: "missing" | "unknown" | Check["state"]) {
+  constructor(number: number, reason: "missing" | "bridge" | "unknown" | Check["state"]) {
     super("passo " + number + ": " + (reason === "missing" ? "bersaglio mancante o ambiguo" :
+      reason === "bridge" ? "non verificabile, collegamento interno al browser non disponibile, chiedi all’umano" :
       reason === "unknown" ? "non verificabile, chiedi all’umano" : "verifica fallita (atteso " + reason + ")"));
   }
 }
@@ -26,7 +27,7 @@ class ReadDeadline extends Error {}
 
 // Bind the guarded ARIA snapshot and its AX lookup to one poll, without
 // exposing CDP identifiers through tool arguments or results.
-interface Poll { frames?: string; page?: object; isolatedFrame?: boolean }
+interface Poll { frames?: string; page?: object; isolatedFrame?: boolean; bridgeMissing?: boolean }
 const reads = new AsyncLocalStorage<{ poll: Poll; signal: AbortSignal }>();
 export const currentScenarioRead = () => reads.getStore();
 async function boundedRead<T>(poll: Poll, read: () => Promise<T>, signal: AbortSignal, end: number): Promise<T> {
@@ -73,13 +74,14 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
       }
     } catch (error) {
       await verify();
+      if (poll.bridgeMissing) throw new ScenarioCheckError(number, "bridge");
       // A previous contrary value cannot establish uniqueness if a
       // separate frame session never completed this poll.
       if (error instanceof ReadDeadline && last && !poll.isolatedFrame) break;
       throw error instanceof ScenarioCheckError ? error : new ScenarioCheckError(number, "unknown");
     }
     await verify();
-    if (!state) throw new ScenarioCheckError(number, "unknown");
+    if (!state) throw new ScenarioCheckError(number, poll.bridgeMissing ? "bridge" : "unknown");
     if (state === "ambiguous") throw new ScenarioCheckError(number, "missing");
     last = state;
     const remaining = end - performance.now();
