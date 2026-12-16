@@ -80,7 +80,10 @@ timeout is an integer from 1 to 30000 ms and defaults to 10000 ms. During
 the wait the agent checks again without repeating the action. A missing
 target can appear before the deadline. Ambiguity stops replay immediately.
 The control must be in the main frame and unique across the page, including
-iframes. If a check fails or cannot be verified after a click, type or act
+iframes. The agent checks at most 32 frames, counting the main frame.
+An incomplete frame tree (including a hidden cross-process frame), a new
+document or a change of origin, path or query requires human review.
+A fragment-only change in the same document is allowed. If a check fails or cannot be verified after a click, type or act
 step, the terminal warns that an action may already be partially complete.
 Review the live page before trying again.
 The terminal reports the step number and outcome without saving the check
@@ -241,7 +244,7 @@ senza avvisi. Altrimenti il consenso annuncia la cartella personalizzata
 senza mostrarne il percorso. Dopo il consenso il comando usa la cartella per
 inventario e OCR solo se è locale, assoluta, esistente, senza controlli e
 separata da progetto, stato e input protetti. Controlla il percorso indicato
-e quello risolto, escludendo anche le cartelle che li contengono, la home,
+e quello risolto, escludendo anche le cartelle che li contengono, la home e le cartelle che la contengono,
 le radici, UNC e i percorsi dispositivo. Se la cartella non è ammessa, spiega
 perché la ignora e usa i dati standard. Puoi usare una sottocartella dedicata
 come `~/tessdata` indicandone il percorso assoluto.

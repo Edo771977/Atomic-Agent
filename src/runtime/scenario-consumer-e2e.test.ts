@@ -80,21 +80,29 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const mode of ["true", "false", "iframe"]) {
-  const iframe = mode === "iframe", positive = mode !== "false";
+for (const mode of ["true", "false", "iframe", "duplicate", "cross"]) {
+  const duplicate = mode === "duplicate" || mode === "cross";
+  const iframe = mode === "iframe" || duplicate, positive = mode !== "false" && !duplicate;
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
     let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
+    const box = '<label><input type="checkbox">Salvato</label>';
+    const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(box); });
+    let widget = "/widget", oopif: boolean | undefined;
+    if (mode === "cross") {
+      await new Promise<void>(resolve => other.listen(0, "127.0.0.1", resolve));
+      widget = "http://127.0.0.1:" + (other.address() as { port: number }).port + widget;
+    }
     let firstTitle: string | undefined;
     const server = createServer((_req, res) => {
       requests++;
       res.setHeader("Content-Type", "text/html");
-      if (iframe && _req.url === "/widget") { res.end("<button>Widget</button>"); return; }
+      if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
       res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
         + (positive && !iframe) + '">Save</button><label><input type="checkbox"' + (iframe ? " checked" : "") +
-        '>Salvato</label>' + (iframe ? '<iframe src="/widget"></iframe>' : ""));
+        '>Salvato</label>' + (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
     });
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/";
@@ -114,6 +122,15 @@ for (const mode of ["true", "false", "iframe"]) {
       vi.spyOn(session, "click").mockImplementation(async input => {
         clicks++;
         const result = await click(input);
+        if (duplicate) {
+          const page = context.pages()[0]!;
+          expect(page.frames()).toHaveLength(2);
+          const probe = await context.newCDPSession(page);
+          try {
+            const { targetInfos } = await probe.send("Target.getTargets");
+            oopif = targetInfos.some(t => t.type === "iframe" && t.url === new URL(widget, url).href);
+          } finally { await probe.detach(); }
+        }
         afterClick = requests;
         return result;
       });
@@ -141,7 +158,10 @@ for (const mode of ["true", "false", "iframe"]) {
       expect((await command("save test.json")).ok).toBe(true);
       expect((await command("trust ordinary")).ok).toBe(true);
       const result = await command("replay ordinary");
-      expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
+      if (duplicate) {
+        console.info("FRAME_RESULT", mode, round, { oopif, outcome: result.text });
+        expect(result.text).toContain(oopif ? "non verificabile" : "mancante o ambiguo");
+      } else expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
       expect(result.ok).toBe(positive); expect(closed).toBe(true);
       expect(clicks).toBe(1); expect(pageClicks).toBe(1); expect(firstTitle).toBe("1");
       if (iframe) expect(afterClick).toBe(2);
@@ -153,6 +173,7 @@ for (const mode of ["true", "false", "iframe"]) {
       owned = processTree(pid); expect(owned.length).toBeGreaterThan(0);
     } finally {
       await runtime?.shutdown(); await backend.shutdown(); vi.unstubAllEnvs(); resetConfigCache();
+      if (other.listening) { other.closeAllConnections(); await new Promise<void>(resolve => other.close(() => resolve())); }
       server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));
       await new Promise(resolve => setTimeout(resolve, 100));
       const live = new Map(processRows().map(row => [row.pid, row.birth]));
