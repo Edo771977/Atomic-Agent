@@ -119,3 +119,17 @@ it.each([
   expect(parse({ ...ordinary, params, steps: [step] })).toBeNull();
   expect(parse({ ...ordinary, params })).not.toBeNull();
 });
+
+it.each([{ param: "password" }, { text: undefined }, { text: "" }, { text: "    " },
+  { text: "x".repeat(201) }, { text: "a\u202eb" }, { text: "\u200b" }, { text: "\ud800" },
+  { text: 3 }, { regex: true }, { timeoutMs: 0 }, { timeoutMs: 1.5 }, { timeoutMs: 30001 }])(
+  "closes text step %# without changing older contracts", fields => {
+    const step = { kind: "text", text: "Ordine salvato" };
+    expect(parse({ ...ordinary, steps: [{ ...step, ...fields }] })).toBeNull();
+    for (const valid of [step, { ...step, text: "x", timeoutMs: 1 },
+      { ...step, text: "😀".repeat(200), url: "https://example.test", pageDigest: "a", timeoutMs: 30000 }]) {
+      const updated = parse({ ...ordinary, steps: [...ordinary.steps, valid] });
+      expect(updated?.steps.at(-1)).toEqual(valid);
+      expect(scenarioDigest(updated!)).not.toBe(scenarioDigest(parse(ordinary)!));
+    }
+  });

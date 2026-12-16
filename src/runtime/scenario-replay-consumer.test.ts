@@ -291,3 +291,33 @@ it("keeps typed answers per occurrence and rechecks content after preflight", as
   await expect(run()).rejects.toThrow(/trust/);
   expect(child.navigate).not.toHaveBeenCalled();
 });
+
+it.each(["pass", "ambiguous", "revoke", "cancel", "secret", "screen", "unreadable"])(
+  "text replay guards and private output %s", async mode => {
+    const controller = new AbortController();
+    ctx.signal = controller.signal;
+    scenario.steps[2] = { kind: "text", text: "Ordine salvato" };
+    if (mode === "secret") deps.knownSecrets = () => [{ label: "key", value: "Ordine salvato", exact: true }];
+    if (mode === "screen") scenario.steps.push({ kind: "screen" });
+    child.scenarioTextState = vi.fn(async () => {
+      if (mode === "revoke") trusted = false;
+      if (mode === "cancel") controller.abort();
+      if (mode === "unreadable") throw Error(sentinel);
+      return mode === "ambiguous" ? "ambiguous" : "present";
+    });
+    child.snapshot.mockResolvedValue({ url, title: "", digest: "snapshot", refs: ["e1"], text: "- button [ref=e1]: Send\n" + sentinel });
+    const outcome = await run().then(result => result, error => String(error.message));
+    safe(outcome);
+    if (mode === "secret" || mode === "screen") {
+      expect(outcome).toMatch(mode === "secret" ? /confidential data/ : /text is unavailable in screen/);
+      expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+      return;
+    }
+    expect(child.click).toHaveBeenCalledOnce();
+    expect(child.shutdown).toHaveBeenCalled();
+    expect(child.scenarioTextState).toHaveBeenCalledOnce();
+    if (mode === "pass") expect(outcome).toMatchObject({ completed: 3, text: "", checks: ["passo 3: verifica superata"] });
+    else if (mode === "ambiguous" || mode === "unreadable")
+      expect(outcome).toMatch(/^passo 3: (testo ambiguo o presente in un frame|non verificabile, chiedi all’umano)\. Attenzione/);
+    else expect(outcome).toMatch(/cancelled|trust|changed/);
+  });

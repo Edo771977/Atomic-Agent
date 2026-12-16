@@ -1,4 +1,5 @@
-import { currentScenarioRead } from "./scenario-check.js";
+import { countStaticText } from "./scenario-static-text.js";
+import { currentScenarioRead, type TextState } from "./scenario-check.js";
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
@@ -385,6 +386,8 @@ export class PlaywrightBackend implements BrowserBackend {
     this.requestGuards.throwIfRefused(page);
     const main = page.mainFrame();
     const expected = new Map<string, Frame>();
+    const read = currentScenarioRead();
+    if (read?.poll.textOnly && page.frames().length > 1) read.poll.isolatedFrame = true;
     for (const frame of page.frames()) {
       const id = scenarioFrameId(frame, main);
       if (!id || expected.has(id) || expected.size >= 32) return;
@@ -423,6 +426,34 @@ export class PlaywrightBackend implements BrowserBackend {
     }
     const key = JSON.stringify([root, ...Array.from(frames, ([id, value]) => [id, value.loader, value.url])]);
     return { frames, key, root };
+  }
+
+  /** A text poll uses the same guarded frame inventory as a state check. */
+  async scenarioTextState(expected: string, url: string): Promise<TextState | undefined> {
+    const read = currentScenarioRead();
+    if (!this.replayContextOnly || !read?.poll.textOnly || !read.poll.frames) return;
+    const { signal, poll } = read;
+    const page = await this.requireActivePage();
+    const stable = () => {
+      signal.throwIfAborted();
+      this.requestGuards.throwIfRefused(page);
+      return page === poll.page && page.url().split("#")[0] === url.split("#")[0];
+    };
+    if (!stable()) return;
+    return this.scenarioSession<TextState | undefined>(page, signal, async connect => {
+      const start = await this.scenarioFrames(page, connect, signal);
+      if (!start || start.key !== poll.frames) return;
+      let state: TextState = "absent";
+      for (const [id, { session }] of start.frames) {
+        if (!stable()) return;
+        const count = await countStaticText(session, id, expected, stable);
+        if (!stable() || count === undefined) return;
+        if (count > 1 || count && id !== start.root) return "ambiguous";
+        if (count) state = "present";
+      }
+      const end = await this.scenarioFrames(page, connect, signal);
+      return stable() && end?.key === start.key ? state : undefined;
+    });
   }
 
   /** Only the main frame provides state. Other frames can veto uniqueness. */
@@ -475,6 +506,10 @@ export class PlaywrightBackend implements BrowserBackend {
         connect => this.scenarioFrames(page, connect, read.signal)))?.key;
       read.signal.throwIfAborted();
       if (!read.poll.frames) throw Error("Incomplete frame tree");
+      // Run the normal URL/frame read gate without generating a page view,
+      // evaluating field collectors or putting page strings into the registry.
+      if (read.poll.textOnly) return { url: page.url(), title: "", text: "", refs: [], digest: "",
+        frameUrls: page.frames().map(frame => frame.url()) };
     }
     const bodyLocator = page.locator("body");
     const raw = await bodyLocator.ariaSnapshot({

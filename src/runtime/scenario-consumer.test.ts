@@ -157,3 +157,34 @@ it("keeps known credentials out of enum choices while delivering normal constrai
   await requestParameter(p, ctx.signal);
   expect(input.requestParameter).toHaveBeenCalledWith(p, ctx.signal, deps.maskOutput);
 });
+
+it("refuses confidential text before trust or browser and shows normal text only in preview", async () => {
+  const consumer = createScenarioConsumer(deps);
+  const backend = vi.spyOn(deps, "backend");
+  for (const text of ["SECRET_SENTINEL", "Ordine salvato"]) {
+    store.get.mockResolvedValueOnce({ scenario: { ...scenario(), steps: [{ kind: "text", text }] }, hash: "x", trusted: false });
+    const result = await consumer.execute("replay ordinary", ctx, ui());
+    if (text === "SECRET_SENTINEL") {
+      expect(result.text).toContain("confidential data");
+      expect(backend).not.toHaveBeenCalled();
+      expect(store.trust).not.toHaveBeenCalled();
+      expect(present).not.toHaveBeenCalled();
+    } else {
+      expect(result.ok).toBe(true);
+      expect(present.mock.calls[0]![0]).toContain('1. text "Ordine salvato"');
+      expect(result.text).not.toContain("Ordinary page");
+    }
+  }
+});
+
+it("does not save known credentials as text literals", async () => {
+  const consumer = createScenarioConsumer(deps);
+  for (const text of ["SECRET_SENTINEL", "Ordine salvato"]) {
+    io.read.mockResolvedValueOnce(Buffer.from(JSON.stringify({ ...scenario(), steps: [{ kind: "text", text }] })));
+    const result = await consumer.execute("save flow.json", ctx, ui());
+    if (text === "SECRET_SENTINEL") {
+      expect(result.text).toContain("confidential data");
+      expect(store.save).not.toHaveBeenCalled();
+    } else expect(result.ok).toBe(true);
+  }
+});

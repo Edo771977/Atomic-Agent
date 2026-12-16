@@ -95,6 +95,33 @@ The terminal reports the step number and outcome without saving the check
 result. Adding a check changes the digest and requires fresh trust. Earlier
 versions of the agent reject definitions containing this new step.
 
+If Continue displays a confirmation, use this final step to check the message.
+
+```json
+{ "kind": "text", "text": "Ordine salvato", "timeoutMs": 5000 }
+```
+
+Use a public literal of 1–200 Unicode characters. Blank strings, deceptive
+controls, parameters and known secrets are refused. The optional timeout
+has the same range and 10-second default as `check`. The comparison is
+case-sensitive and covers one complete static text node in a paragraph,
+heading, table cell, label, status or alert. It normalizes Unicode to NFC,
+trims outer whitespace and collapses internal whitespace. Separate nodes
+are never joined. “Ordine salvato con successo” therefore fails this check.
+
+Input, password, textarea, select and editable values, hidden text, attributes
+and accessible names supplied only by aria-label do not count. Exactly one
+match must be in the main page. A duplicate or any match in an iframe,
+including a cross-site frame, stops replay. Missing text is polled until
+timeout. An unreadable frame or uncertain identity requires human review.
+The check uses the accessibility tree and layout, so it cannot tell whether
+another window covers the message.
+
+Review the literal in the trust and replay previews. Save and export retain
+it in plain text. Adding or changing it requires fresh trust. Earlier agents
+reject definitions containing this step. Replay with a `text` step reports
+only numbered outcomes and omits the page view. Screen replay is unsupported.
+
 Export writes only the definition, including parameter names, secret flags, types and constraints.
 It needs no browser or network. Literal text in a type step goes into the file
 in cleartext and triggers a warning. Review it before sharing. A known credential

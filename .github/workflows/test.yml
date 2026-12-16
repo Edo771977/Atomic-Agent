@@ -246,8 +246,8 @@ jobs:
           for (const { fullName, status } of cases) console.log(`${status}: ${fullName}`);
           const passed = cases.filter(({ status }) => status === 'passed').length;
           const skipped = cases.filter(({ status }) => status === 'skipped' || status === 'pending').length;
-          console.log(`Real browser tests: ${passed}/14 passed, ${skipped} skipped (${cases.length} reported)`);
-          if (cases.length !== 14 || passed !== 14) process.exitCode = 1;
+          console.log(`Real browser tests: ${passed}/15 passed, ${skipped} skipped (${cases.length} reported)`);
+          if (cases.length !== 15 || passed !== 15) process.exitCode = 1;
           JS
 
       # The eval harness checks are independent of the main suite: report them
