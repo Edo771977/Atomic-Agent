@@ -287,12 +287,22 @@ Scenario saves revalidate the canonical JSON encoding against the per-scenario b
 For a version 1 `text` step, the guarded read supplies only page and frame
 metadata to the registry. The same poll pins the page and loader identities
 for the subsequent per-frame AX read. [Static text matching](scenario-static-text.ts)
-accepts a complete StaticText node sourced from contents under a paragraph,
-heading, cell, label, status or alert. It excludes editable/control ancestry.
-Chromium layout must corroborate the same text-node ID, rendered text,
-nonempty bounds, visibility and nonzero opacity along the ancestor chain.
-Layout cannot provide a match on its own. No page script is run by the check.
-These are accessibility and layout checks, without pixel occlusion testing.
+counts non-ignored StaticText nodes with an active contents source in any
+container, including body text, generic elements, buttons, links and dialogs.
+The same rule vetoes matches in every child frame. The excluded AX roles
+are textbox, searchbox, combobox, listbox, option and spinbutton. Hidden
+or editable ancestry, input, textarea, select, option and generated content
+remain excluded. Names supplied by attributes alone never count.
+
+DOMSnapshot can only veto an AX candidate. Match its DOM text node and
+rendered text, check visibility and opacity up the tree and the rendered
+font size on the text row. Intersect text bounds with applicable ancestor
+clip rects and clip-path insets. At least 2 by 2 CSS pixels must remain and
+intersect the document, including scrollable content. Unsupported shapes
+and divergent rendered text require human review. No page script, contrast
+or occlusion test is involved. Version 1, digest and trust stay unchanged.
+A missing message can now pass, and a former success can become ambiguous
+or disappear if it was only screen-reader text.
 
 Only the expected public literal travels with the definition and digest.
 The UI masks previews and rejects known secrets. Text replay suppresses

@@ -104,18 +104,31 @@ If Continue displays a confirmation, use this final step to check the message.
 Use a public literal of 1–200 Unicode characters. Blank strings, deceptive
 controls, parameters and known secrets are refused. The optional timeout
 has the same range and 10-second default as `check`. The comparison is
-case-sensitive and covers one complete static text node in a paragraph,
-heading, table cell, label, status or alert. It normalizes Unicode to NFC,
+case-sensitive and covers one complete visible text node. This includes
+plain divs and spans, direct body text, list items, links, buttons, dialogs,
+logs, notes, captions, quotations and styled text. It normalizes Unicode to NFC,
 trims outer whitespace and collapses internal whitespace. Separate nodes
 are never joined. “Ordine salvato con successo” therefore fails this check.
 
-Input, password, textarea, select and editable values, hidden text, attributes
-and accessible names supplied only by aria-label do not count. Exactly one
-match must be in the main page. A duplicate or any match in an iframe,
-including a cross-site frame, stops replay. Missing text is polled until
-timeout. An unreadable frame or uncertain identity requires human review.
-The check uses the accessibility tree and layout, so it cannot tell whether
-another window covers the message.
+Values and descendants of inputs (including passwords), textareas, selects,
+options and editable regions are excluded, as are text, search, combo,
+list and spin boxes. Hidden or aria-hidden text, transparent or zero-size
+text, CSS-generated content and names from aria-label, title or alt alone
+do not count. After clipping, the text must measure at least 2 by 2 CSS
+pixels and intersect the document. Scrolling down to it is fine. A clipped
+screen-reader-only copy or text positioned entirely off the document
+does not count. The check cannot detect occlusion or low contrast.
+
+Exactly one match must be in the main page. A duplicate or any match in
+an iframe, including a cross-site frame, stops replay. Missing text is
+polled until timeout. Unreadable frames, uncertain identity, unsupported
+clipping shapes or a mismatch between rendered and accessible text require
+human review.
+
+**Compatibility.** Saved and trusted version 1 steps keep their digest and
+session trust. A previously missing message may now pass. A previous success
+may become ambiguous if another container or frame repeats the message.
+A screen-reader-only message may now be missing.
 
 Review the literal in the trust and replay previews. Save and export retain
 it in plain text. Adding or changing it requires fresh trust. Earlier agents

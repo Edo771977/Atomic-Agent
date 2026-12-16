@@ -80,17 +80,17 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross"]) {
+for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button"]) {
   const textStep = mode.startsWith("text-");
-  const isolated = mode.startsWith("oopif") || mode === "text-cross";
-  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross";
-  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && mode !== "text-input" && !duplicate;
+  const isolated = mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
+  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
+  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && mode !== "text-input" && mode !== "text-sr" && !duplicate;
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
     let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
-    const box = textStep ? "<p>Ordine salvato</p>" : '<label><input type="checkbox">Salvato</label>';
+    const box = mode === "text-button" ? "<button>Ordine salvato</button>" : textStep ? "<p>Ordine salvato</p>" : '<label><input type="checkbox">Salvato</label>';
     const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(duplicate ? box : "<button>Widget</button>"); });
     let widget = "/widget", oopif: boolean | undefined;
     if (isolated || mode === "cross") {
@@ -103,9 +103,12 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       res.setHeader("Content-Type", "text/html");
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
       if (textStep) {
-        const update = mode === "text-input" ? "document.querySelector('input').value" : "document.querySelector('p').textContent";
+        const output = mode === "text-sr"
+          ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;clip:rect(0,0,0,0)"></span>'
+          : mode === "text-div" || mode === "text-button" ? "<div></div>" : "<p></p>";
+        const update = mode === "text-input" ? "document.querySelector('input').value" : "document.querySelector('input').nextElementSibling.textContent";
         res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;' +
-          update + '=\'Ordine salvato\'">Save</button><input><p></p><p>PAGE_SENTINEL_381277</p>' +
+          update + '=\'Ordine salvato\'">Save</button><input>' + output + '<p>PAGE_SENTINEL_381277</p>' +
           (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
         return;
       }
