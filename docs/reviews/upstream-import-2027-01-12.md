@@ -50,11 +50,11 @@ Node 26.13.1 e Playwright 1.59.1. Linux Debian 12 in Docker con Chromium 156 sot
 
 | Caso | Linux | Windows | Esito atteso |
 |---|---|---|---|
-| Click che mostra un div senza ruolo | 20/20 | in corso | Verifica superata |
-| Solo span sr-only da 1 × 1 px con clip | 20/20 | in corso | Testo atteso non trovato |
-| Div principale e button in iframe tra localhost e 127.0.0.1 | 20/20 | in corso | Testo ambiguo o presente in un frame |
+| Click che mostra un div senza ruolo | 20/20 | 20/20 | Verifica superata |
+| Solo span sr-only da 1 × 1 px con clip | 20/20 | 20/20 | Testo atteso non trovato |
+| Div principale e button in iframe tra localhost e 127.0.0.1 | 20/20 | 20/20 | Testo ambiguo o presente in un frame |
 
-**Eseguiti** su Linux 120/120 giri sulla revisione finale, inclusi i tre casi della #628. Ogni giro ha registrato un click invocato e osservato, zero richieste aggiuntive durante la verifica, chiusura e zero processi residui con lo stesso PID e data di nascita. I 40 casi cross-site confermano il target iframe separato. Nessun sentinel della pagina negli esiti, negli eventi raccolti, nelle proiezioni di approvazione, in trace, nei log o nei file dello stato. Nessuna sessione salvata. Contenitore tornato allo stato iniziale arrestato, PID 0.
+**Eseguiti** 120/120 giri per sistema sulla revisione finale, 240/240 in totale, inclusi i tre casi della #628. Ogni giro ha registrato un click invocato e osservato, zero richieste aggiuntive durante la verifica, chiusura e zero processi residui con lo stesso PID e data di nascita. I 40 casi cross-site per sistema confermano il target iframe separato. Nessun sentinel della pagina negli esiti, negli eventi raccolti, nelle proiezioni di approvazione, in trace, nei log o nei file dello stato. Nessuna sessione salvata. Contenitore tornato allo stato iniziale arrestato, PID 0.
 
 **Eseguite** anche 20 prove aggiuntive locali su Chromium Linux con HTML sintetico. Confermati i contenitori, tab, menuitem e tooltip, le esclusioni, il ritaglio parziale accettato, il testo sotto la prima schermata, il doppione e ::first-letter non verificabile in caso di divergenza.
 
@@ -68,13 +68,16 @@ Node 26.13.1 e Playwright 1.59.1. Linux Debian 12 in Docker con Chromium 156 sot
 
 ## C. Consegna e CI
 
-**Eseguiti** sul ramo A lint, imports:check, typecheck:tests e docs:check. Nessuna nuova diagnostica sulle 659 censite. Il primo docs:check ha rilevato la conversione automatica CRLF degli originali archiviati nel checkout Windows. Ripristinati localmente i byte LF di main. Nessun file dell’archivio nel diff. Nessuna modifica ai workflow o alle prove instabili indicate dal proprietario. Nessuna PR unita.
+**Eseguiti** sui due rami lint, imports:check, typecheck:tests e docs:check. Nessuna nuova diagnostica sulle 659 censite. Il primo docs:check del ramo A ha rilevato la conversione automatica CRLF degli originali archiviati nel checkout Windows. Ripristinati localmente i byte LF di main. Nessun file dell’archivio nel diff. Nessuna modifica ai workflow o alle prove instabili indicate dal proprietario. **Eseguiti** controllo UTF-8, confronto del ledger e `git merge-tree --write-tree` su entrambe le PR con main e fra loro, senza conflitti. Nessuna PR unita.
 
-**Eseguita** la lettura dei primi 10 log completati della #630. Nessun “Premature close”, inclusi i tre job Bubblewrap con [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769398/job/153854950850). [Image-smoke](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769330/job/153854949825) verde, senza il problema Docker Hub della notte precedente. Il [job del canarino](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769297/job/153854950848) è in corso. W10.2 usa la mediana di tre misure.
+**Eseguita** la lettura dei log dei 25 job conclusi delle due PR della notte al momento del rilevamento. Nessun “Premature close”, inclusi i tre job Bubblewrap con [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769398/job/153854950850). [Image-smoke](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769330/job/153854949825) verde, senza il problema Docker Hub della notte precedente. W10.2 usa la mediana di tre misure. **Non eseguita** la verifica dei log non ancora disponibili.
 
-**Eseguita** la lettura delle PR aperte e dei job della #630 alle 23:25 di Roma. Il rapporto è in preparazione su un ramo separato e segue la PR di sicurezza.
+**Eseguito** il [canarino GitHub della #630](https://github.com/Edo771977/Atomic-Agent/actions/runs/49919769297/job/153854950848). Il log conferma casella e testo statico in Chromium con e senza iframe cross-site. Tutti i 15 test browser reali sono passati, nessuno saltato.
+
+**Eseguita** la lettura delle PR aperte alle 23:50:03 di Roma. Il commit del rapporto che registra questa fotografia riavvia le verifiche della #631.
 
 | Ordine | PR e livello | Head osservato | CI GitHub |
 |---|---|---|---|
-| 1 | [#630](https://github.com/Edo771977/Atomic-Agent/pull/630) [sicurezza] | `8f9c88e5d8` | 10 SUCCESS, 11 IN_PROGRESS |
+| 1 | [#630](https://github.com/Edo771977/Atomic-Agent/pull/630) [sicurezza] | `8f9c88e5d8` | 16 SUCCESS, 5 IN_PROGRESS |
+| 2 | [#631](https://github.com/Edo771977/Atomic-Agent/pull/631) [doc/test] | `137f54ccd8` | 9 SUCCESS, 7 IN_PROGRESS |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab053911` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
