@@ -53,6 +53,7 @@ write scenarios or start the browser.
 |---|---|
 | `/scenario list` | Names, step counts, sites and trust in this session. |
 | `/scenario save "examples/check-project.json"` | Imports a bounded regular UTF-8 JSON file from this project, with scope/protected-input, link and identity checks. Saving asks through the existing write gate and always leaves the imported content untrusted. |
+| `/scenario export check-project "examples/check città.json"` | Shows the name, digest, destination and exact JSON before the write gate. Creates a new file in an existing project folder. Use `/scenario save "examples/check città.json"` in the other session, then review and trust again. |
 | `/scenario trust check-project` | Shows the digest and exact saved steps for one explicit content decision in this session. Changed content, another session or a restart needs fresh trust. |
 | `/scenario replay check-project` | Shows name, digest, steps, project and sites; asks for content trust if needed, then runs under the session's turn lock and cancellation. |
 
@@ -85,6 +86,14 @@ Review the live page before trying again.
 The terminal reports the step number and outcome without saving the check
 result. Adding a check changes the digest and requires fresh trust. Earlier
 versions of the agent reject definitions containing this new step.
+
+Export writes only the definition, including parameter names and secret flags.
+It needs no browser or network. Literal text in a type step goes into the file
+in cleartext and triggers a warning. Review it before sharing. A known credential
+or private state path requires review. Use a relative .json path. Internal links,
+spaces and accents are fine. Protected paths, links outside the project, Windows
+aliases and deceptive names are refused. Existing files are never replaced.
+If verification fails, inspect the destination with the human before retrying.
 
 Parameters have no saved defaults. Each use opens a private TUI screen whose
 input is hidden and never enters composer history or the input event bus.

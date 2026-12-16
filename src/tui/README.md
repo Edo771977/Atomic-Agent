@@ -3,7 +3,7 @@
 Status: current
 Owner: src/tui/
 
-`/scenario list|save|trust|replay` are human-only commands behind
+`/scenario list|save|export|trust|replay` are human-only commands behind
 `browser.scenarios.enabled` (default false). The owning session's runtime turn
 service performs the operations. [scenario-private-input.tsx](scenario-private-input.tsx)
 replaces the composer/panel view while a parameter is requested; only prompt

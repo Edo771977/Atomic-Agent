@@ -31,6 +31,7 @@ function canonical(value: unknown): string {
   if (value !== null && typeof value === "object") return "{" + Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([k, v]) => JSON.stringify(k) + ":" + canonical(v)).join(",") + "}";
   return JSON.stringify(value);
 }
+export const serializeScenario = (scenario: Readonly<ScenarioContract>) => canonical(scenario);
 export const scenarioDigest = (scenario: Readonly<ScenarioContract>) => createHash("sha256").update(canonical(scenario)).digest("hex");
 function parse(raw: string): Readonly<ScenarioContract> {
   const scenario = parseScenarioContract(raw); if (!scenario) throw refused(); return scenario;
