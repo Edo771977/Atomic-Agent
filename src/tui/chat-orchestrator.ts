@@ -2874,7 +2874,7 @@ export class ChatOrchestrator {
             (result.image
               ? "[Dati non fidati · testo estratto su questo computer, nessun invio al provider · " +
                 result.image.width + " × " + result.image.height + " px · " + result.image.languages + "] "
-              : "[Dati non fidati · trascritto su questo computer] ") + result.file + "\n" + result.text,
+              : "[Dati non fidati · trascritto su questo computer" + (result.audioLanguage ? " · lingua " + result.audioLanguage : "") + "] ") + result.file + "\n" + result.text,
           });
           if (result.status === "ok") {
             this.transcript = { file: result.file, text: result.text, kind: result.image ? "image" : "audio", attached: false };

@@ -202,13 +202,25 @@ Atomic Agent. Nel terminale scrivi `/media-text <file>` con un percorso
 relativo alla cartella di lavoro della sessione. Racchiudi tra virgolette i
 percorsi che contengono spazi, per esempio **/media-text "audio/nota vocale.wav"**.
 
+Se conosci la lingua, puoi sceglierla per una sola trascrizione con
+`/media-text --lang it "audio/nota vocale.ogg"`. La conferma e il risultato
+mostrano il codice scelto. Usa un solo [codice di whisper.cpp](../../src/tools/os/media-text/media-text-languages.ts)
+in minuscolo, per esempio `it`, `fr`, `de`, `en`, `ja` o `zh`. I codici OCR
+come `ita` e le combinazioni con `+` non valgono per l’audio. Per il
+riconoscimento automatico ometti `--lang`. Il valore esplicito `auto` è rifiutato.
+
+Con `--lang` serve un modello già installato. I modelli con suffisso
+`.en` accettano solo `en`. Per altre lingue scegli un modello multilingue.
+Se manca, il comando si ferma senza collegarsi alla rete. La scelta vale
+solo per questo file e non traduce il testo.
+
 Per la trascrizione l’accesso è limitato alla cartella di lavoro corrente.
 Le cartelle concesse in precedenza alla sessione restano fuori da questo
 comando. Avvia l’agente da una cartella di progetto che non contenga la
 directory di stato dell’agente. Se, per esempio, la directory di stato è nella
 home, l’avvio dalla home fa rifiutare la richiesta prima del consenso.
 
-L’agente chiede una conferma per leggere il file. Se il modello locale manca
+L’agente chiede una conferma per leggere il file. Senza `--lang`, se il modello locale manca
 e il download è disponibile, chiede un secondo consenso. Il download esegue un
 GET a un indirizzo fisso del catalogo, con eventuali reindirizzamenti verso
 host autorizzati di Hugging Face. Non consulta i vincoli di progetto
@@ -266,7 +278,7 @@ Per scegliere la lingua di una sola immagine, usa
 `/media-text --lang fra+eng "scheda tecnica.png"`.
 Metti `--lang` subito dopo il comando. Il resto dopo le lingue è un solo
 percorso relativo. Per indicare un file chiamato `--lang` scrivi `./--lang`
-(restano validi i limiti sui formati). L’opzione non vale per l’audio.
+(restano validi i limiti sui formati). Per l’audio usa un solo codice di whisper.cpp.
 
 Puoi unire con `+` fino a tre codici distinti, senza spazi, nell’ordine
 desiderato. Usa tre lettere minuscole e, se serve, fino a due suffissi

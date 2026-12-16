@@ -70,10 +70,27 @@ it.each(["./--lang", "sub/--lang.png", "sub/--lang fra.png"])("OCR literal %s", 
   expect(result).not.toHaveProperty("mediaTextLanguages");
 });
 
+it.each([["it", "ita"], ["fr", "fra"], ["pl", "pol"], ["ja", "jpn"], ["tr", "tur"], ["fi", "fin"]])("suggests the right engine code without conversion %s", (code, ocr) => {
+  enable(true);
+  for (const [invalid, ext, hint] of [[ocr, "wav", "per l'audio usa " + code], [code, "jpg", "Tesseract usa " + ocr]] as const) {
+    const refused = dispatchSlashCommand("/media-text --lang " + invalid + " note." + ext);
+    expect(refused.systemMessage).toContain(hint);
+    expect(refused).not.toHaveProperty("mediaTextPath");
+  }
+  expect(dispatchSlashCommand("/media-text --lang " + code + " note.wav").mediaTextLanguages).toBe(code);
+  expect(dispatchSlashCommand("/media-text --lang " + ocr + " note.jpg").mediaTextLanguages).toBe(ocr);
+});
+it("selects audio syntax by extension and suggests Tesseract for images", () => {
+  enable(true);
+  expect(dispatchSlashCommand('/media-text --lang it "audio/nota vocale.ogg"'))
+    .toMatchObject({ mediaTextPath: "audio/nota vocale.ogg", mediaTextLanguages: "it" });
+  expect(dispatchSlashCommand("/media-text --lang it scan.png").systemMessage).toContain("Tesseract usa ita");
+  expect(dispatchSlashCommand("/media-text --lang fra+eng scan.wav").systemMessage).toContain("una sola lingua");
+});
 it("explicit OCR audio choice stops at dispatch", () => {
   enable(true);
   const result = dispatchSlashCommand('/media-text --lang fra "sub/été.MP3"');
-  expect(result.systemMessage).toContain("la scelta della lingua per l'audio non è ancora supportata");
+  expect(result.systemMessage).toContain("per l'audio usa fr");
   expect(result).not.toHaveProperty("mediaTextPath");
 });
 

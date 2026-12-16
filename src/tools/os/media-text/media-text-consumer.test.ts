@@ -81,6 +81,85 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); gate.denyPendingForSession("s", "cleanup"); vi.restoreAllMocks(); vi.useRealTimers(); fake.windowsPaths = false; });
 describe("media-text consumer: simulated filesystem, processes, clock and approvals", () => {
+  it.each([undefined, "it", "en", "fr", "de", "zh", "ja", "haw", "yue"])("audio exact argv, result and consent %s", async language => {
+    const file = "sub/nota vocale.ogg";
+    put(join(root, file));
+    const result = await consumeMediaText(file, ctx, deps, language);
+    expect(result.status).toBe("ok");
+    expect(fake.run).toHaveBeenCalledTimes(2);
+    const wav = fake.run.mock.calls[0]![1].at(-1);
+    expect(fake.run.mock.calls[1]![1]).toEqual(["-m", ready.path, "-f", wav, "-l", language ?? "auto", "-nt", "-np"]);
+    expect(prompts).toHaveLength(1);
+    if (language) {
+      expect(result).toMatchObject({ audioLanguage: language });
+      expect(prompts[0]!.preview).toContain("Lingua audio " + language);
+    } else {
+      expect(result).toEqual({ status: "ok", mode: "locale", file, untrusted: true,
+        incomplete: false, text: frameUntrustedText("ordinary transcript\nsecond line", "audio locale") });
+      expect(prompts[0]!.preview).toBe(join("sub", "nota vocale.ogg") + "\n12 byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider");
+    }
+  });
+  it.each(["", "auto", "IT", "xx", "ita", "fra", "fra+eng", "en+fr", "+", "it=", "--model", "--translate",
+    "-tr", "-l", "/it", "..\\it", "it\n", "it\u0085", "it\0", sentinel])("audio rejects %j before admission then accepts it", async code => {
+    const result = await consumeMediaText("memo.wav", ctx, deps, code);
+    expect(result.status).toBe("ask-human");
+    expect(result.reason).toContain(code.includes("+") ? "una sola lingua" : code === "ita" || code === "fra" ?
+      "per l'audio usa " + code.slice(0, 2) : "Lingua audio non valida");
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(prompts).toEqual([]);
+    for (const fn of [deps.checkRead, deps.resolveModel, fake.run, fake.download, fake.reads]) expect(fn).not.toHaveBeenCalled();
+    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).status).toBe("ok");
+  });
+  it.each(["tiny.en", "ggml-base.en-q5_1.bin", "SMALL.EN.bin"])("audio English-only %s", async file => {
+    deps.resolveModel = () => ({ ...ready, path: join(root, file) });
+    expect(await consumeMediaText("memo.wav", ctx, deps, "it")).toMatchObject({ status: "ask-human", reason: expect.stringContaining("multilingue") });
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(fake.reads).not.toHaveBeenCalled();
+    expect((await consumeMediaText("memo.wav", ctx, deps, "en")).status).toBe("ok");
+  });
+  it("explicit audio never offers or performs a download", async () => {
+    deps.resolveModel = () => missing;
+    deps.networkAllowed = vi.fn(() => true);
+    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).reason).toContain("installa");
+    expect(prompts).toHaveLength(1);
+    for (const fn of [deps.networkAllowed, fake.download, fake.run, fake.reads]) expect(fn).not.toHaveBeenCalled();
+    deps.resolveModel = () => ready;
+    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).status).toBe("ok");
+  });
+  it.each(["deny", "cancel"])("explicit audio consent %s", async action => {
+    answer = req => {
+      if (action === "cancel") controller.abort();
+      gate.resolve({ approvalId: req.approvalId, approved: false });
+    };
+    expect((await consumeMediaText("memo.wav", ctx, deps, "it")).status).toBe("ask-human");
+    expect(prompts[0]!.preview).toContain("Lingua audio it");
+    for (const fn of [fake.run, fake.reads, deps.resolveModel]) expect(fn).not.toHaveBeenCalled();
+  });
+  it("explicit audio masks result, sidecar, warnings and approval ledger", async () => {
+    const path = sentinel + ".wav", ledger: ToolApprovalRecord[] = [], sinks: unknown[] = [];
+    put(join(root, path));
+    deps.resolveBinaries = () => ({ whisper: "whisper", ffmpeg: null });
+    for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation((...values) => { sinks.push(values); });
+    answer = req => { sinks.push(approvalRequestPayload(req, gate)); gate.resolve({ approvalId: req.approvalId, approved: true }); };
+    fake.run.mockResolvedValueOnce({ code: 0, stdout: sentinel + " ordinary", stderr: sentinel });
+    const result = await runWithApprovalLedger(ledger, () => consumeMediaText(path, ctx, deps, "it"));
+    expect(result.text).toContain("redacted");
+    fake.run.mockRejectedValueOnce(Error(sentinel));
+    sinks.push(await consumeMediaText(path, ctx, deps, "it"), result, ledger, prompts);
+    expect(JSON.stringify(sinks)).not.toContain(sentinel);
+  });
+  it("explicit audio checks D drive short paths and rejects an escaping link", async () => {
+    windowsFixture();
+    ctx.workingDir = "D:\\PROJEC~1"; deps.readRoots = () => [ctx.workingDir];
+    for (const p of [ctx.workingDir, "D:\\project with spaces"]) {
+      put(p, Buffer.alloc(0), { kind: "dir", ino: 19n }); put(join(p, "memo.wav"));
+    }
+    put("D:\\outside.wav");
+    put(join(ctx.workingDir, "link.wav"), Buffer.alloc(0), { kind: "link", target: "D:\\outside.wav" });
+    expect((await consumeMediaText("link.wav", ctx, deps, "it")).status).toBe("ask-human");
+    expect(fake.reads).not.toHaveBeenCalled();
+    expect((await consumeMediaText(".\\memo.wav", ctx, deps, "it")).status).toBe("ok");
+  });
   function windowsFixture(): void {
     vi.spyOn(process, "platform", "get").mockReturnValue("win32"); fake.windowsPaths = true; fake.files.clear();
     ctx.workingDir = "D:\\progetto"; deps.readRoots = () => [ctx.workingDir, "D:\\radice2"];
@@ -603,14 +682,15 @@ describe("OCR simulated", () => {
     "..", "../fra", "fra.traineddata", "fra eng", "-c", "--tessdata-dir", "--oem", "--psm", "--user-words", "fra=1",
     "fra\n", "fra\teng", "fra\x00", "fra\x7f", "fra+osd", "equ", "FRA", "fr", "fra_aa", "fra_abcdef", "chi_sim_vert_x", "a_bcd", "chi__sim", "chi_sim_", "Chi_sim"])("explicit OCR rejects %j before admission", async languages => {
     const result = await consumeMediaText("scan.png", ctx, deps, languages);
-    expect(result).toMatchObject({ status: "ask-human", reason: "Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png." });
+    expect(result).toMatchObject({ status: "ask-human", reason: languages === "fr" ?
+      "Per Tesseract usa fra. Per l'audio usa fr." : "Lingue OCR non valide. Usa /media-text --lang fra+eng immagine.png." });
     expect(deps.resolveTesseract).not.toHaveBeenCalled();
     expect(deps.checkRead).not.toHaveBeenCalled();
     expect(prompts).toEqual([]);
     for (const fn of [fake.opened, fake.reads, fake.run]) expect(fn).not.toHaveBeenCalled();
   });
   it("explicit OCR refuses audio without admission", async () => {
-    expect((await consumeMediaText("memo.wav", ctx, deps, "fra")).reason).toContain("la scelta della lingua per l'audio non è ancora supportata");
+    expect((await consumeMediaText("memo.wav", ctx, deps, "fra")).reason).toContain("per l'audio usa fr");
     expect(prompts).toEqual([]);
     for (const fn of [deps.checkRead, fake.opened, fake.reads, fake.run]) expect(fn).not.toHaveBeenCalled();
   });

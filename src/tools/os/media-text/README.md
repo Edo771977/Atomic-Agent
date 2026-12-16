@@ -10,6 +10,16 @@ one human-selected project-relative audio file or static PNG/JPEG. Its [runtime 
 serves the opt-in terminal command.
 The image branch never calls the vision helper or a provider.
 
+## One audio language
+
+The TUI, runtime and consumer use [the same validator](media-text-languages.ts)
+before admission. Audio accepts one exact code from whisper.cpp b5454.
+For example, `/media-text --lang it "audio/nota vocale.ogg"` shows the
+selection in the one-shot consent and ephemeral result. Pass it only after
+`-l`. An explicit choice requires an installed model and returns control to
+the person for incompatible English-only names. Omitting the option retains
+automatic detection and the existing separate download decision.
+
 ## Local image OCR
 
 The one-shot file prompt gives the relative name, bytes, maximum dimensions,
@@ -179,6 +189,24 @@ second JPEG, and a simulated MP4 trailer, respectively.
 They require exact text after case and whitespace normalization, check cleanup
 and report nearest-rank p50 and p95 over 40 runtime calls. Missing Tesseract
 is reported as not executed.
+
+For the Linux and Windows speech comparison, use the same synthetic PCM WAVs.
+Generate them locally with eSpeak NG and ffmpeg from the original test sentences
+(CC0) in an empty fixture directory.
+
+```sh
+espeak-ng -v it -s 145 -w raw-it.wav "Buongiorno a tutti oggi parliamo del nostro progetto in italiano"
+espeak-ng -v fr -s 145 -w raw-fr.wav "Bonjour à tous nous parlons de notre nouveau projet en français"
+ffmpeg -i raw-it.wav -ar 16000 -ac 1 it.wav
+ffmpeg -i raw-fr.wav -ar 16000 -ac 1 fr.wav
+```
+
+Set `ATOMIC_AGENT_MEDIA_TEXT_E2E=1`, `ATOMIC_AGENT_MEDIA_TEXT_SPEECH=1`,
+`ATOMIC_AGENT_WHISPER_MODEL_IT` to an installed multilingual model and
+`ATOMIC_AGENT_MEDIA_TEXT_SPEECH_DIR` to that fixture directory.
+Run `npx vitest run src/tools/os/media-text/media-text-linux.test.ts -t "speech comparison"`
+on each host. Each of 20 rounds per language alternates which mode runs first,
+checks process exit and cleanup, and reports WER and elapsed milliseconds.
 
 On Linux, two additional checks require `ATOMIC_AGENT_MEDIA_TEXT_E2E=1`.
 Use an isolated host with no network and an explicitly installed model.

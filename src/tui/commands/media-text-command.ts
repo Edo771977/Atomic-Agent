@@ -1,4 +1,4 @@
-import { ocrLanguageError } from "../../tools/os/media-text/media-text-languages.js";
+import { mediaLanguageError } from "../../tools/os/media-text/media-text-languages.js";
 import { isAbsolute, win32 } from "node:path";
 
 export const MEDIA_TEXT_USAGE = 'Usage: /media-text <file> (quote a path containing spaces, for example "audio/voice note.wav"), /media-text attach, /media-text detach.';
@@ -19,7 +19,7 @@ export function parseMediaTextRequest(raw: string) {
     const path = match && parseMediaTextPath(match[2]!);
     if (!match || !path || /[\r\n]/.test(raw)) return { systemMessage: MEDIA_TEXT_USAGE };
     const languages = match[1]!;
-    const error = ocrLanguageError(path, languages);
+    const error = mediaLanguageError(path, languages);
     return error ? { systemMessage: error } : { mediaTextPath: path, mediaTextLanguages: languages };
   }
   const path = parseMediaTextPath(raw);
