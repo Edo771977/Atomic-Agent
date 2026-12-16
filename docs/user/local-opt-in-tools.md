@@ -209,10 +209,17 @@ in minuscolo, per esempio `it`, `fr`, `de`, `en`, `ja` o `zh`. I codici OCR
 come `ita` e le combinazioni con `+` non valgono per l’audio. Per il
 riconoscimento automatico ometti `--lang`. Il valore esplicito `auto` è rifiutato.
 
-Con `--lang` serve un modello già installato. I modelli con suffisso
-`.en` accettano solo `en`. Per altre lingue scegli un modello multilingue.
-Se manca, il comando si ferma senza collegarsi alla rete. La scelta vale
-solo per questo file e non traduce il testo.
+La scelta vale solo per questo file e serve a trascrivere senza tradurre.
+Per una lingua diversa da `en` il comando verifica i primi otto byte del
+modello GGML installato, anche se hai rinominato il file. Se il modello è
+solo inglese o il formato non è riconoscibile, scegli un modello multilingue
+del catalogo e riprova.
+
+Per il cantonese (`yue`) installa manualmente e seleziona come predefinito
+`large-v3-turbo` dal catalogo. Servono 100 lingue. Un percorso personalizzato
+in `ATOMIC_AGENT_WHISPER_MODEL` ha la precedenza e non identifica la voce del
+catalogo. Rimuovi questa impostazione per usare il modello selezionato.
+Se il requisito manca, il comando si ferma prima del consenso al file.
 
 Per la trascrizione l’accesso è limitato alla cartella di lavoro corrente.
 Le cartelle concesse in precedenza alla sessione restano fuori da questo
@@ -220,7 +227,7 @@ comando. Avvia l’agente da una cartella di progetto che non contenga la
 directory di stato dell’agente. Se, per esempio, la directory di stato è nella
 home, l’avvio dalla home fa rifiutare la richiesta prima del consenso.
 
-L’agente chiede una conferma per leggere il file. Senza `--lang`, se il modello locale manca
+L’agente chiede una conferma per leggere il file. Anche con `--lang`, se il modello locale manca
 e il download è disponibile, chiede un secondo consenso. Il download esegue un
 GET a un indirizzo fisso del catalogo, con eventuali reindirizzamenti verso
 host autorizzati di Hugging Face. Non consulta i vincoli di progetto

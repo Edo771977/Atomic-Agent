@@ -1,11 +1,12 @@
 /** Host API for local transcription or OCR of one explicitly selected file. */
-import { lstat, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve, win32 } from "node:path";
 import type { ApprovalGate } from "../../../approval/approval-gate.js";
 import { withApprovalPresentation } from "../../../approval/approval-presentation.js";
 import { requireApproval } from "../../../approval/dangerous-tool.js";
 import { cleanTranscript, ffmpegToWavArgs, readableWithoutFfmpeg, whisperCliArgs } from "../../audio/whisper-args.js";
-import type { ModelResolution } from "../../audio/whisper-models.js";
+import { whisperModelById, type ModelResolution } from "../../audio/whisper-models.js";
 import type { ToolContext } from "../../tool-registry.js";
 import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { deceptiveMediaName, inspectTessdata, admitMediaFile, insideMediaRoot, MediaFileTooLargeError, readMediaDescriptor, type MediaAdmissionDependencies } from "./media-text-admission.js";
@@ -52,6 +53,22 @@ const demuxers: Readonly<Record<string, string>> = { ".wav": "wav", ".mp3": "mp3
   ".oga": "ogg", ".opus": "ogg", ".flac": "flac", ".webm": "matroska", ".mp4": "mov", ".mov": "mov", ".mkv": "matroska", ".wma": "asf", ".amr": "amr" };
 const recovery = "Scegli un file audio più corto o un modello già installato, oppure torna alla persona.";
 const ask = (reason = recovery): MediaTextConsumerResult => ({ status: "ask-human", mode: "locale", untrusted: true, incomplete: true, reason });
+
+const cantoneseHelp = "Per yue seleziona large-v3-turbo già installato dal catalogo (100 lingue) e riprova.";
+
+// whisper.cpp b5454 reads GGML magic then hparams.n_vocab. Never infer
+// language support from a filename or read the weights into memory.
+async function modelVocabulary(path: string): Promise<number | undefined> {
+  try {
+    const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    try {
+      if (!(await file.stat()).isFile()) return undefined;
+      const header = Buffer.alloc(8);
+      const { bytesRead } = await file.read(header, 0, header.length, 0);
+      if (bytesRead === header.length && header.readUInt32LE(0) === 0x67676d6c) return header.readInt32LE(4);
+    } finally { await file.close(); }
+  } catch { return undefined; }
+}
 
 async function consent(deps: MediaTextConsumerDependencies, ctx: Context, kind: "file" | "download", preview: string, resource: string, image = false): Promise<void> {
   const expiry = new AbortController(); const timer = setTimeout(() => expiry.abort(), CONSENT_MS);
@@ -112,6 +129,18 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     // Metadata only. Even the read guard can prompt, so check availability first.
     const binary = image ? deps.resolveTesseract?.() : undefined;
     if (image && (!binary || !isAbsolute(binary))) return ask(installOcr);
+    // On 99-language models the token for yue is the translation token.
+    // Check before even a read guard can prompt, then recheck after consent.
+    let cantonese: Extract<ModelResolution, { kind: "ready" }> | undefined;
+    if (!image && requested === "yue") {
+      phase = "modello";
+      const candidate = await deps.resolveModel();
+      ctx.signal.throwIfAborted();
+      if (candidate.kind !== "ready" || whisperModelById(candidate.label)?.id !== "large-v3-turbo" ||
+          await modelVocabulary(candidate.path) !== 51866) return ask(cantoneseHelp);
+      cantonese = candidate;
+      phase = "ammissione";
+    }
     const name = resolve(ctx.workingDir, path);
     const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
@@ -141,13 +170,14 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       phase = "ammissione";
       await admitMediaFile(name, ctx, deps, pin);
       phase = "modello";
-      const resolution = await deps.resolveModel(); ctx.signal.throwIfAborted();
+      const resolution = cantonese ?? await deps.resolveModel(); ctx.signal.throwIfAborted();
       if (resolution.kind === "error") return ask();
-      if (requested) {
-        if (resolution.kind === "download") return ask("Per scegliere la lingua installa prima un modello locale e riprova.");
-        const englishOnly = (name: string) => /\.en(?:-q[\w-]+)?(?:\.bin)?$/i.test(name);
-        if (requested !== "en" && (englishOnly(resolution.label) || englishOnly(resolution.path)))
-          return ask("Il modello è solo inglese. Per questa lingua installa un modello multilingue e riprova.");
+      if (requested && requested !== "en" && resolution.kind === "ready") {
+        const vocab = await modelVocabulary(resolution.path);
+        ctx.signal.throwIfAborted();
+        if (requested === "yue" && vocab !== 51866) return ask(cantoneseHelp);
+        if (vocab !== 51865 && vocab !== 51866)
+          return ask("Modello solo inglese o non verificabile. Scegli un modello multilingue e riprova.");
       }
       model = resolution;
       if (model.kind === "download") {
