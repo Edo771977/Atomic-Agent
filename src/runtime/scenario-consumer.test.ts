@@ -132,6 +132,20 @@ it("shows the check in replay preflight and the numbered outcome", async () => {
   expect(result.text).toContain("passo 1: verifica superata");
 });
 
+it("stops before trust, input or actions when a choice matches a secret", async () => {
+  const input = ui(), consumer = createScenarioConsumer(deps);
+  store.get.mockResolvedValueOnce({ scenario: { ...scenario(), params: [
+    { name: "qty", type: "integer", secret: false },
+    { name: "private_name", type: "enum", secret: false, values: ["SECRET_SENTINEL"] },
+  ] }, hash: "x", trusted: false });
+  expect(await consumer.execute("replay ordinary", ctx, input)).toEqual({ ok: false,
+    text: "Cannot use this scenario because a list value matches confidential data. Ask the human to review the list." });
+  expect(store.trust).not.toHaveBeenCalled();
+  expect(input.requestParameter).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(deps.onDispatch).not.toHaveBeenCalled();
+  expect((await consumer.execute("replay ordinary", ctx, input)).ok).toBe(true);
+});
 it("keeps known credentials out of enum choices while delivering normal constraints", async () => {
   const consumer = createScenarioConsumer(deps);
   const input = ui();
@@ -141,5 +155,5 @@ it("keeps known credentials out of enum choices while delivering normal constrai
   expect(() => requestParameter({ ...p, values: ["SECRET_SENTINEL"] }, ctx.signal)).toThrow();
   expect(input.requestParameter).not.toHaveBeenCalled();
   await requestParameter(p, ctx.signal);
-  expect(input.requestParameter).toHaveBeenCalledWith(p, ctx.signal);
+  expect(input.requestParameter).toHaveBeenCalledWith(p, ctx.signal, deps.maskOutput);
 });

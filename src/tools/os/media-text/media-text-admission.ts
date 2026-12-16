@@ -116,10 +116,7 @@ export async function readMediaDescriptor(pin: MediaAdmission, ctx: Context, dep
 
 // ZWNJ is ordinary spelling. Extended_Pictographic includes space reserved
 // for future emoji. Check each join independently, including family chains.
-export function deceptiveMediaName(value: string): boolean {
-  return /[\p{Cc}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/u.test(value) ||
-    /(?<!\p{Extended_Pictographic}\ufe0f?\p{Emoji_Modifier}?)\u200d|\u200d(?![\p{Extended_Pictographic}\p{Emoji_Modifier}])/u.test(value);
-}
+export { deceptiveDisplayText as deceptiveMediaName } from "../../deceptive-display-text.js";
 
 export async function inspectTessdata(value: string, ctx: Context, deps: MediaAdmissionDependencies, state: string, requested?: string):
 Promise<{ directory?: string; warning?: string }> {

@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from "node:path";
 import { isInside } from "../approval/fanout-scope.js";
 import { withApprovalPresentation } from "../approval/approval-presentation.js";
 import { readAdmittedFile } from "../tools/read-scope/read-admitted-file.js";
-import { parseScenarioContract, ScenarioParameterError, type ScenarioContract } from "../tools/browser/scenario-contract.js";
+import { parseScenarioContract, ScenarioParameterError, type ScenarioContract, type ScenarioParameterPrompt } from "../tools/browser/scenario-contract.js";
 import { createScenarioStore, type ScenarioStoreDependencies } from "../tools/browser/scenario-store.js";
 import { ScenarioCheckError } from "../tools/browser/scenario-check.js";
 import { createScenarioReplay, SCENARIO_REPLAY_LIMITS, type ScenarioReplayDependencies } from "../tools/browser/scenario-replay.js";
@@ -26,7 +26,7 @@ export interface ScenarioConsumerDependencies extends ScenarioStoreDependencies 
 export interface ScenarioPresentation {
   /** Receives a masked preflight summary or the exact admitted export, never a parameter answer. */
   present(text: string): void;
-  requestParameter: ScenarioReplayDependencies["requestParameter"];
+  requestParameter(parameter: ScenarioParameterPrompt, signal: AbortSignal, maskOutput: (text: string) => string): Promise<string | null>;
 }
 export interface ScenarioCommandResult { ok: boolean; text: string; untrusted?: true }
 export const SCENARIO_DISABLED = "Scenario replay is disabled. Set browser.scenarios.enabled=true and reload configuration.";
@@ -151,6 +151,11 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
             return { ok: true, text: deps.maskOutput(`Trusted ${command.value} · ${entry.hash} for this session. Every action still needs its live browser approval.`) };
           }
           if (!deps.browserEnabled()) throw Error("The browser is disabled. Enable browser access before replay, then retry.");
+          const checkChoices = (parameter: ScenarioParameterPrompt) => {
+            if (parameter.type === "enum" && parameter.values.some(value => deps.maskOutput(value) !== value))
+              throw new ScenarioParameterError("confidential");
+          };
+          entry.scenario.params.forEach(checkChoices);
           const backend = deps.backend(), policy = deps.policy();
           if (!backend.scenarioReplayAllowed() || policy.userProfile) throw Error("Replay requires the agent-owned browser. Choose the agent browser and retry.");
           const checks = entry.scenario.steps.flatMap((step, i) => step.kind === "check"
@@ -162,15 +167,15 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
             dispatchGuard: deps.dispatchGuard, onDispatch: deps.onDispatch, onUntrustedOutput: deps.onUntrustedOutput,
             ...(deps.knownSecrets ? { knownSecrets: deps.knownSecrets } : {}),
             requestParameter: (parameter, signal) => {
-              if (parameter.type === "enum" && parameter.values.some(value => deps.maskOutput(value) !== value)) throw refusal();
-              return ui.requestParameter({ ...parameter, name: deps.maskOutput(parameter.name) }, signal);
+              checkChoices(parameter);
+              return ui.requestParameter({ ...parameter, name: deps.maskOutput(parameter.name) }, signal, deps.maskOutput);
             },
           }).run(command.value, ctx));
           return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n${result.checks?.map(line => line + "\n").join("") ?? ""}[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {
         // Replay errors can contain arbitrary page/parameter values. Never echo them.
-        if (replaying && (error instanceof ScenarioCheckError || error instanceof ScenarioParameterError))
+        if (error instanceof ScenarioParameterError || (replaying && error instanceof ScenarioCheckError))
           return { ok: false, text: error.message };
         const replayReason = ctx.signal.aborted || error instanceof Error && error.message === "Scenario replay cancelled or time limit exceeded."
           ? "Replay cancelled or its time limit expired." : "Replay stopped because the next step could not be verified or completed.";

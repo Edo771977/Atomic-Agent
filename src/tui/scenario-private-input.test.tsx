@@ -26,9 +26,9 @@ it.each([false, true])("keeps private input out of frames, history and the event
   } finally { app.unmount(); vi.restoreAllMocks(); }
 });
 
-async function open(parameter: ScenarioParameterPrompt) {
+async function open(parameter: ScenarioParameterPrompt, mask?: (text: string) => string) {
   const port = createScenarioPrivateInput();
-  const result = port.request(parameter, new AbortController().signal);
+  const result = port.request(parameter, new AbortController().signal, mask);
   const view = render(<ScenarioPrivatePrompt port={port} />);
   await vi.waitFor(() => expect(view.stdin.listenerCount("readable")).toBeGreaterThan(0));
   return { result, view };
@@ -54,13 +54,24 @@ it("shows constraints and fixed retry advice, hides input and cancels on Esc", a
   } finally { view.unmount(); }
 });
 
-it("preserves spaces and rejects an overlong paste without submitting its prefix", async () => {
-  for (const input of [" città ", "x".repeat(2001)]) {
-    const { result, view } = await open({ name: "note", type: "text", secret: false });
+it.each(["x".repeat(2001), "bad\u0085"])("rejects an invalid paste without losing earlier input %#", async input => {
+  const { result, view } = await open({ name: "note", type: "text", secret: false });
+  try {
+    view.stdin.write(" città !"); await settle();
+    view.stdin.write("PasteSentinel" + input); await settle();
+    expect(view.lastFrame()).toContain("Paste rejected");
+    expect(view.frames.join("")).not.toContain("PasteSentinel");
+    view.stdin.write("\x7f"); await settle();
+    view.stdin.write("\r");
+    expect(await result).toBe(" città ");
+  } finally { view.unmount(); }
+});
+it("masks numeric bounds and displayed choices", async () => {
+  for (const p of [{ type: "integer", min: 1, max: 42 }, { type: "enum", values: ["42"] }] as const) {
+    const { view } = await open({ name: "unit", secret: false, ...p }, text => text.replaceAll("42", "[masked]"));
     try {
-      view.stdin.write(input);
-      view.stdin.write("\r");
-      expect(await result).toBe(input.length > 2000 ? "\0" : input);
+      expect(view.lastFrame()).toContain("[masked]");
+      expect(view.frames.join("")).not.toContain("42");
     } finally { view.unmount(); }
   }
 });
