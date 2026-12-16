@@ -70,6 +70,11 @@ it("keeps the original digests without injecting a type", () => {
   expect(scenarioDigest(parse({ ...ordinary, params: [], steps: [] })!)).toBe("b7b63d9b46f9605c164caf85ef39e9eddf8bd2d7452cc775f1e01c1bc1545299");
 });
 const typed = (fields: object) => parse({ ...ordinary, params: [{ name: "password", secret: true, ...fields }] });
+it.each(["\u202e", "\u200b", "\u2060", "\ufeff", "\u200d", "\u0001", "\u0085", "\u061c"])("refuses deceptive enum text %j", mark => {
+  const choice = (value: string) => typed({ type: "enum", secret: false, values: [value] });
+  expect(choice("a" + mark + "b")).toBeNull();
+  expect(choice("città 中文 العربية עברית 👩🏽‍💻")).not.toBeNull();
+});
 const choices = Array.from({ length: 50 }, (_, i) => String(i).padStart(100, "0"));
 it.each([
   [{}, ["", " a "], ["\0"]],

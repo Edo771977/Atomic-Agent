@@ -1,4 +1,5 @@
 /** #1691 first slice: bounded data, never a recorder, store, capability or replay engine. */
+import { deceptiveDisplayText } from "../deceptive-display-text.js";
 import type { PageActionInput } from "./browser-backend.js";
 
 export const SCENARIO_CAPABILITY = Object.freeze({ available: false, record: false, replay: false, store: false, reason: "inert-contract" } as const);
@@ -25,8 +26,9 @@ export type ScenarioParameter = { name: string; secret: boolean } & (
   { type: "enum"; secret: false; values: readonly string[] }
 );
 export class ScenarioParameterError extends Error {
-  constructor(reason: "cancelled" | "invalid") {
-    super(reason === "cancelled" ? "Scenario input cancelled." :
+  constructor(reason: "cancelled" | "invalid" | "confidential") {
+    super(reason === "confidential" ? "Cannot use this scenario because a list value matches confidential data. Ask the human to review the list." :
+      reason === "cancelled" ? "Scenario input cancelled." :
       "Invalid parameter after three attempts. Ask the human to review the format.");
   }
 }
@@ -58,7 +60,7 @@ function parameterFields(p: Row): boolean {
     case "enum":
       return only("values") && p.secret === false && Array.isArray(p.values) &&
         p.values.length > 0 && p.values.length <= 50 && new Set(p.values).size === p.values.length &&
-        p.values.every(v => text(v, 100) && v.length > 0 && !/[\p{Cc}\p{Cs}]/u.test(v));
+        p.values.every(v => text(v, 100) && v.length > 0 && !deceptiveDisplayText(v) && !/\p{Cs}/u.test(v));
     default: return false;
   }
 }
