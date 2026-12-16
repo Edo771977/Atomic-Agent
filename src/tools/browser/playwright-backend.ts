@@ -3,7 +3,7 @@ import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-reque
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import type { ChildProcess } from "node:child_process";
-import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page } from "playwright-core";
+import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, CDPSession, Frame, Page } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
 import { loadPlaywrightCore } from "../../native/load-playwright-core.js";
 import { summariseAriaSnapshot } from "./aria-compressor.js";
@@ -356,44 +356,73 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   private async scenarioSession<T>(page: Page, signal: AbortSignal | undefined,
-    read: (session: import("playwright-core").CDPSession) => Promise<T>): Promise<T> {
-    signal?.throwIfAborted();
-    const session = await page.context().newCDPSession(page);
-    let detached = false;
+    read: (connect: (target: Page | Frame) => Promise<CDPSession>) => Promise<T>): Promise<T> {
+    const sessions = new Map<Page | Frame, CDPSession>();
     const detach = () => {
-      if (detached) return;
-      detached = true;
-      void Promise.resolve(session.detach()).catch(() => {});
+      for (const session of sessions.values()) void Promise.resolve(session.detach()).catch(() => {});
+      sessions.clear();
     };
     signal?.addEventListener("abort", detach, { once: true });
     try {
-      signal?.throwIfAborted();
-      return await read(session);
+      return await read(async target => {
+        signal?.throwIfAborted();
+        const existing = sessions.get(target);
+        if (existing) return existing;
+        const session = await page.context().newCDPSession(target);
+        sessions.set(target, session);
+        // Even a late attachment belongs to the finally block.
+        signal?.throwIfAborted();
+        return session;
+      });
     } finally {
       signal?.removeEventListener("abort", detach);
       detach();
     }
   }
 
-  private async scenarioFrames(page: Page, session: import("playwright-core").CDPSession, signal?: AbortSignal) {
+  private async scenarioFrames(page: Page, connect: (target: Page | Frame) => Promise<CDPSession>, signal?: AbortSignal) {
     signal?.throwIfAborted();
     this.requestGuards.throwIfRefused(page);
-    const count = page.frames().length;
-    if (count > 32) return;
-    const { frameTree } = await session.send("Page.getFrameTree");
-    signal?.throwIfAborted();
-    const frames = [frameTree];
-    const ids = new Set<string>();
-    for (const tree of frames) {
-      if (!tree.frame.loaderId || ids.has(tree.frame.id)) return;
-      ids.add(tree.frame.id);
-      const children = tree.childFrames ?? [];
-      if (frames.length + children.length > count) return;
-      frames.push(...children);
+    const main = page.mainFrame();
+    const expected = new Map<string, Frame>();
+    for (const frame of page.frames()) {
+      const id = scenarioFrameId(frame, main);
+      if (!id || expected.has(id) || expected.size >= 32) return;
+      expected.set(id, frame);
     }
-    if (frames.length !== count || page.frames().length !== count) return;
-    const key = JSON.stringify(frames.map(({ frame }) => [frame.id, frame.loaderId, frame.url?.split("#")[0]]));
-    return { frames, key };
+    const root = scenarioFrameId(main, main);
+    if (!root || expected.get(root) !== main) return;
+    const frames = new Map<string, { session: CDPSession; loader: string; url: string }>();
+    // Playwright lists parents before children. Each uncovered subtree must
+    // have a dedicated target whose root is exactly that Playwright frame.
+    for (const [id, frame] of expected) {
+      if (frames.has(id)) continue;
+      const poll = currentScenarioRead()?.poll;
+      if (poll && frame !== main) poll.isolatedFrame = true;
+      const session = await connect(frame === main ? page : frame);
+      signal?.throwIfAborted();
+      const { frameTree } = await session.send("Page.getFrameTree");
+      signal?.throwIfAborted();
+      if (frameTree.frame.id !== id) return;
+      const trees = [frameTree];
+      for (const tree of trees) {
+        const { id, loaderId, url } = tree.frame;
+        if (!loaderId || !expected.has(id) || frames.has(id)) return;
+        frames.set(id, { session, loader: loaderId, url: url?.split("#")[0] ?? "" });
+        const children = tree.childFrames ?? [];
+        if (trees.length + children.length > expected.size) return;
+        trees.push(...children);
+      }
+    }
+    const live = page.frames();
+    if (live.length !== expected.size || page.mainFrame() !== main) return;
+    for (const frame of live) {
+      const id = scenarioFrameId(frame, main);
+      if (!id || expected.get(id) !== frame) return;
+      expected.delete(id);
+    }
+    const key = JSON.stringify([root, ...Array.from(frames, ([id, value]) => [id, value.loader, value.url])]);
+    return { frames, key, root };
   }
 
   /** Only the main frame provides state. Other frames can veto uniqueness. */
@@ -408,26 +437,25 @@ export class PlaywrightBackend implements BrowserBackend {
       return page.url().split("#")[0] === url.split("#")[0];
     };
     if (!stable() || poll && (poll.page !== page || !poll.frames)) return;
-    return this.scenarioSession(page, signal, async session => {
-      const start = await this.scenarioFrames(page, session, signal);
+    return this.scenarioSession(page, signal, async connect => {
+      const start = await this.scenarioFrames(page, connect, signal);
       if (!start || poll && poll.frames !== start.key || !stable()) return;
-      if (explicit && start.frames.length === 1) return explicit;
+      if (explicit && start.frames.size === 1) return explicit;
       let state: string | undefined;
-      for (const tree of start.frames) {
+      for (const [frameId, { session }] of start.frames) {
         if (!stable()) return;
-        const frameId = tree.frame.id;
         const { nodes } = await session.send("Accessibility.getFullAXTree", { frameId });
-        if (!stable()) return;
+        if (!stable() || !nodes.length || (nodes[0]?.frameId && nodes[0].frameId !== frameId)) return;
         const matches = nodes.filter(node => (!node.frameId || node.frameId === frameId) &&
           !node.ignored && node.role?.value === role && node.name?.value === name);
-        if (tree === start.frames[0]) {
+        if (frameId === start.root) {
           if (!matches.length) return "missing";
           if (matches.length > 1) return "ambiguous";
           const value = matches[0]!.properties?.find(p => p.name === "checked")?.value.value;
           state = value === "false" ? "unchecked" : value === "true" ? "checked" : value === "mixed" ? "mixed" : undefined;
         } else if (matches.length) return "ambiguous";
       }
-      const end = await this.scenarioFrames(page, session, signal);
+      const end = await this.scenarioFrames(page, connect, signal);
       return stable() && end?.key === start.key ? state : undefined;
     });
   }
@@ -444,7 +472,7 @@ export class PlaywrightBackend implements BrowserBackend {
     if (read) {
       read.poll.page = page;
       read.poll.frames = (await this.scenarioSession(page, read.signal,
-        session => this.scenarioFrames(page, session, read.signal)))?.key;
+        connect => this.scenarioFrames(page, connect, read.signal)))?.key;
       read.signal.throwIfAborted();
       if (!read.poll.frames) throw Error("Incomplete frame tree");
     }
@@ -1055,4 +1083,16 @@ async function enumerateTabs(pages: Page[]): Promise<TabInfo[]> {
     });
   }
   return result;
+}
+
+// Client GUIDs are not Chromium frame IDs. Use only the in-process
+// Playwright bridge, failing closed if the pinned implementation changes.
+function scenarioFrameId(frame: Frame, main: Frame): string | undefined {
+  const bridge = frame as unknown as { _connection?: { toImpl?: (frame: Frame) => {
+    _id?: string; _pendingDocument?: unknown; _firedLifecycleEvents?: Set<string>;
+  } } };
+  const impl = bridge._connection?.toImpl?.(frame);
+  if (!impl || typeof impl._id !== "string" || impl._pendingDocument) return;
+  if (frame !== main && !impl._firedLifecycleEvents?.has("load")) return;
+  return impl._id;
 }

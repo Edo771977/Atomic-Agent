@@ -26,7 +26,7 @@ class ReadDeadline extends Error {}
 
 // Bind the guarded ARIA snapshot and its AX lookup to one poll, without
 // exposing CDP identifiers through tool arguments or results.
-interface Poll { frames?: string; page?: object }
+interface Poll { frames?: string; page?: object; isolatedFrame?: boolean }
 const reads = new AsyncLocalStorage<{ poll: Poll; signal: AbortSignal }>();
 export const currentScenarioRead = () => reads.getStore();
 async function boundedRead<T>(poll: Poll, read: () => Promise<T>, signal: AbortSignal, end: number): Promise<T> {
@@ -51,8 +51,8 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
   for (;;) {
     await verify();
     let state: string | undefined;
+    const poll: Poll = {};
     try {
-      const poll: Poll = {};
       const { text, url } = await boundedRead(poll, read, signal, end);
       if (!text || /^… \[truncated/m.test(text)) throw new ScenarioCheckError(number, "unknown");
       const nodes = text.split("\n").map(parseAriaNode);
@@ -73,7 +73,9 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
       }
     } catch (error) {
       await verify();
-      if (error instanceof ReadDeadline && last) break;
+      // A previous contrary value cannot establish uniqueness if a
+      // separate frame session never completed this poll.
+      if (error instanceof ReadDeadline && last && !poll.isolatedFrame) break;
       throw error instanceof ScenarioCheckError ? error : new ScenarioCheckError(number, "unknown");
     }
     await verify();

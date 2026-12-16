@@ -46,7 +46,7 @@ const refusal = () => Error("Choose an ordinary scenario JSON file inside this p
 const same = (a: Awaited<ReturnType<typeof stat>>, b: Awaited<ReturnType<typeof stat>>) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 const stat = (path: string) => lstat(path, { bigint: true });
 function parseCommand(raw: string): { verb: "list" | "save" | "trust" | "replay"; value: string } | { verb: "export"; value: string; path: string } | null {
-  const output = /^export +([a-z0-9][a-z0-9_-]{0,63}) +"([^"]+)"$/u.exec(raw);
+  const output = /^export +([a-z0-9][a-z0-9_-]{0,63}) +"([^"]+)"$/u.exec(raw.trim());
   if (output) return { verb: "export", value: output[1]!, path: output[2]! };
   if (raw === "list") return { verb: "list", value: "" };
   const match = /^(save|trust|replay)\s+([^\0\r\n]+)$/.exec(raw.trim());

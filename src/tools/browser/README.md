@@ -27,7 +27,13 @@ type steps get a cleartext warning. No browser, parameter prompt or network is
 needed. The parent must exist inside the project. Internal links are allowed.
 The writer rechecks identity after approval, creates exclusively, reopens and
 compares file ID and bytes. A mismatch requires human review and never triggers
-automatic deletion. Only the definition travels. Import with save needs fresh trust.
+automatic deletion. If the parent is replaced between validation and exclusive
+open, at most an empty file may be created outside the project in that window.
+The post-open checks report the mismatch before writing bytes. A level allowing
+automatic project file creation can proceed without a question after preview.
+Only Windows checks short aliases (up to eight base characters including a
+tilde and numeric suffix, up to three extension characters).
+Only the definition travels. Import with save needs fresh trust.
 
 The private replay registry receives the runtime's real read check, egress guard,
 read-taint dispatch callback, untrusted-output callback, approval gate, live
@@ -285,11 +291,16 @@ dispatch policy and cancellation on each poll. Intervals grow in 100 ms steps
 from 100 to 500 ms. A missing target shares the state deadline. Ambiguity
 stops immediately. Mixed satisfies neither state. Playwright omits false.
 The agent-owned context pins frame and loader IDs before the ARIA read.
-Page.getFrameTree must cover all Playwright frames (at most 32 including
-the root). A same-document fragment change is allowed. A new loader,
-different origin/path/query or incomplete coverage needs human review.
+The pinned in-process Playwright bridge maps each frame to its Chromium
+ID. Page.getFrameTree must cover that exact set (32 total including the
+root). Each out-of-process iframe missing from its parent tree needs a
+dedicated CDP session rooted at its own ID, including any local descendants.
+Missing identity, pending navigation, a child still loading, empty loader ID,
+refused session or unreadable tree means uniqueness cannot be proved.
+Ask the human in these cases and on a new loader or different origin/path/query.
+A same-document fragment change is allowed.
 For omitted flags or multiple frames it reads Accessibility.getFullAXTree
-per frame and rechecks the tree. Timeout or abort detaches the CDP session
+per frame and rechecks the tree. Timeout or abort detaches all check sessions
 and discards late results.
 Only the main frame supplies state. A duplicate in a child frame vetoes
 the check. No page script or interaction is added. Unreadable state asks

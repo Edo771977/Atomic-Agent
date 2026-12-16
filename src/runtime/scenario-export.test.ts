@@ -70,7 +70,7 @@ beforeEach(() => {
 });
 const normal = 'export ordinary "alias/riunione città.json"';
 it.each(["/root.json", "D:\\file.json", "\\\\server\\share\\a.json", "../outside.json", "escape/file.json",
-  "protected/x.json", "config.json", "state/x.json", "missing/a.json", "a.txt", "PROGRA~1/a.json", "A~1.json",
+  "protected/x.json", "config.json", "state/x.json", "missing/a.json", "a.txt",
   "a:b.json", "CON.json", "NUL.json", "LPT1/a.json", "a./b.json", "a /b.json", "a.json ", "a\nb.json",
   "a\u202eb.json", "a\u200bb.json", "a\u2060b.json", "a\ufeffb.json", "a\u0001b.json"])("rejects %j before approval then accepts an internal link", async path => {
   const result = await execute('export ordinary "' + path + '"');
@@ -106,7 +106,7 @@ it("previews exact canonical bytes, imports untrusted and asks for fresh trust b
   expect(result.text).toContain(digest); expect(result.text).toContain("riunione città.json");
   expect(present).toHaveBeenCalledBefore(io.gate); expect(io.gate).toHaveBeenCalledBefore(io.open);
   const preview = present.mock.calls[0]![0];
-  for (const part of [bytes, digest, "riunione città.json", "questo passo contiene testo in chiaro che verrà scritto nel file"]) expect(preview).toContain(part);
+  for (const part of [bytes, digest, "riunione città.json", "This step contains plain text that will be written to the file."]) expect(preview).toContain(part);
   expect((await execute('export ordinary "copy.json"')).ok).toBe(true);
   expect(files.get(join(project, "copy.json"))!.toString()).toBe(bytes);
   expect(requestParameter).not.toHaveBeenCalled(); expect(io.replay).not.toHaveBeenCalled();
@@ -124,4 +124,18 @@ it.each(["credential", "agent path"])("keeps %s out of preview and the project",
   expect(present).not.toHaveBeenCalled(); expect(io.gate).not.toHaveBeenCalled();
   source.steps.pop();
   expect((await execute(normal)).ok).toBe(true);
+});
+
+it.each(["flow~1.json", "A~1.json", "report~final.json", "LONGNAM~1.X/x.json", "ABCDEF~12/x.json", "SHORT~1.LONG/x.json"])("allows ordinary %s", async path => {
+  expect((await execute('export ordinary "' + path + '"')).ok).toBe(true);
+});
+it.each(["PROGRA~1.JSO", "PROGRA~1", "ABC~1234"])("checks short directory %s only on Windows", async dir => {
+  const result = await execute('export ordinary "' + dir + '/a.json"');
+  expect(result.ok).toBe(process.platform !== "win32");
+  if (process.platform === "win32") expect(io.gate).not.toHaveBeenCalled();
+  expect((await execute(normal)).ok).toBe(true);
+});
+it("trims only outside the export command", async () => {
+  expect((await execute("   " + normal + "   ")).ok).toBe(true);
+  expect(files.has(join(project, "sub", "riunione città.json"))).toBe(true);
 });

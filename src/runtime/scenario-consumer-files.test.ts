@@ -85,6 +85,10 @@ it.runIf(process.env.ATOMIC_AGENT_SCENARIO_REPLAY_FS === "1").each(Array.from({ 
     const bytes = readFileSync(destination);
     expect(JSON.parse(bytes.toString())).toEqual(JSON.parse(raw));
     expect((await import("node:crypto")).createHash("sha256").update(bytes).digest("hex")).toBe(digest);
+    for (const name of ["flow~1.json", "report~final.json"]) {
+      expect((await command('  export ordinary "alias/' + name + '"  ')).ok).toBe(true);
+      expect(readFileSync(join(sub, name))).toEqual(bytes);
+    }
     const previous = requests.length;
     expect((await command(exportCommand)).text).toMatch(/exists/i);
     expect(readFileSync(destination)).toEqual(bytes);
