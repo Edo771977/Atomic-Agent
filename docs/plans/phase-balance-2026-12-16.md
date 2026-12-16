@@ -53,6 +53,14 @@ La numerazione segue la tabella dei candidati. Le [prove della notte 37](../revi
 
 **3. Proposta al proprietario, verifica di testo nel replay.** Partire dal confronto esatto di testo visibile dopo la prova di unicità. Prima di procedere occorre definire come escludere campi privati e impedire che il testo compaia negli esiti e nelle tracce. Servono nuovo trust del digest e lettura autorizzata. Valori e confronti approssimati restano fuori dalla proposta iniziale. Nessun avvio deciso, prove **non eseguite**.
 
+## Candidato 3 · notti 38 e 39
+
+La [notte 38](../reviews/upstream-import-2027-01-11.md) ha portato su main il passo `text` con [#628](https://github.com/Edo771977/Atomic-Agent/pull/628) (`9ad947de42`). Dopo una lettura autorizzata il replay verifica un solo nodo di testo visibile esatto nel frame principale. Il testo pubblico fa parte del digest. I segreti conosciuti sono esclusi e il risultato omette il contenuto della pagina.
+
+Per decisione del proprietario, la [notte 39](../reviews/upstream-import-2027-01-12.md) prosegue con [#630](https://github.com/Edo771977/Atomic-Agent/pull/630), in revisione. Il confronto include anche contenitori generici, elenchi, link, pulsanti e dialoghi. Esclude il testo ritagliato sotto 2 × 2 px CSS o interamente fuori dal documento. Lo stesso criterio si applica al veto degli iframe. Versione 1, digest e trust della sessione restano invariati. Un testo prima assente può essere riconosciuto e una verifica prima superata può diventare ambigua.
+
+**Proposte non avviate** per i valori dei campi e i confronti approssimati. Prove **non eseguite** per entrambe. Il replay a schermo rimane escluso.
+
 ## macOS
 
 **Non eseguite** su un host macOS le quattro verifiche rinviate nel [ledger](../reviews/upstream-import-2026-12-16-night34-ledger.json).
