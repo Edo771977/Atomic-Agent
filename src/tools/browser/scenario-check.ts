@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { parseAriaNode } from "./compact-aria.js";
 import { DEFAULT_WAIT_TIMEOUT_MS } from "./page-action-args.js";
 import type { ScenarioStep } from "./scenario-contract.js";
@@ -22,16 +23,23 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 // A slow browser read must not consume the rest of the replay budget.
 // On timeout the caller stops replay and closes the isolated context.
 class ReadDeadline extends Error {}
-async function boundedRead<T>(read: () => Promise<T>, signal: AbortSignal, end: number): Promise<T> {
+
+// Bind the guarded ARIA snapshot and its AX lookup to one poll, without
+// exposing CDP identifiers through tool arguments or results.
+interface Poll { frames?: string; page?: object }
+const reads = new AsyncLocalStorage<{ poll: Poll; signal: AbortSignal }>();
+export const currentScenarioRead = () => reads.getStore();
+async function boundedRead<T>(poll: Poll, read: () => Promise<T>, signal: AbortSignal, end: number): Promise<T> {
   signal.throwIfAborted();
   const remaining = end - performance.now();
   if (remaining <= 0) throw new ReadDeadline();
   return new Promise<T>((resolve, reject) => {
+    const controller = new AbortController();
     const clean = () => { clearTimeout(timer); signal.removeEventListener("abort", stop); };
-    const stop = () => { clean(); reject(new ReadDeadline()); };
+    const stop = () => { controller.abort(); clean(); reject(new ReadDeadline()); };
     const timer = setTimeout(stop, remaining);
     signal.addEventListener("abort", stop, { once: true });
-    Promise.resolve().then(read).then(resolve, reject).finally(clean);
+    Promise.resolve().then(() => reads.run({ poll, signal: controller.signal }, read)).then(resolve, reject).finally(clean);
   });
 }
 
@@ -44,7 +52,8 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
     await verify();
     let state: string | undefined;
     try {
-      const { text, url } = await boundedRead(read, signal, end);
+      const poll: Poll = {};
+      const { text, url } = await boundedRead(poll, read, signal, end);
       if (!text || /^… \[truncated/m.test(text)) throw new ScenarioCheckError(number, "unknown");
       const nodes = text.split("\n").map(parseAriaNode);
       if (!nodes.some(Boolean) && !text.startsWith("url: ")) throw new ScenarioCheckError(number, "unknown");
@@ -60,7 +69,7 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
           flags[0] === "checked=false" ? "unchecked" : flags[0] === "checked=mixed" ? "mixed" : undefined;
         if (flags.length > 1 || (flags.length && !explicit)) throw new ScenarioCheckError(number, "unknown");
         await verify();
-        state = await boundedRead(() => lookup(url, explicit), signal, end);
+        state = await boundedRead(poll, () => lookup(url, explicit), signal, end);
       }
     } catch (error) {
       await verify();

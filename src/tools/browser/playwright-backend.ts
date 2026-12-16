@@ -1,3 +1,4 @@
+import { currentScenarioRead } from "./scenario-check.js";
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
@@ -354,40 +355,81 @@ export class PlaywrightBackend implements BrowserBackend {
     return toRefDescription(raw, page.url());
   }
 
-  /** AI snapshots omit false. Read the browser accessibility tree only,
-   * without page evaluation, DOM access, input, or a network request. */
-  async scenarioCheckedState(role: string, name: string, url: string, explicit?: string): Promise<string | undefined> {
+  private async scenarioSession<T>(page: Page, signal: AbortSignal | undefined,
+    read: (session: import("playwright-core").CDPSession) => Promise<T>): Promise<T> {
+    signal?.throwIfAborted();
+    const session = await page.context().newCDPSession(page);
+    let detached = false;
+    const detach = () => {
+      if (detached) return;
+      detached = true;
+      void Promise.resolve(session.detach()).catch(() => {});
+    };
+    signal?.addEventListener("abort", detach, { once: true });
+    try {
+      signal?.throwIfAborted();
+      return await read(session);
+    } finally {
+      signal?.removeEventListener("abort", detach);
+      detach();
+    }
+  }
+
+  private async scenarioFrames(page: Page, session: import("playwright-core").CDPSession, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    this.requestGuards.throwIfRefused(page);
+    const count = page.frames().length;
+    if (count > 32) return;
+    const { frameTree } = await session.send("Page.getFrameTree");
+    signal?.throwIfAborted();
+    const frames = [frameTree];
+    const ids = new Set<string>();
+    for (const tree of frames) {
+      if (!tree.frame.loaderId || ids.has(tree.frame.id)) return;
+      ids.add(tree.frame.id);
+      const children = tree.childFrames ?? [];
+      if (frames.length + children.length > count) return;
+      frames.push(...children);
+    }
+    if (frames.length !== count || page.frames().length !== count) return;
+    const key = JSON.stringify(frames.map(({ frame }) => [frame.id, frame.loaderId, frame.url?.split("#")[0]]));
+    return { frames, key };
+  }
+
+  /** Only the main frame provides state. Other frames can veto uniqueness. */
+  async scenarioCheckedState(role: string, name: string, url: string, explicit?: string,
+    signal = currentScenarioRead()?.signal): Promise<string | undefined> {
     if (!this.replayContextOnly) return;
     const page = await this.requireActivePage();
-    this.requestGuards.throwIfRefused(page);
-    if (page.url() !== url) return;
-    if (explicit && page.frames().length === 1) return explicit;
-    const session = await page.context().newCDPSession(page);
-    try {
-      const { frameTree } = await session.send("Page.getFrameTree");
-      // AX nodes can omit frameId. Scope the query itself, then reject
-      // foreign nodes. Child frames can veto uniqueness, never supply state.
-      const frames = [frameTree];
+    const poll = currentScenarioRead()?.poll;
+    const stable = () => {
+      signal?.throwIfAborted();
+      this.requestGuards.throwIfRefused(page);
+      return page.url().split("#")[0] === url.split("#")[0];
+    };
+    if (!stable() || poll && (poll.page !== page || !poll.frames)) return;
+    return this.scenarioSession(page, signal, async session => {
+      const start = await this.scenarioFrames(page, session, signal);
+      if (!start || poll && poll.frames !== start.key || !stable()) return;
+      if (explicit && start.frames.length === 1) return explicit;
       let state: string | undefined;
-      for (const tree of frames) {
-        this.requestGuards.throwIfRefused(page);
-        if (page.url() !== url) return;
+      for (const tree of start.frames) {
+        if (!stable()) return;
         const frameId = tree.frame.id;
         const { nodes } = await session.send("Accessibility.getFullAXTree", { frameId });
-        this.requestGuards.throwIfRefused(page);
-        if (page.url() !== url) return;
+        if (!stable()) return;
         const matches = nodes.filter(node => (!node.frameId || node.frameId === frameId) &&
           !node.ignored && node.role?.value === role && node.name?.value === name);
-        if (tree === frameTree) {
+        if (tree === start.frames[0]) {
           if (!matches.length) return "missing";
           if (matches.length > 1) return "ambiguous";
           const value = matches[0]!.properties?.find(p => p.name === "checked")?.value.value;
           state = value === "false" ? "unchecked" : value === "true" ? "checked" : value === "mixed" ? "mixed" : undefined;
         } else if (matches.length) return "ambiguous";
-        frames.push(...tree.childFrames ?? []);
       }
-      return state;
-    } finally { await session.detach(); }
+      const end = await this.scenarioFrames(page, session, signal);
+      return stable() && end?.key === start.key ? state : undefined;
+    });
   }
 
   async currentUrl(): Promise<string> {
@@ -398,6 +440,14 @@ export class PlaywrightBackend implements BrowserBackend {
   async snapshot(options: { depth?: number; full?: boolean } = {}): Promise<AriaSnapshot> {
     const page = await this.requireActivePage();
     this.requestGuards.throwIfRefused(page);
+    const read = this.replayContextOnly && currentScenarioRead();
+    if (read) {
+      read.poll.page = page;
+      read.poll.frames = (await this.scenarioSession(page, read.signal,
+        session => this.scenarioFrames(page, session, read.signal)))?.key;
+      read.signal.throwIfAborted();
+      if (!read.poll.frames) throw Error("Incomplete frame tree");
+    }
     const bodyLocator = page.locator("body");
     const raw = await bodyLocator.ariaSnapshot({
       mode: "ai",

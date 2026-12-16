@@ -53,7 +53,7 @@ vi.mock("node:fs/promises", async () => {
   };
 });
 vi.mock("node:os", async importOriginal => ({ ...await importOriginal<typeof import("node:os")>(),
-  homedir: () => resolve("E:/user home") }));
+  homedir: () => resolve(process.env.TEST_TESS_HOME ?? "E:/user home") }));
 const root = resolve("D:/project with spaces"), temp = resolve("D:/private-temp");
 const sentinel = "MEDIA_SENTINEL_CREDENTIAL_928374";
 const fileKey = (p: string) => resolve(p).toLowerCase();
@@ -431,6 +431,21 @@ describe("OCR simulated", () => {
     expect(result.reason).toBeUndefined();
     expect(prompts[0]!.preview).not.toContain("cartella dati personalizzata");
     expect(env()).toEqual([undefined, undefined]);
+  });
+  it.each(["raw", "canonical", "child", "system"])("checks home ancestry %s away from project", async mode => {
+    const parent = process.platform === "win32" ? "C:/Users" : "/home";
+    const user = join(parent, "ordinary");
+    vi.stubEnv("TEST_TESS_HOME", user);
+    dir(user); dir(parent);
+    const path = mode === "canonical" ? data : mode === "child" ? join(user, "tessdata") :
+      mode === "system" ? (process.platform === "win32" ? "C:/Program Files/Tesseract-OCR/tessdata" : "/usr/share/tesseract-ocr/5/tessdata") : parent;
+    if (mode === "canonical") put(path, Buffer.alloc(0), { kind: "link", target: parent }); else dir(path);
+    vi.stubEnv("TESSDATA_PREFIX", path);
+    const result = await call("scan.png");
+    vi.stubEnv("TEST_TESS_HOME", undefined);
+    expect(result.status).toBe("ok");
+    const expected = ["child", "system"].includes(mode) ? resolve(path) : undefined;
+    expect(env()).toEqual([expected, expected]);
   });
   it.each(["home", "home alias", "root", "project", "project alias", "state", "input", "raw input"])("ignores broad prefix %s", async kind => {
     const parent = resolve("D:/project with spaces"), folder = join(parent, "sub project");

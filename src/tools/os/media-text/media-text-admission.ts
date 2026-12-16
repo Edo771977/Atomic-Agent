@@ -136,7 +136,7 @@ Promise<{ directory?: string; warning?: string }> {
     const home = homedir();
     const canonicalHome = await protectedReal(home);
     for (const path of [value, directory]) {
-      if (equalPath(path, dirname(path)) || equalPath(path, home) || equalPath(path, canonicalHome)) {
+      if (equalPath(path, dirname(path)) || insideMediaRoot(path, home) || insideMediaRoot(path, canonicalHome)) {
         return ignore("radice o cartella personale troppo ampia");
       }
     }

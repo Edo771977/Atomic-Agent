@@ -276,8 +276,13 @@ guarded full ARIA view for one exact role/name, rechecking trust, read scope,
 dispatch policy and cancellation on each poll. Intervals grow in 100 ms steps
 from 100 to 500 ms. A missing target shares the state deadline. Ambiguity
 stops immediately. Mixed satisfies neither state. Playwright omits false.
-For omitted flags or multiple frames, the agent-owned replay context reads
-Page.getFrameTree and Accessibility.getFullAXTree by frame on the same URL.
+The agent-owned context pins frame and loader IDs before the ARIA read.
+Page.getFrameTree must cover all Playwright frames (at most 32 including
+the root). A same-document fragment change is allowed. A new loader,
+different origin/path/query or incomplete coverage needs human review.
+For omitted flags or multiple frames it reads Accessibility.getFullAXTree
+per frame and rechecks the tree. Timeout or abort detaches the CDP session
+and discards late results.
 Only the main frame supplies state. A duplicate in a child frame vetoes
 the check. No page script or interaction is added. Unreadable state asks
 the human. Failed checks after click, type or act warn that an action may
