@@ -1,8 +1,9 @@
 /** This port publishes prompt metadata only. Answers never enter the event bus/reducer. */
-import { useEffect, useRef, type ReactElement } from "react";
+import type { ScenarioParameterPrompt } from "../tools/browser/scenario-contract.js";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Box, Text, useInput } from "ink";
 export function createScenarioPrivateInput() {
-  type Prompt = Readonly<{ name: string; secret: boolean; id: number }>;
+  type Prompt = ScenarioParameterPrompt & { readonly id: number };
   let prompt: Prompt | null = null, serial = 0;
   let finish: ((value: string | null) => void) | undefined;
   const listeners = new Set<() => void>();
@@ -11,7 +12,7 @@ export function createScenarioPrivateInput() {
     snapshot: () => prompt,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     answer: (id: number, value: string | null) => { if (prompt?.id === id) finish?.(value); },
-    request: (parameter: Readonly<{ name: string; secret: boolean }>, signal: AbortSignal): Promise<string | null> => {
+    request: (parameter: ScenarioParameterPrompt, signal: AbortSignal): Promise<string | null> => {
       if (prompt || signal.aborted) return Promise.resolve(null);
       return new Promise(resolve => {
         const abort = () => finish?.(null);
@@ -26,19 +27,60 @@ export function createScenarioPrivateInput() {
   };
 }
 export type ScenarioPrivateInput = ReturnType<typeof createScenarioPrivateInput>;
+function constraints(p: ScenarioParameterPrompt): string {
+  switch (p.type) {
+    case "integer": return "integer · " + (p.min ?? Number.MIN_SAFE_INTEGER) + " to " + (p.max ?? Number.MAX_SAFE_INTEGER);
+    case "decimal": return "decimal · separator " + p.separator + " · up to 6 fractional digits";
+    case "enum": return "enum · ↑/↓ to select";
+    default: {
+      const code = p.type === "code";
+      const kind = code ? "code · ASCII " + p.charset : "text";
+      return kind + " · length " + Math.max(code ? 1 : 0, p.type ? p.minLength ?? 0 : 0) +
+        " to " + (p.type ? p.maxLength ?? 2000 : 2000);
+    }
+  }
+}
+
 export function ScenarioPrivatePrompt({ port }: { port: ScenarioPrivateInput }): ReactElement {
   const prompt = port.snapshot();
   const value = useRef("");
+  const cursor = useRef(0);
+  const [selected, setSelected] = useState(0);
+  const choices = prompt?.type === "enum" ? prompt.values : undefined;
   useEffect(() => () => { value.current = ""; }, []);
   useInput((input, key) => {
     if (!prompt) return;
     if (key.escape || key.ctrl && input === "c") { value.current = ""; port.answer(prompt.id, null); return; }
+    if (choices) {
+      if (key.upArrow || key.downArrow) {
+        cursor.current = (cursor.current + (key.upArrow ? -1 : 1) + choices.length) % choices.length;
+        setSelected(cursor.current);
+      }
+      if (key.return) port.answer(prompt.id, choices[cursor.current]!);
+      return;
+    }
     if (key.return) { const answer = value.current; value.current = ""; port.answer(prompt.id, answer); return; }
     if (key.backspace || key.delete) { value.current = [...value.current].slice(0, -1).join(""); return; }
     if (!key.ctrl && !key.meta && !key.upArrow && !key.downArrow && !key.leftArrow && !key.rightArrow && !key.tab) {
-      const clean = input.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
-      value.current = (value.current + clean).slice(0, 2000);
+      if (!prompt.type) {
+        const clean = input.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+        value.current = (value.current + clean).slice(0, 2000);
+      } else {
+        // Keep invalid pastes invalid until submission, never confirm a clipped prefix.
+        const next = value.current + input;
+        value.current = next.length > 2000 || /\p{Cc}/u.test(next) ? "\0" : next;
+      }
     }
   });
-  return <Box flexDirection="column" borderStyle="round"><Text>Private scenario parameter: {prompt?.name}</Text><Text>Input is hidden. Enter confirms; Esc cancels. No saved defaults or history.</Text></Box>;
+  const first = Math.max(0, selected - 2);
+  return <Box flexDirection="column" borderStyle="round">
+    <Text>Private scenario parameter: {prompt?.name}</Text>
+    {prompt && <Text>{constraints(prompt)}</Text>}
+    {prompt?.invalid && <Text>Invalid value. Check the format and try again.</Text>}
+    {choices ? choices.slice(first, first + 5).map((option, i) =>
+      <Text key={first + i} inverse={first + i === selected}>
+        {first + i === selected ? "> " : "  "}{first + i + 1}/{choices.length} {JSON.stringify(option)}
+      </Text>) : <Text>Input is hidden. Spaces are preserved.</Text>}
+    <Text>Enter confirms. Esc cancels. No saved defaults or history.</Text>
+  </Box>;
 }

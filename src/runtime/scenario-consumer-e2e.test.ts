@@ -186,3 +186,107 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
     }
   }, 30000);
 }
+
+it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live typed parameters round %i", async round => {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario typed città ")));
+  const state = join(root, "state"), project = join(root, "project space", "nested");
+  mkdirSync(state); mkdirSync(project, { recursive: true });
+  const config = structuredClone(USER_CONFIG_DEFAULTS);
+  config.browser.scenarios.enabled = true;
+  config.browser.headless = true;
+  config.browser.allowedDomains = ["127.0.0.1"];
+  config.agent.nameSessions = false;
+  config.tracing.trace.enabled = true;
+  writeFileSync(join(state, "config.json"), JSON.stringify(config));
+  vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state);
+  vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars"));
+  resetConfigCache();
+  let hits = 0;
+  const server = createServer((_req, res) => {
+    hits++;
+    res.setHeader("Content-Type", "text/html");
+    res.end('<link rel="icon" href="data:,"><label>Quantity<input></label><label>Unit<input></label>');
+  });
+  const backend = new PlaywrightBackend({ userDataDir: join(root, "agent-browser"), channel: "chrome", headless: true,
+    executablePath: process.env.ATOMIC_AGENT_TEST_CHROME_PATH, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
+  const create = backend.createScenarioReplaySession.bind(backend);
+  const fields: string[] = [];
+  const sessions = vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => {
+    const session = await create(signal);
+    const type = session.type.bind(session);
+    vi.spyOn(session, "type").mockImplementation(async input => {
+      const result = await type(input);
+      const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
+      fields.push(await context.pages()[0]!.getByRole("textbox").nth(fields.length).inputValue());
+      return result;
+    });
+    return session;
+  });
+  let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined;
+  const sinks: unknown[] = [];
+  try {
+    await new Promise<void>((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/";
+    runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1,
+      overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference"); } },
+      handlers: { onAgentEvent: e => sinks.push(e), logSinks: [e => { sinks.push(e); }], traceSinks: [e => { sinks.push(e); }],
+        onApprovalRequest: request => {
+          sinks.push(approvalRequestPayload(request, runtime!.approvals));
+          runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true });
+        } } });
+    const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
+    const invalid = "Invalid_Sentinel_3208", secret = "00000000000000731";
+    let bad = "qty", attempts = 0;
+    const ui = { present: (text: string) => sinks.push(text), requestParameter: async (p: { name: string }) => {
+      sinks.push(p);
+      if (bad === p.name) { attempts++; return invalid; }
+      return p.name === "qty" ? secret : "kg";
+    } };
+    const command = (text: string) => active.runScenario!(session, text, ui, signal);
+    const params = [{ name: "qty", type: "integer", min: 1, max: 999, secret: true },
+      { name: "unit", type: "enum", values: ["pz", "kg"], secret: false }];
+    const steps = [{ kind: "navigate", url }, { kind: "type", param: "qty", target: { role: "textbox", name: "Quantity" } },
+      { kind: "type", param: "unit", target: { role: "textbox", name: "Unit" } }];
+    writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-16T00:00:00.000Z", params, steps }));
+    const saved = await command("save test.json");
+    expect(saved.ok).toBe(true);
+    expect((await command("trust ordinary")).ok).toBe(true);
+    for (bad of ["qty", "unit"]) {
+      attempts = 0;
+      const refused = await command("replay ordinary");
+      sinks.push(refused);
+      expect(refused.ok).toBe(false);
+      expect(refused.text).toContain("three attempts");
+      expect(attempts).toBe(3);
+      expect(hits).toBe(0);
+      expect(sessions).not.toHaveBeenCalled();
+    }
+    bad = "";
+    const result = await command("replay ordinary");
+    expect(result.ok, result.text).toBe(true);
+    expect(hits).toBe(1);
+    expect(fields).toEqual([secret, "kg"]);
+    const exported = await command('export ordinary "copy.json"');
+    expect(exported.ok).toBe(true);
+    const imported = await command("save copy.json");
+    expect(imported.ok).toBe(true);
+    const hash = saved.text.match(/[0-9a-f]{64}/)![0];
+    expect(exported.text).toContain(hash);
+    expect(imported.text).toContain(hash);
+    expect((await command("list")).text).toContain("not trusted");
+    expect(active.sessionStore.load(session.id)).toBeNull();
+    for (const value of [invalid, secret]) {
+      expect(JSON.stringify({ sinks, result, exported, imported })).not.toContain(value);
+      for (const file of [...allFiles(state), join(project, "copy.json")])
+        expect(readFileSync(file).includes(Buffer.from(value)), file).toBe(false);
+    }
+    console.info("TYPED_ROUND", round, hits, attempts, hash);
+  } finally {
+    await runtime?.shutdown();
+    await backend.shutdown();
+    vi.unstubAllEnvs(); resetConfigCache();
+    server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}, 30000);

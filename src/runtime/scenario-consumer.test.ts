@@ -131,3 +131,15 @@ it("shows the check in replay preflight and the numbered outcome", async () => {
     '\nSites: \nContent trust does not approve subsequent actions.');
   expect(result.text).toContain("passo 1: verifica superata");
 });
+
+it("keeps known credentials out of enum choices while delivering normal constraints", async () => {
+  const consumer = createScenarioConsumer(deps);
+  const input = ui();
+  await consumer.execute("replay ordinary", ctx, input);
+  const { requestParameter } = factories.replay.mock.calls[0]![0];
+  const p = { name: "unit", secret: false, type: "enum", values: ["pz", "kg"] };
+  expect(() => requestParameter({ ...p, values: ["SECRET_SENTINEL"] }, ctx.signal)).toThrow();
+  expect(input.requestParameter).not.toHaveBeenCalled();
+  await requestParameter(p, ctx.signal);
+  expect(input.requestParameter).toHaveBeenCalledWith(p, ctx.signal);
+});

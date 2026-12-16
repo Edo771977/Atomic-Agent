@@ -9,7 +9,7 @@ For the merged state, switches, approvals and platform limits of LSP, Linux acce
 
 Local media-text is a [human-only opt-in terminal command](local-opt-in-tools.md#trascrivere-un-file-audio). It transcribes audio and reads static PNG/JPEG text with installed Tesseract and local ita/eng data by default. For images, `/media-text --lang fra+eng "project notes.png"` selects up to three installed languages for one request. The command rejects deceptive media names and supports multipart language codes and a validated external TESSDATA_PREFIX after consent. OCR requires one file approval and has no download or provider path. The masked text starts in the open terminal chat. With `/media-text attach`, the person can include it as untrusted text in their next ordinary user message.
 
-The opt-in `/scenario export` command writes one canonical definition to a new project JSON file. Importing it with `/scenario save` requires fresh trust before replay.
+The opt-in `/scenario export` command writes one canonical definition to a new project JSON file. Importing it with `/scenario save` requires fresh trust before replay. Optional text, integer, decimal, code and enum constraints travel with the definition. The private TUI asks for typed input before any page action. Older agents reject typed definitions.
 
 Browser scenario replay now has a human-only [opt-in TUI consumer](local-opt-in-tools.md#browser-scenarios-in-the-tui), disabled by default. It reuses the owning session's turn lock, scope, egress, taint, cancellation and approvals; content trust never replaces browser approval. Private parameters have no saved defaults or history. Model tools, sidecar endpoints, recorder and screen steps remain absent from this consumer.
 
