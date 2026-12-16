@@ -15,7 +15,7 @@ La [#620](https://github.com/Edo771977/Atomic-Agent/pull/620) fissa playwright-c
 
 **Eseguito** il canarino finale 20/20 su Windows e 20/20 su Linux con `ATAG_VERIFY_REQUIRE_BROWSER=1`. Usa il rilevamento di verify. Senza la variabile il test è escluso esplicitamente, con 0 può saltare se il browser manca, con 1 è obbligatorio. Verifica ID, proprietà di navigazione e casella selezionata prima sulla sola pagina e poi con un iframe tra localhost e 127.0.0.1. Chiude browser e server in finally. La prova dell’isolamento del renderer è separata. **Simulata** l’assenza del browser su Linux con percorsi inesistenti. Con 0 un salto esplicito, con 1 un errore. **Eseguita** anche la selezione locale del job, 14 prove browser verdi.
 
-**Non ancora verificato** l’esito GitHub del canarino. Il job obbligatorio della #620 sta eseguendo [Run tests](https://github.com/Edo771977/Atomic-Agent/actions/runs/49802439423/job/153437851045#step:15:1).
+**Eseguito in CI GitHub** sulla #620, [job test (default install)](https://github.com/Edo771977/Atomic-Agent/actions/runs/49802439423/job/153437851045) concluso con successo. Il passo 15 [Run tests](https://github.com/Edo771977/Atomic-Agent/actions/runs/49802439423/job/153437851045#step:15:1) registra scenario-browser-link.test.ts in 1345 ms. Il passo 16 [Report real browser test results](https://github.com/Edo771977/Atomic-Agent/actions/runs/49802439423/job/153437851045#step:16:1) elenca come superato il controllo della casella con e senza iframe cross-site e conferma 14/14 prove browser superate, zero saltate.
 
 **Eseguiti** su Windows con il codice di main dopo la correzione del timeout, `ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1`, selezione `live check oopif` in scenario-consumer-e2e. Assensi simulati. Risultati per 20 giri, tempi in millisecondi ai ranghi 10 e 19 inclusa la chiusura.
 
@@ -32,7 +32,7 @@ La [#621](https://github.com/Edo771977/Atomic-Agent/pull/621) mantiene il comand
 
 Gli interi sono sicuri, con estremi inclusivi. Per decimal serve separator punto o virgola, con al massimo sei cifre frazionarie. Spazi e zeri iniziali rimangono nei valori ammessi. Le lunghezze seguono il limite esistente in unità UTF-16. Text ed enum accettano lettere accentate. Code richiede un alfabeto ASCII chiuso e rifiuta le lettere accentate senza convertirle. La TUI mostra una lista scorrevole per enum. Le opzioni sono pubbliche nella definizione, nella verifica di fiducia e nell’export, perciò un enum segreto è vietato. Le versioni precedenti rifiutano una definizione con type nei parametri perché il loro schema chiuso ammette solo name e secret.
 
-**Simulate** prima del codice su main 43 rosse e 136 verdi nei test scenario-contract, scenario-export, scenario-replay-consumer e scenario-private-input. Sul ramo 179/179 verdi prima delle prove aggiuntive. Coperti i cinque tipi, i confini, le combinazioni errate, i campi sconosciuti, gli usi fuori da type, l’elenco, la correzione al terzo tentativo, Esc, il nuovo consenso dopo save e la conservazione dei valori per singola occorrenza. I test della TUI e del replay controllano che i sentinel segreto e non valido restino fuori da cronologia, eventi, proiezioni di approvazione, payload del sidecar e risultati. Restano attive le approvazioni vive, incluso browser_secret. Un valore ordinario valido può comparire nella pagina e nelle anteprime come in precedenza.
+**Simulate** prima del codice su main 43 rosse e 136 verdi nei test scenario-contract, scenario-export, scenario-replay-consumer e scenario-private-input. Sul ramo 179/179 verdi prima delle prove aggiuntive. Con i cinque file di test finali, incluso scenario-consumer, ripetuto il confronto. Su main 46 rosse e 169 verdi, sul ramo 215/215 verdi. Coperti i cinque tipi, i confini, le combinazioni errate, i campi sconosciuti, gli usi fuori da type, l’elenco, la correzione al terzo tentativo, Esc, il nuovo consenso dopo save e la conservazione dei valori per singola occorrenza. I test della TUI e del replay controllano che i sentinel segreto e non valido restino fuori da cronologia, eventi, proiezioni di approvazione, payload del sidecar e risultati. Restano attive le approvazioni vive, incluso browser_secret. Un valore ordinario valido può comparire nella pagina e nelle anteprime come in precedenza.
 
 **Simulate** otto mutazioni singole in una copia Linux, tutte rilevate. Limite minimo esclusivo, sette decimali, enum segreto ammesso, appartenenza enum ignorata, alfabeto ignorato, quarto tentativo ammesso, validazione aggirata e raccolta preventiva rimossa. Rispettivamente 1, 1, 1, 2, 4, 1, 2 e 4 test rossi.
 
@@ -51,7 +51,7 @@ Gli interi sono sicuri, con estremi inclusivi. Per decimal serve separator punto
 | Windows | 20/20 | 20/20 | 20/20 | 20/20 |
 | Linux Debian in Docker | 20/20 | 20/20 | 20/20 | 20/20 |
 
-Per ogni rifiuto tre tentativi e zero sessioni browser o richieste HTTP. Per ogni successo una richiesta, intero segreto con zeri iniziali e unità kg letti dai due campi reali. Digest uguale tra salvataggio, export e nuovo save nello stesso giro. La porta dinamica cambia il digest fra giri. Fiducia azzerata e nessun sentinel nei risultati, nelle tracce, negli eventi, nei log raccolti, nell’archivio o nel file esportato. **Eseguiti** anche 20/20 giri tipizzati sull’albero congiunto Linux. **Non eseguite** prove manuali della TUI o prove native su macOS.
+Per ogni rifiuto tre tentativi e zero sessioni browser o richieste HTTP. Per ogni successo una richiesta, intero segreto con zeri iniziali e unità kg letti dai due campi reali. Digest uguale tra salvataggio, export e nuovo save nello stesso giro. La porta dinamica cambia il digest fra giri. Fiducia azzerata e nessun sentinel nei risultati, nelle tracce, negli eventi, nei log raccolti, nell’archivio o nel file esportato. **Eseguiti** anche 20/20 giri tipizzati sull’albero congiunto Linux. **Eseguito** il controllo processi nel contenitore Linux dopo le serie. Il primo contenitore con sleep come PID 1 aveva 378 processi chromium e 212 chrome_crashpad già terminati in stato Z, nessuno attivo. Ripetuti in un contenitore con `docker --init` sullo stesso albero congiunto 20/20 canarini e 20/20 replay tipizzati. Nessuna voce Chromium o Crashpad residua dopo ciascuna serie. Rimossi entrambi i contenitori di prova. **Non eseguite** prove manuali della TUI o prove native su macOS.
 
 ## C. Upstream
 
@@ -69,10 +69,11 @@ Per ogni rifiuto tre tentativi e zero sessioni browser o richieste HTTP. Per ogn
 
 **Eseguiti** lint, imports:check, typecheck:tests e docs:check per tutti e tre i rami. Nessun errore nuovo sulle 659 diagnostiche censite. Il primo typecheck del canarino segnalava la configurazione incompleta della fixture, corretta prima del push. **Eseguiti** il controllo UTF-8, la verifica del delta del ledger e `git merge-tree --write-tree` fra ogni coppia e per ciascun ramo con main. Nessun conflitto. Le tre PR sono indipendenti.
 
-**Eseguita** la lettura delle PR aperte alle 14:17:05, ora di Roma, prima di pubblicare il rapporto. Stato provvisorio in attesa del job del canarino.
+**Eseguita** la lettura delle PR aperte alle 14:26:49 del 16 dicembre, ora di Roma, dopo il push dei tre rami. W10.2 usa la mediana di tre misure ed è ancora in corso. Il push di questa fotografia riavvia i controlli sulla #622, aperta inizialmente in bozza per attendere il canarino.
 
-| Ordine | PR e livello | Head | CI GitHub |
+| Ordine | PR e livello | Head osservato | CI GitHub |
 |---|---|---|---|
-| 1 | [#620](https://github.com/Edo771977/Atomic-Agent/pull/620) [sicurezza] | `e8b840790a` | 13 SUCCESS, 11 IN_PROGRESS |
+| 1 | [#620](https://github.com/Edo771977/Atomic-Agent/pull/620) [sicurezza] | `e8b840790a` | 18 SUCCESS, 6 IN_PROGRESS |
 | 2 | [#621](https://github.com/Edo771977/Atomic-Agent/pull/621) [sicurezza] | `cabcd59d76` | 12 SUCCESS, 11 IN_PROGRESS |
+| 3 | [#622](https://github.com/Edo771977/Atomic-Agent/pull/622) [doc/test] | `b3619aeed7` | 5 SUCCESS, 11 IN_PROGRESS |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab053911` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
