@@ -80,18 +80,19 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const mode of ["true", "false", "iframe", "duplicate", "cross"]) {
-  const duplicate = mode === "duplicate" || mode === "cross";
-  const iframe = mode === "iframe" || duplicate, positive = mode !== "false" && !duplicate;
+for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate"]) {
+  const isolated = mode.startsWith("oopif");
+  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate";
+  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && !duplicate;
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
     let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
     const box = '<label><input type="checkbox">Salvato</label>';
-    const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(box); });
+    const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(duplicate ? box : "<button>Widget</button>"); });
     let widget = "/widget", oopif: boolean | undefined;
-    if (mode === "cross") {
+    if (isolated || mode === "cross") {
       await new Promise<void>(resolve => other.listen(0, "127.0.0.1", resolve));
       widget = "http://127.0.0.1:" + (other.address() as { port: number }).port + widget;
     }
@@ -105,9 +106,9 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross"]) {
         '>Salvato</label>' + (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
     });
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-    const url = "http://127.0.0.1:" + (server.address() as { port: number }).port + "/";
+    const url = (isolated ? "http://localhost:" : "http://127.0.0.1:") + (server.address() as { port: number }).port + "/";
     const config = structuredClone(USER_CONFIG_DEFAULTS);
-    config.browser.scenarios.enabled = true; config.browser.headless = true; config.browser.allowedDomains = ["127.0.0.1"];
+    config.browser.scenarios.enabled = true; config.browser.headless = true; config.browser.allowedDomains = isolated ? ["localhost", "127.0.0.1"] : ["127.0.0.1"];
     config.agent.nameSessions = false; config.tracing.trace.enabled = true;
     writeFileSync(join(state, "config.json"), JSON.stringify(config));
     vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state); vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars")); resetConfigCache();
@@ -122,7 +123,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross"]) {
       vi.spyOn(session, "click").mockImplementation(async input => {
         clicks++;
         const result = await click(input);
-        if (duplicate) {
+        if (isolated || duplicate) {
           const page = context.pages()[0]!;
           expect(page.frames()).toHaveLength(2);
           const probe = await context.newCDPSession(page);
@@ -158,9 +159,10 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross"]) {
       expect((await command("save test.json")).ok).toBe(true);
       expect((await command("trust ordinary")).ok).toBe(true);
       const result = await command("replay ordinary");
+      if (isolated || duplicate) console.info("FRAME_RESULT", mode, round, { oopif, ok: result.ok });
+      if (isolated) expect(oopif).toBe(true);
       if (duplicate) {
-        console.info("FRAME_RESULT", mode, round, { oopif, outcome: result.text });
-        expect(result.text).toContain(oopif ? "non verificabile" : "mancante o ambiguo");
+        expect(result.text).toContain("mancante o ambiguo");
       } else expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
       expect(result.ok).toBe(positive); expect(closed).toBe(true);
       expect(clicks).toBe(1); expect(pageClicks).toBe(1); expect(firstTitle).toBe("1");

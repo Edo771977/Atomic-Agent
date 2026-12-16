@@ -81,8 +81,13 @@ the wait the agent checks again without repeating the action. A missing
 target can appear before the deadline. Ambiguity stops replay immediately.
 The control must be in the main frame and unique across the page, including
 iframes. The agent checks at most 32 frames, counting the main frame.
-An incomplete frame tree (including a hidden cross-process frame), a new
-document or a change of origin, path or query requires human review.
+A cross-site iframe can run in a separate process. The agent reads its
+accessibility tree separately to rule out a second match. A match in both
+the main page and an iframe is ambiguous. If a frame is still loading,
+cannot be identified or read by the deadline, or the limit is exceeded,
+the check is unverifiable. Ask the human to review the page because
+uniqueness could not be established. A new document or a change of origin,
+path or query also requires human review.
 A fragment-only change in the same document is allowed. If a check fails or cannot be verified after a click, type or act
 step, the terminal warns that an action may already be partially complete.
 Review the live page before trying again.
@@ -95,7 +100,13 @@ It needs no browser or network. Literal text in a type step goes into the file
 in cleartext and triggers a warning. Review it before sharing. A known credential
 or private state path requires review. Use a relative .json path. Internal links,
 spaces and accents are fine. Protected paths, links outside the project, Windows
-aliases and deceptive names are refused. Existing files are never replaced.
+short aliases (on Windows) and deceptive names are refused. Ordinary names
+such as flow~1.json are allowed. Existing files are never replaced.
+The preview always appears before the write gate. If your approval level
+automatically permits new project files, export can finish without a prompt.
+If someone swaps the parent folder between the last check and exclusive
+creation, an empty file can appear outside the project. The identity check
+reports an error before writing the definition. No automatic deletion follows.
 If verification fails, inspect the destination with the human before retrying.
 
 Parameters have no saved defaults. Each use opens a private TUI screen whose

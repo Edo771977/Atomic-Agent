@@ -32,7 +32,7 @@ function components(path: string) {
   for (const part of parts) {
     if (part === "." || part === "..") continue;
     if (/[<>:"|?*\\]|[. ]$/u.test(part) || /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(part) ||
-      /^[^ .]{1,6}~\d+(?:\.[^.]{0,4})?$/i.test(part)) refuse("Choose an ordinary name without Windows aliases or reserved characters.");
+      (process.platform === "win32" && /^(?=[^.]{1,8}(?:\.|$))[^ .]+~\d+(?:\.[^ .]{1,3})?$/u.test(part))) refuse("Choose an ordinary name without Windows aliases or reserved characters.");
   }
   return parts;
 }
@@ -89,7 +89,7 @@ export async function exportScenario(entry: { scenario: Readonly<ScenarioContrac
     };
     if (scenarioDigest(scenario) !== hash || sensitive(scenario)) refuse("Review private data or changed content before exporting.");
     const warnings = scenario.steps.flatMap((step, index) => step.kind === "type" && step.text !== undefined
-      ? [String(index + 1) + ". questo passo contiene testo in chiaro che verrà scritto nel file"] : []);
+      ? [String(index + 1) + ". This step contains plain text that will be written to the file."] : []);
     const preview = [scenario.name + " · " + hash, path, target, ...warnings, data].join("\n");
     if (deps.maskOutput(preview) !== preview || deceptiveMediaName(target)) refuse("Review the private or ambiguous preview.");
     active();
