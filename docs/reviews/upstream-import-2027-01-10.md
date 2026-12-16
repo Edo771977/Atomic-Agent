@@ -66,10 +66,10 @@ Nel [bilancio aggiornato](../plans/phase-balance-2026-12-16.md) il candidato 2 �
 
 **Eseguiti** su entrambi i rami lint, imports:check, typecheck:tests e docs:check. Il primo controllo dei tipi A ha rilevato una dichiarazione Buffer troppo ampia nella fixture, corretta. Nessun errore nuovo sulle 659 diagnostiche censite. Il primo docs:check del rapporto ha segnalato il ledger ancora da scrivere. **Eseguiti** controllo UTF-8, confronto del ledger e `git merge-tree --write-tree` fra le PR e con main senza conflitti. Nessun ramo di prova. **Non eseguita** la suite integrale locale. Nessuna modifica alle prove instabili, alle soglie o ai timeout.
 
-**Eseguita** la lettura delle PR aperte alle 18:43:39 di Roma prima del push del rapporto. Nessun “Premature close” nei log disponibili dei tre job bubblewrap della #626, incluso [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49861987529/job/153649014564), e del job senza canvas. **Non eseguita** la verifica dei log non ancora disponibili. W10.2 usa la mediana di tre misure.
+**Eseguita** la lettura delle PR aperte alle 18:45:47 di Roma dopo i due push. Il commit che registra questa fotografia riavvia la CI della #627. Nessun “Premature close” nei log disponibili dei tre job bubblewrap della #626, incluso [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49861987529/job/153649014564), e del job senza canvas. **Non eseguita** la verifica dei log non ancora disponibili. W10.2 usa la mediana di tre misure.
 
 | Ordine | PR e livello | Head osservato | CI GitHub |
 |---|---|---|---|
-| 1 | [#626](https://github.com/Edo771977/Atomic-Agent/pull/626) [sicurezza] | `45908c5876` | 9 SUCCESS, 12 IN_PROGRESS |
-| 2 | Rapporto della notte 37 [doc/test] | in preparazione | **Non eseguita** a questa rilevazione |
+| 1 | [#626](https://github.com/Edo771977/Atomic-Agent/pull/626) [sicurezza] | `45908c5876` | 10 SUCCESS, 11 IN_PROGRESS |
+| 2 | [#627](https://github.com/Edo771977/Atomic-Agent/pull/627) [doc/test] | `23b6de8344` | 21 IN_PROGRESS |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab053911` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
