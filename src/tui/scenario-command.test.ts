@@ -4,7 +4,7 @@ import * as configs from "../config/index.js";
 import { dispatchSlashCommand } from "./commands/slash-command-handler.js";
 import { createScenarioPrivateInput } from "./scenario-private-input.js";
 afterEach(() => vi.restoreAllMocks());
-it.each(["list", "save file with spaces città.json", "trust ordinary", "replay ordinary"])("routes /scenario %s only to the human callback", command => {
+it.each(["list", 'export ordinary "sub/flow città.json"', "save file with spaces città.json", "trust ordinary", "replay ordinary"])("routes /scenario %s only to the human callback", command => {
   vi.spyOn(configs, "getConfig").mockReturnValue({ browser: { scenarios: { enabled: true } } } as configs.AtomicAgentConfig);
   const result = dispatchSlashCommand(`/scenario ${command}`);
   expect(result).toHaveProperty("scenarioCommand", command);

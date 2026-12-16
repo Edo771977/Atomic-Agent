@@ -1088,7 +1088,7 @@ export const MENU: readonly MenuNode[] = [
 
 const SCENARIO_MENU: MenuNode = {
     kind: "action", id: "session.scenario", label: "Saved browser scenarios…", group: "session",
-    slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | trust <name> | replay <name>", rank: 46.27 },
+    slash: { name: "scenario", description: "opt-in browser scenario list | save <project-file.json> | export <name> \"<path>.json\" | trust <name> | replay <name>", rank: 46.27 },
   };
 const MEDIA_TEXT_MENU: MenuNode = {
   kind: "action", id: "session.media-text", label: "Transcribe audio or read image text…", group: "session",

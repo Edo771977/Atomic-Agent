@@ -1,4 +1,5 @@
 /** Human-only scenario operations. No model tool, trace or persistent parameter sink. */
+import { exportScenario } from "./scenario-export.js";
 import { withExplicitBrowserApprovals } from "../approval/explicit-browser-approval.js";
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
@@ -23,7 +24,7 @@ export interface ScenarioConsumerDependencies extends ScenarioStoreDependencies 
   knownSecrets?: ScenarioReplayDependencies["knownSecrets"];
 }
 export interface ScenarioPresentation {
-  /** Receives only a masked preflight summary, never a parameter answer. */
+  /** Receives a masked preflight summary or the exact admitted export, never a parameter answer. */
   present(text: string): void;
   requestParameter: ScenarioReplayDependencies["requestParameter"];
 }
@@ -44,7 +45,9 @@ const inside = (root: string, file: string) => isInside(key(root), key(file));
 const refusal = () => Error("Choose an ordinary scenario JSON file inside this project; ask the human to review the file and retry.");
 const same = (a: Awaited<ReturnType<typeof stat>>, b: Awaited<ReturnType<typeof stat>>) => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
 const stat = (path: string) => lstat(path, { bigint: true });
-function parseCommand(raw: string): { verb: "list" | "save" | "trust" | "replay"; value: string } | null {
+function parseCommand(raw: string): { verb: "list" | "save" | "trust" | "replay"; value: string } | { verb: "export"; value: string; path: string } | null {
+  const output = /^export +([a-z0-9][a-z0-9_-]{0,63}) +"([^"]+)"$/u.exec(raw);
+  if (output) return { verb: "export", value: output[1]!, path: output[2]! };
   if (raw === "list") return { verb: "list", value: "" };
   const match = /^(save|trust|replay)\s+([^\0\r\n]+)$/.exec(raw.trim());
   if (!match) return null;
@@ -117,7 +120,7 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
       try {
         active(ctx);
         const command = parseCommand(raw);
-        if (!command) return { ok: false, text: "Usage: /scenario list | save <project-file.json> | trust <name> | replay <name>" };
+        if (!command) return { ok: false, text: "Usage: /scenario list | save <project-file.json> | export <name> \"<path>.json\" | trust <name> | replay <name>" };
         let owned = stores.get(ctx.sessionId);
         if (!owned || owned.birth !== sessionBirth) { owned = { birth: sessionBirth, store: createScenarioStore(deps) }; stores.set(ctx.sessionId, owned); }
         const store = owned.store;
@@ -140,6 +143,9 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           }
           const entry = await store!.get(command.value, ctx);
           browserOnly(entry.scenario);
+          if (command.verb === "export") {
+            return exportScenario(entry, command.path, ctx, deps, ui, () => active(ctx));
+          }
           if (command.verb === "trust") {
             await store!.trust(command.value, ctx);
             return { ok: true, text: deps.maskOutput(`Trusted ${command.value} · ${entry.hash} for this session. Every action still needs its live browser approval.`) };

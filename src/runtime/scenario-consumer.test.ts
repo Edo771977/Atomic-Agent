@@ -31,7 +31,7 @@ beforeEach(() => {
     dispatchGuard: vi.fn(() => null), onDispatch: vi.fn(), onUntrustedOutput: vi.fn(), maskOutput: value => value.replaceAll("SECRET_SENTINEL", "[redacted]") };
 });
 const ui = () => ({ present, requestParameter: vi.fn(async () => null) });
-it.each(["list", "save flow.json", "trust ordinary", "replay ordinary", "bad"])("disabled %s has zero access and an activation message (default/main parity)", async command => {
+it.each(["list", 'export ordinary "new.json"', "save flow.json", "trust ordinary", "replay ordinary", "bad"])("disabled %s has zero access and an activation message (default/main parity)", async command => {
   deps.enabled = () => false; const result = await createScenarioConsumer(deps).execute(command, ctx, ui());
   expect(result.text).toContain("browser.scenarios.enabled");
   expect(factories.store).not.toHaveBeenCalled(); expect(factories.replay).not.toHaveBeenCalled();

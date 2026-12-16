@@ -6,7 +6,7 @@ Owner: src/tools/browser/
 ## Human scenario consumer
 
 `browser.scenarios.enabled` defaults to false. The human TUI commands
-`/scenario list|save|trust|replay` compose [scenario-consumer.ts](../../runtime/scenario-consumer.ts)
+`/scenario list|save|export|trust|replay` compose [scenario-consumer.ts](../../runtime/scenario-consumer.ts)
 through bootstrap's runtime tool composition and the existing per-session
 TurnController. There is no model-callable tool, prompt descriptor or new sidecar
 endpoint. Disabled commands do not inspect a session/store or start the browser.
@@ -20,6 +20,14 @@ links escaping it refuse. `store.save` owns the write decision, and `forgetTrust
 removes the imported name's previous session/content decision even for identical
 content. Trust previews show the canonical digest and steps through central
 masking. Store privacy checks receive the actual session context.
+
+The [export command](../../runtime/scenario-export.ts) shows the destination,
+name, digest and canonical v1 JSON before the filesystem write gate. Literal
+type steps get a cleartext warning. No browser, parameter prompt or network is
+needed. The parent must exist inside the project. Internal links are allowed.
+The writer rechecks identity after approval, creates exclusively, reopens and
+compares file ID and bytes. A mismatch requires human review and never triggers
+automatic deletion. Only the definition travels. Import with save needs fresh trust.
 
 The private replay registry receives the runtime's real read check, egress guard,
 read-taint dispatch callback, untrusted-output callback, approval gate, live
