@@ -12,13 +12,75 @@ export type ScenarioStep = StepInfo & (
   { kind: "click"; target: ScenarioTarget; button?: "left" | "right" | "middle"; modifiers?: ("Alt" | "Control" | "Meta" | "Shift")[] } |
   { kind: "type"; target: ScenarioTarget; text?: string; param?: string; pressEnter?: boolean; clearFirst?: boolean } |
   { kind: "act"; action: ScenarioAction; target?: ScenarioTarget });
-export interface ScenarioContract { version: 1; name: string; createdAt: string; params: { name: string; secret: boolean }[]; steps: ScenarioStep[] }
+export interface ScenarioContract { version: 1; name: string; createdAt: string; params: ScenarioParameter[]; steps: ScenarioStep[] }
+const alphabets = {
+  digits: /^[0-9]+$/, alpha: /^[A-Za-z]+$/, alnum: /^[A-Za-z0-9]+$/, "alnum-dash": /^[A-Za-z0-9-]+$/,
+};
+type Lengths = { minLength?: number; maxLength?: number };
+export type ScenarioParameter = { name: string; secret: boolean } & (
+  { type?: undefined } | ({ type: "text" } & Lengths) |
+  ({ type: "code"; charset: keyof typeof alphabets } & Lengths) |
+  { type: "integer"; min?: number; max?: number } |
+  { type: "decimal"; separator: "." | "," } |
+  { type: "enum"; secret: false; values: readonly string[] }
+);
+export class ScenarioParameterError extends Error {
+  constructor(reason: "cancelled" | "invalid") {
+    super(reason === "cancelled" ? "Scenario input cancelled." :
+      "Invalid parameter after three attempts. Ask the human to review the format.");
+  }
+}
+export type ScenarioParameterPrompt = Readonly<ScenarioParameter & { invalid?: boolean }>;
 type Row = Record<string, unknown>;
 const object = (v: unknown): Row | null => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Row : null;
 const keys = (v: Row, allowed: readonly string[]) => Object.keys(v).every(key => allowed.includes(key));
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max && !v.includes("\0");
 const optionalBool = (v: unknown) => v === undefined || typeof v === "boolean";
 const integer = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= max;
+function parameterFields(p: Row): boolean {
+  const only = (...fields: string[]) => keys(p, ["name", "secret", "type", ...fields]);
+  switch (p.type) {
+    case undefined: return only();
+    case "integer":
+      return only("min", "max") && (p.min === undefined || Number.isSafeInteger(p.min)) &&
+        (p.max === undefined || Number.isSafeInteger(p.max)) &&
+        (p.min === undefined || p.max === undefined || Number(p.min) <= Number(p.max));
+    case "decimal": return only("separator") && (p.separator === "." || p.separator === ",");
+    case "code":
+    case "text": {
+      const code = p.type === "code";
+      if (code && (typeof p.charset !== "string" || !Object.hasOwn(alphabets, p.charset))) return false;
+      return only("minLength", "maxLength", ...(code ? ["charset"] : [])) &&
+        (p.minLength === undefined || integer(p.minLength, 2000)) &&
+        (p.maxLength === undefined || integer(p.maxLength, 2000)) &&
+        Math.max(code ? 1 : 0, Number(p.minLength ?? 0)) <= Number(p.maxLength ?? 2000);
+    }
+    case "enum":
+      return only("values") && p.secret === false && Array.isArray(p.values) &&
+        p.values.length > 0 && p.values.length <= 50 && new Set(p.values).size === p.values.length &&
+        p.values.every(v => text(v, 100) && v.length > 0 && !/[\p{Cc}\p{Cs}]/u.test(v));
+    default: return false;
+  }
+}
+
+/** Check the exact input. Conversion is only for comparing integer bounds. */
+export function acceptsScenarioValue(p: ScenarioParameter, value: unknown): value is string {
+  if (!text(value, 2000)) return false;
+  switch (p.type) {
+    case undefined: return true;
+    case "integer": {
+      const n = Number(value);
+      return /^-?[0-9]+$/.test(value) && Number.isSafeInteger(n) &&
+        (p.min === undefined || n >= p.min) && (p.max === undefined || n <= p.max);
+    }
+    case "decimal": return (p.separator === "." ? /^-?[0-9]+(?:\.[0-9]{1,6})?$/ : /^-?[0-9]+(?:,[0-9]{1,6})?$/).test(value);
+    case "code":
+    case "text": return value.length >= (p.minLength ?? 0) && value.length <= (p.maxLength ?? 2000) &&
+      (p.type === "text" || alphabets[p.charset].test(value));
+    case "enum": return p.values.includes(value);
+  }
+}
+
 function url(value: unknown): boolean {
   if (!text(value, 4096) || !value) return false;
   try { const u = new URL(value); return !u.username && !u.password && (["http:", "https:"].includes(u.protocol) || u.protocol === "file:" && (!u.host || u.host === "localhost") || u.href === "about:blank"); }
@@ -73,7 +135,7 @@ export function parseScenarioContract(raw: string): Readonly<ScenarioContract> |
   const params = new Set<string>();
   for (const value of v.params) {
     const p = object(value);
-    if (!p || !keys(p, ["name", "secret"]) || typeof p.name !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(p.name) || typeof p.secret !== "boolean" || params.has(p.name)) return null;
+    if (!p || !parameterFields(p) || typeof p.name !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(p.name) || typeof p.secret !== "boolean" || params.has(p.name)) return null;
     params.add(p.name);
   }
   if (!v.steps.every(s => step(s, params))) return null;

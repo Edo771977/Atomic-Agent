@@ -6,7 +6,7 @@ import { isAbsolute, resolve } from "node:path";
 import { isInside } from "../approval/fanout-scope.js";
 import { withApprovalPresentation } from "../approval/approval-presentation.js";
 import { readAdmittedFile } from "../tools/read-scope/read-admitted-file.js";
-import { parseScenarioContract, type ScenarioContract } from "../tools/browser/scenario-contract.js";
+import { parseScenarioContract, ScenarioParameterError, type ScenarioContract } from "../tools/browser/scenario-contract.js";
 import { createScenarioStore, type ScenarioStoreDependencies } from "../tools/browser/scenario-store.js";
 import { ScenarioCheckError } from "../tools/browser/scenario-check.js";
 import { createScenarioReplay, SCENARIO_REPLAY_LIMITS, type ScenarioReplayDependencies } from "../tools/browser/scenario-replay.js";
@@ -161,13 +161,17 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           const result = await withExplicitBrowserApprovals(() => createScenarioReplay({ store: store!, backend, policy, dangerous: deps.approval, checkRead: deps.checkRead,
             dispatchGuard: deps.dispatchGuard, onDispatch: deps.onDispatch, onUntrustedOutput: deps.onUntrustedOutput,
             ...(deps.knownSecrets ? { knownSecrets: deps.knownSecrets } : {}),
-            requestParameter: (parameter, signal) => ui.requestParameter({ name: deps.maskOutput(parameter.name), secret: parameter.secret }, signal),
+            requestParameter: (parameter, signal) => {
+              if (parameter.type === "enum" && parameter.values.some(value => deps.maskOutput(value) !== value)) throw refusal();
+              return ui.requestParameter({ ...parameter, name: deps.maskOutput(parameter.name) }, signal);
+            },
           }).run(command.value, ctx));
           return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n${result.checks?.map(line => line + "\n").join("") ?? ""}[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {
         // Replay errors can contain arbitrary page/parameter values. Never echo them.
-        if (replaying && error instanceof ScenarioCheckError) return { ok: false, text: error.message };
+        if (replaying && (error instanceof ScenarioCheckError || error instanceof ScenarioParameterError))
+          return { ok: false, text: error.message };
         const replayReason = ctx.signal.aborted || error instanceof Error && error.message === "Scenario replay cancelled or time limit exceeded."
           ? "Replay cancelled or its time limit expired." : "Replay stopped because the next step could not be verified or completed.";
         const message = replaying ? `${replayReason} An action may be partially complete. Ask the human to review the scenario and live page before trying again; no step was retried automatically.`

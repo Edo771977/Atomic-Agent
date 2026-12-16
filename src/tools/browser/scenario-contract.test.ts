@@ -1,5 +1,6 @@
+import { scenarioDigest } from "./scenario-store.js";
 import { expect, it } from "vitest";
-import { parseScenarioContract, SCENARIO_CAPABILITY } from "./scenario-contract.js";
+import { parseScenarioContract, acceptsScenarioValue, SCENARIO_CAPABILITY } from "./scenario-contract.js";
 const target = { role: "textbox", name: "Città" };
 const ordinary = { version: 1, name: "local_flow", createdAt: "2026-12-01T10:00:00.000Z", params: [{ name: "password", secret: true }], steps: [
   { kind: "navigate", url: "https://example.invalid/path" }, { kind: "search", query: "ordinary query", engine: "duckduckgo" },
@@ -62,4 +63,54 @@ it("adding check changes the canonical digest in memory", async () => {
   const original = parse(ordinary)!;
   const changed = parse({ ...ordinary, steps: [...ordinary.steps, check] })!;
   expect(scenarioDigest(original)).not.toBe(scenarioDigest(changed));
+});
+
+it("keeps the original digests without injecting a type", () => {
+  expect(scenarioDigest(parse(ordinary)!)).toBe("c8c66964e799c4d9559073d05c116f7995e3a62f6601347ae6128bceac220d54");
+  expect(scenarioDigest(parse({ ...ordinary, params: [], steps: [] })!)).toBe("b7b63d9b46f9605c164caf85ef39e9eddf8bd2d7452cc775f1e01c1bc1545299");
+});
+const typed = (fields: object) => parse({ ...ordinary, params: [{ name: "password", secret: true, ...fields }] });
+const choices = Array.from({ length: 50 }, (_, i) => String(i).padStart(100, "0"));
+it.each([
+  [{}, ["", " a "], ["\0"]],
+  [{ type: "integer", min: -2, max: 999 }, ["-2", "999", "007"], ["-3", "1000", " 1", "1.0", "1e2", ""]],
+  [{ type: "integer" }, ["9007199254740991"], ["9007199254740992"]],
+  [{ type: "decimal", separator: "," }, ["-1,123456", "0"], ["1,1234567", "1.1", "1e3", ",2", "1,"]],
+  [{ type: "decimal", separator: "." }, ["12.4"], ["1,4", "+", "2 "]],
+  [{ type: "text", minLength: 2, maxLength: 2000 }, ["è ", "a".repeat(2000)], ["è", "x".repeat(2001)]],
+  [{ type: "code", minLength: 3, maxLength: 4, charset: "alnum-dash" }, ["X-2", "Ab01"], ["é-2", "12", "12345", "a 1"]],
+  [{ type: "code", charset: "alpha" }, ["abc"], ["a1", "é"]],
+  [{ type: "code", charset: "digits" }, ["001"], ["0-1"]],
+  [{ type: "code", charset: "alnum" }, ["a1"], ["x-"]],
+  [{ type: "enum", secret: false, values: ["pz", "città"] }, ["pz", "città"], ["PZ", "pz "]],
+  [{ type: "enum", secret: false, values: choices }, [choices[49]!], ["extra"]],
+] as const)("validates parameter case %# without coercion", (fields, yes, no) => {
+  const definition = typed(fields);
+  expect(definition).not.toBeNull();
+  const p = definition!.params[0]!;
+  for (const value of yes) expect(acceptsScenarioValue(p, value)).toBe(true);
+  for (const value of no) expect(acceptsScenarioValue(p, value)).toBe(false);
+});
+it.each([
+  { type: "integer", min: 2, max: 1 }, { type: "integer", min: 1.5 }, { type: "integer", max: 2 ** 53 },
+  { type: "text", minLength: 4, maxLength: 3 }, { type: "code", charset: "digits", maxLength: 2001 },
+  { type: "decimal" }, { type: "decimal", separator: ":" }, { type: "text", charset: "digits" },
+  { type: "code", charset: "toString" }, { type: "code", charset: "alpha", regex: ".*" },
+  { type: "enum", values: ["secret"] }, { type: "date" }, { min: 1 },
+  ...[[], ["a", "a"], ["a\n"], ["\u0080"], [1], ["a".repeat(101)], [...choices, "x"]]
+    .map(values => ({ type: "enum", secret: false, values })),
+])("rejects inconsistent definition %# and accepts ordinary use", fields => {
+  expect(typed(fields)).toBeNull();
+  expect(typed({ type: "enum", secret: false, values: ["pz"] })).not.toBeNull();
+});
+it.each([
+  { kind: "navigate", url: "https://example.test", param: "password" },
+  { kind: "navigate", url: { param: "password" } },
+  { kind: "search", query: "city", param: "password" },
+  { kind: "click", target: { ...target, param: "password" } },
+  { kind: "act", target, action: { action: "hover", selector: { param: "password" } } },
+])("rejects parameter placement %# outside type", step => {
+  const params = [{ name: "password", type: "text", secret: true }];
+  expect(parse({ ...ordinary, params, steps: [step] })).toBeNull();
+  expect(parse({ ...ordinary, params })).not.toBeNull();
 });

@@ -98,7 +98,7 @@ Like the observation test, `browser-network-causality.test.ts` runs only with
 
 ## Inert scenario contracts
 
-The inert #1691 first slice, proposed together with #1680, is [scenario-contract.ts](scenario-contract.ts). It validates version-1 JSON data for navigation, search, click, type and bounded non-upload page actions, with role/name targets and declared parameters. Serialized input is at most 256 KiB, 200 steps and 100 parameters. Unknown fields, authority-shaped extras, stale refs, executable URL schemes, credential-bearing URLs, remote file hosts, uploads and script actions refuse. A parameter stores only its name and sensitivity flag, never a default secret value. Ordinary literal text remains data; only a future inspected-field classifier could decide whether it is sensitive. Page digests and URLs are informational and grant no authority. Parsed data is frozen.
+The inert #1691 first slice, proposed together with #1680, is [scenario-contract.ts](scenario-contract.ts). It validates version-1 JSON data for navigation, search, click, type and bounded non-upload page actions, with role/name targets and declared parameters. Serialized input is at most 256 KiB, 200 steps and 100 parameters. Unknown fields, authority-shaped extras, stale refs, executable URL schemes, credential-bearing URLs, remote file hosts, uploads and script actions refuse. A parameter stores its name, sensitivity flag and optional type with fixed constraints. Defaults and custom regular expressions are refused. Ordinary literal text remains data; only a future inspected-field classifier could decide whether it is sensitive. Page digests and URLs are informational and grant no authority. Parsed data is frozen.
 
 `SCENARIO_CAPABILITY` remains unavailable with record/replay/store all false. This slice performs no backend, permission, filesystem, network or platform operation and adds no catalog, recorder, store or replay consumer. It changes no existing browser or screen tool, approval level or prompt descriptor. Before any future replay, each individual step must pass the fork's current scope, credential, policy, egress, approval and landed-page guards; successful parsing never authorizes one.
 
@@ -322,7 +322,15 @@ Replay rechecks session/content trust before every call and after parameter inpu
 A disk edit requires new human approval. Targets use a freshly guarded ARIA read,
 an exact role/name and a unique ref; ambiguous targets refuse. Browser action gates
 retain their normal password/payment/commit approvals and same-turn denials.
-Parameters have no saved defaults and are requested at each use. Sensitive type
+Parameters have no saved defaults. Version 1 accepts optional text, integer,
+decimal, code and enum types. See the [limits and example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
+The closed contract preserves untyped definitions byte for byte in canonical
+form. Older readers reject typed definitions. Each typed occurrence is
+validated before browser creation. The three attempts share one input
+deadline. Only the exact answer reaches its type step. Untyped input
+stays at the point of use. Enum options are public definition data, so
+secret enums are refused. The TUI uses list selection and the replay
+independently checks membership. Sensitive type
 arguments enter the private registry as a marker; onDispatch, dispatchGuard,
 read-scope observers and any host history/trace of those calls receive that marker,
 never the value. Only the tool's internal run closure restores the real text.

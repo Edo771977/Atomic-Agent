@@ -139,3 +139,17 @@ it("trims only outside the export command", async () => {
   expect((await execute("   " + normal + "   ")).ok).toBe(true);
   expect(files.has(join(project, "sub", "riunione città.json"))).toBe(true);
 });
+
+
+it("keeps the legacy hash and round trips typed constraints without trust or answers", async () => {
+  expect(digest).toBe("a76649bf9100ac1880a7231b1f8fdde4d212d4c1f20379392a553cf7906bf1f1");
+  source.params = [{ name: "private", secret: true, type: "integer", min: 1, max: 999 },
+    { name: "unit", secret: false, type: "enum", values: ["pz", "kg"] }];
+  const hash = scenarioDigest(source);
+  expect((await execute(normal)).text).toContain(hash);
+  const bytes = files.get(join(project, "sub", "riunione città.json"))!.toString();
+  expect(JSON.parse(bytes)).toEqual(source);
+  expect((await execute('save "sub/riunione città.json"')).text).toContain(hash);
+  expect((await execute("list")).text).toContain("not trusted");
+  expect(JSON.stringify([bytes, present.mock.calls, dispatch.mock.calls, io.gate.mock.calls])).not.toContain(sentinel);
+});

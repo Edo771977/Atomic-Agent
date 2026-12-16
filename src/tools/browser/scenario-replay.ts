@@ -15,7 +15,7 @@ import { ScenarioReplaySecretLimitError, type PlaywrightBackend } from "./playwr
 import { checkScenarioState, ScenarioCheckError } from "./scenario-check.js";
 import { classifyBrowserAction } from "./classify-browser-action.js";
 import type { createScenarioStore } from "./scenario-store.js";
-import type { ScenarioTarget } from "./scenario-contract.js";
+import { acceptsScenarioValue, ScenarioParameterError, type ScenarioParameter, type ScenarioParameterPrompt, type ScenarioTarget } from "./scenario-contract.js";
 import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
 
 export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500, parameterInputMs: 300000 });
@@ -40,7 +40,7 @@ export interface ScenarioReplayDependencies {
   totalMs?: number;
   /** Separate human-input ceiling; excluded from the execution budget. */
   parameterInputMs?: number;
-  requestParameter: (parameter: Readonly<{ name: string; secret: boolean }>, signal: AbortSignal) => Promise<string | null>;
+  requestParameter: (parameter: ScenarioParameterPrompt, signal: AbortSignal) => Promise<string | null>;
 }
 class ReplayRefusal extends Error {}
 const refusal = () => new ReplayRefusal("Scenario replay refused; screen steps, uploads, downloads and screenshots are unsupported.");
@@ -123,6 +123,36 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         if (hasBrowser && (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile)) throw new ReplayRefusal("Scenario replay requires the agent-owned browser.");
         if (hasScreen && deps.screenLinux?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled; enable the host Linux screen option explicitly.");
         if (hasScreen && (deps.screenLinux?.platform?.() ?? process.platform) !== "linux") throw new ReplayRefusal("Screen replay is supported only on Linux with AT-SPI.");
+        const ask = async (parameter: ScenarioParameter): Promise<string> => {
+          const finishWait = beginHumanWait();
+          try {
+            for (let attempt = 0; attempt < 3; attempt++) {
+              const signal = controller.signal;
+              const answer = await new Promise<string | null>((resolve, reject) => {
+                const abort = () => reject(refusal());
+                signal.addEventListener("abort", abort, { once: true });
+                Promise.resolve().then(() => {
+                  signal.throwIfAborted();
+                  return deps.requestParameter(attempt ? { ...parameter, invalid: true } : parameter, signal);
+                }).then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+              });
+              signal.throwIfAborted();
+              if (answer === null) throw new ScenarioParameterError("cancelled");
+              if (acceptsScenarioValue(parameter, answer)) return answer;
+            }
+            throw new ScenarioParameterError("invalid");
+          } finally { finishWait(); }
+        };
+        // One answer per typed occurrence. Even the last answer must be valid
+        // before any earlier step can navigate, dispatch or create a page.
+        const answers = new Map<number, string>();
+        const parameters = new Map(initial.scenario.params.map(p => [p.name, p]));
+        for (const [index, step] of initial.scenario.steps.entries()) {
+          if (step.kind !== "type" || !step.param) continue;
+          const parameter = parameters.get(step.param);
+          if (!parameter) throw refusal();
+          if (parameter.type) answers.set(index, await ask(parameter));
+        }
         if (hasBrowser) replay = await deps.backend.createScenarioReplaySession(controller.signal);
         controller.signal.throwIfAborted();
         const downloadStart = replay?.scenarioReplayDownloadAttempts();
@@ -202,18 +232,12 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
               const ref = await resolveTarget(step.target); let text = step.text;
               let sensitive = classifyBrowserAction(step.pressEnter ? "type_enter" : "type", await backend.describeRef(ref)).category === "browser_secret";
               if (step.param !== undefined) {
-                const parameter = initial.scenario.params.find(p => p.name === step.param); if (!parameter) throw refusal();
+                const parameter = parameters.get(step.param);
+                if (!parameter) throw refusal();
                 sensitive ||= parameter.secret;
-                const finishWait = beginHumanWait();
-                const value = await new Promise<string | null>((resolve, reject) => {
-                  const abort = () => reject(refusal());
-                  controller.signal.addEventListener("abort", abort, { once: true });
-                  Promise.resolve().then(() => { controller.signal.throwIfAborted(); return deps.requestParameter(parameter, controller.signal); })
-                    .then(resolve, reject).finally(() => controller.signal.removeEventListener("abort", abort));
-                }).finally(finishWait);
-                controller.signal.throwIfAborted();
-                if (typeof value !== "string" || value.length > 2000 || value.includes("\0")) throw refusal();
-                text = value;
+                text = parameter.type ? answers.get(completed) : await ask(parameter);
+                if (text === undefined) throw refusal();
+                answers.delete(completed);
               }
               if (sensitive && text) { replay!.retainScenarioSecret(text); }
               await invoke("browser.type", { ref, text, pressEnter: step.pressEnter, clearFirst: step.clearFirst }, sensitive); break;
@@ -227,7 +251,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         const text = initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, ...(checks.length ? { checks } : {}), hash: initial.hash, text: bounded(maskSecrets(text, [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       }));
-    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ScenarioCheckError || error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
+    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ScenarioParameterError || error instanceof ScenarioCheckError || error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
       await replay?.shutdown().catch(() => undefined);

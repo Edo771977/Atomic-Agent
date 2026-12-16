@@ -250,3 +250,44 @@ it.each(["missing", "ambiguous"])("handles %s from the frame lookup", async disp
   await vi.advanceTimersByTimeAsync(301); await assertion;
   expect(child.scenarioCheckedState).toHaveBeenCalledTimes(disposition === "missing" ? 2 : 1);
 });
+
+it.each(["invalid", "escape", "correct"])("validates private typed input before any page action, %s", async mode => {
+  parameter();
+  scenario.params = [{ name: "credential", secret: true, type: "code", charset: "alnum" }];
+  const invalid = "Invalid_Sentinel_3208";
+  const prompts: unknown[] = [];
+  deps.requestParameter = async p => {
+    prompts.push(p);
+    if (mode === "escape") return null;
+    return mode === "correct" && prompts.length === 3 ? sentinel : invalid;
+  };
+  if (mode === "correct") {
+    const result = await run();
+    expect(child.type).toHaveBeenCalledWith(expect.objectContaining({ text: sentinel }));
+    expect(requests.some(r => r.category === "browser_secret")).toBe(true);
+    safe(result);
+  } else {
+    await expect(run()).rejects.toThrow(mode === "escape" ? /cancel/i : /human/i);
+    expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+    expect(child.navigate).not.toHaveBeenCalled();
+    expect(child.type).not.toHaveBeenCalled();
+  }
+  expect(prompts).toHaveLength(mode === "escape" ? 1 : 3);
+  if (prompts.length > 1) expect(prompts[1]).toMatchObject({ invalid: true });
+  safe(prompts);
+  expect(JSON.stringify({ prompts, payloads, sinks, requests, scenario })).not.toContain(invalid);
+});
+
+it("keeps typed answers per occurrence and rechecks content after preflight", async () => {
+  parameter();
+  scenario.params = [{ name: "credential", secret: true, type: "text" }];
+  scenario.steps.push(scenario.steps[1]!);
+  const values = [" one ", "two"];
+  deps.requestParameter = async () => values.shift()!;
+  expect((await run()).completed).toBe(3);
+  expect(child.type.mock.calls.map(([input]: [{ text: string }]) => input.text)).toEqual([" one ", "two"]);
+  child.navigate.mockClear();
+  deps.requestParameter = async () => { trusted = false; return "three"; };
+  await expect(run()).rejects.toThrow(/trust/);
+  expect(child.navigate).not.toHaveBeenCalled();
+});

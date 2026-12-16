@@ -95,7 +95,7 @@ The terminal reports the step number and outcome without saving the check
 result. Adding a check changes the digest and requires fresh trust. Earlier
 versions of the agent reject definitions containing this new step.
 
-Export writes only the definition, including parameter names and secret flags.
+Export writes only the definition, including parameter names, secret flags, types and constraints.
 It needs no browser or network. Literal text in a type step goes into the file
 in cleartext and triggers a warning. Review it before sharing. A known credential
 or private state path requires review. Use a relative .json path. Internal links,
@@ -108,6 +108,45 @@ If someone swaps the parent folder between the last check and exclusive
 creation, an empty file can appear outside the project. The identity check
 reports an error before writing the definition. No automatic deletion follows.
 If verification fails, inspect the destination with the human before retrying.
+
+For a reusable form, save a definition like this one. Replace the URL and
+field names with those of your local application.
+
+```json
+{
+  "version": 1,
+  "name": "order",
+  "createdAt": "2026-12-16T00:00:00.000Z",
+  "params": [
+    { "name": "qty", "secret": false, "type": "integer", "min": 1, "max": 999 },
+    { "name": "unit", "secret": false, "type": "enum", "values": ["pz", "kg", "m"] }
+  ],
+  "steps": [
+    { "kind": "navigate", "url": "http://127.0.0.1:8000/" },
+    { "kind": "type", "target": { "role": "textbox", "name": "Quantity" }, "param": "qty" },
+    { "kind": "type", "target": { "role": "textbox", "name": "Unit" }, "param": "unit" }
+  ]
+}
+```
+
+Only a `type` step can reference a parameter via `param`. Typed answers are
+requested once per use before any page action. Use ↑ and ↓ for an enum.
+Enter confirms and Esc cancels. Invalid input prompts again without echoing
+it. After three attempts replay stops for human review. Spaces and leading
+zeros are preserved. No answer is written to the definition.
+
+| Type | Accepted input |
+|---|---|
+| text | Optional minLength and maxLength, up to 2000 UTF-16 units. Accents are allowed. |
+| code | Nonempty ASCII with required charset digits, alpha, alnum or alnum-dash. Same length limits. |
+| integer | Safe integer with optional inclusive min and max. |
+| decimal | Declare separator as "." or ",". Up to six fractional digits, no exponent. |
+| enum | Supply 1–50 distinct, nonempty values, each up to 100 UTF-16 units without controls. Options are public, so secret must be false. |
+
+Numbers use ASCII digits and an optional leading minus. Earlier agents
+reject a definition containing `type` on a parameter. Omit it for the original
+unconstrained text prompt at the step itself. Changing a constraint changes
+the digest and requires fresh trust.
 
 Parameters have no saved defaults. Each use opens a private TUI screen whose
 input is hidden and never enters composer history or the input event bus.
