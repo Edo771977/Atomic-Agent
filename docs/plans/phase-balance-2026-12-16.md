@@ -41,6 +41,18 @@ Propongo solo le prime tre voci come candidati. Le stime includono prove e revis
 
 I primi due interventi riutilizzano ingressi privati o motori disponibili. Il terzo richiede prima una regola verificabile per i dati sensibili. PDF e visione aggiungono superfici di elaborazione che richiedono prove di isolamento o accuratezza proprie.
 
+## Aggiornamento della notte 37 · 16 dicembre 2026
+
+La numerazione segue la tabella dei candidati. Le [prove della notte 37](../reviews/upstream-import-2027-01-10.md) distinguono i controlli simulati dalle misure eseguite.
+
+**1. Parametri tipizzati, completo per la versione 1.** Su main #621 (`8a00a34d49`) e #623 (`bae88452fc`) coprono testo, intero, decimale, codice ed elenco, con validazione prima di creare il browser e schermata privata. Restano fuori per scelta i valori predefiniti salvati, gli elenchi segreti, l’interpolazione in URL o selettori e l’esportazione delle risposte. Solo un passo `type` riceve il parametro. Il limite è di tre tentativi. I parametri senza tipo restano richiesti al passo.
+
+**2. Lingua audio, implementazione completa per il perimetro concordato nella [#626](https://github.com/Edo771977/Atomic-Agent/pull/626) (`45908c5876`), ancora da integrare.** Su main la [#624](https://github.com/Edo771977/Atomic-Agent/pull/624) (`bc642d3820`, merge `6582d59598`) sceglie una lingua per un file, con conferma e allegato separati. La #626 completa primo download con consenso distinto, controllo GGML e compatibilità di yue. Per il cantonese occorre large-v3-turbo già installato e selezionato dal catalogo. Il controllo dei primi otto byte non garantisce autenticità o stabilità dei pesi. Restano i limiti di 25 MiB, 120 secondi e 16 KiB, senza traduzione né invio automatico.
+
+**Eseguite** con base le misure su tre letture umane. Nessun guadagno di precisione. Con auto e con lingua esplicita il WER italiano è 29,17% su Linux e 20,83% su Windows, quello francese 30% e quello tedesco 33,33% su entrambi. Anche il CER è invariato. Il rilevatore ha scelto la lingua corretta 120 volte su 120. Il beneficio osservato è di tempo, con mediane inferiori di 837–952 ms su Linux e 527–704 ms su Windows. Una sola voce per lingua non permette di prevedere l’esito su note nuove.
+
+**3. Proposta al proprietario, verifica di testo nel replay.** Partire dal confronto esatto di testo visibile dopo la prova di unicità. Prima di procedere occorre definire come escludere campi privati e impedire che il testo compaia negli esiti e nelle tracce. Servono nuovo trust del digest e lettura autorizzata. Valori e confronti approssimati restano fuori dalla proposta iniziale. Nessun avvio deciso, prove **non eseguite**.
+
 ## macOS
 
 **Non eseguite** su un host macOS le quattro verifiche rinviate nel [ledger](../reviews/upstream-import-2026-12-16-night34-ledger.json).
