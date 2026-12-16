@@ -1,8 +1,8 @@
-/** Real Linux engines, synthetic inputs, simulated approval, session and attachment. */
+/** Real local engines, external recordings or synthetic inputs, simulated approval, session and attachment. */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { execFileSync, type ChildProcess } from "node:child_process";
+import { execFileSync, spawnSync, type ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
-import { copyFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { copyFile, readFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -22,9 +22,11 @@ const phrases = [
   { voice: "en-us", phrase: "Good morning everyone today we are talking about our new project" },
 ];
 
-function wordErrorRate(reference: string, transcript: string) {
+function wordErrorRate(reference: string, transcript: string, characters = false) {
   const words = (s: string) => s.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  const expected = words(reference), actual = words(transcript);
+  const units = (s: string) => characters ? Array.from(words(s).join("")) : words(s);
+  const expected = units(reference), actual = units(transcript);
+  expect(expected.length).toBeGreaterThan(0);
   let distance = Array.from({ length: actual.length + 1 }, (_, i) => i);
   for (const [i, word] of expected.entries()) {
     const next = [i + 1];
@@ -147,15 +149,29 @@ async function checkSpeech(voice: string, phrase: string, round: number) {
   }
 }
 
-// Same two original eSpeak NG notes on both hosts. Reproduction in README.md.
+// Keep the original synthetic comparison independent of the human corpus.
+const recordings = process.env.ATOMIC_AGENT_MEDIA_TEXT_RECORDINGS_DIR;
+function detectLanguage(binary: string, model: string, file: string) {
+  // The consumer uses -np. Run the same detector separately, outside the timer.
+  const probe = spawnSync(binary, ["-m", model, "-f", file, "-l", "auto", "-nt", "-dl"],
+    { encoding: "utf8", windowsHide: true, timeout: 30_000 });
+  expect(probe.status).toBe(0);
+  const detected = /auto-detected language: ([a-z]{2,3})\b/.exec(probe.stderr)?.[1];
+  expect(detected).toBeDefined();
+  return detected;
+}
+
 const speechDir = process.env.ATOMIC_AGENT_MEDIA_TEXT_SPEECH_DIR;
-const compare = ["linux", "win32"].includes(process.platform) && !!italianModel && !!speechDir &&
+const compare = ["linux", "win32"].includes(process.platform) && !!italianModel &&
   process.env.ATOMIC_AGENT_MEDIA_TEXT_E2E === "1" && process.env.ATOMIC_AGENT_MEDIA_TEXT_SPEECH === "1";
-for (const [code, reference] of [
+for (const [code, synthetic] of [
   ["it", "Buongiorno a tutti oggi parliamo del nostro progetto in italiano"],
   ["fr", "Bonjour à tous nous parlons de notre nouveau projet en français"],
+  ["it", null], ["fr", null], ["de", null],
 ] as const) {
-  it.runIf(compare).each(rounds)("speech comparison " + code + " round %i", async round => {
+  const directory = synthetic ? speechDir : recordings;
+  const title = synthetic ? "speech comparison " : "human speech ";
+  it.runIf(compare && !!directory).each(rounds)(title + code + " round %i", async round => {
     const root = await mkdtemp(join(tmpdir(), "atomic-compare-"));
     const project = join(root, "project with spaces"), scratch = join(root, "private"), file = code + ".wav";
     const config = configs.loadConfig();
@@ -174,7 +190,8 @@ for (const [code, reference] of [
     try {
       await mkdir(project);
       await mkdir(scratch, { mode: 0o700 });
-      await copyFile(join(speechDir!, file), join(project, file));
+      await copyFile(join(directory!, file), join(project, file));
+      const reference = synthetic ?? await readFile(join(directory!, code + ".txt"), "utf8");
       const consumer = createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []);
       for (const language of round % 2 ? [undefined, code] : [code, undefined]) {
         children.length = 0;
@@ -195,7 +212,10 @@ for (const [code, reference] of [
         const transcript = result.text!.split("\n").slice(2, -1).join(" ");
         expect(transcript.trim()).not.toBe("");
         const wer = wordErrorRate(reference, transcript);
-        console.info("SPEECH-METRIC " + JSON.stringify({ code, round, language: language ?? "auto", wer, ms }));
+        const cer = wordErrorRate(reference, transcript, true);
+        const detected = !synthetic && !language
+          ? detectLanguage(argv[0]![0]!, italianModel!, join(project, file)) : undefined;
+        console.info("SPEECH-METRIC " + JSON.stringify({ code, round, language: language ?? "auto", detected, wer, cer, ms }));
       }
     } finally {
       events.unsubscribe(listener);
