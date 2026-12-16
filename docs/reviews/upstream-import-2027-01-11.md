@@ -54,11 +54,12 @@ In ciascun giro un solo click chiamato e osservato nella pagina, zero richieste 
 
 **Eseguita** la lettura dei log della #628. Il job image-smoke si è fermato prima della build per la richiesta del token Docker Hub dell’immagine Node. [Primo tentativo](https://github.com/Edo771977/Atomic-Agent/actions/runs/49900748423/job/153786720307) HTTP 401 e [secondo tentativo](https://github.com/Edo771977/Atomic-Agent/actions/runs/49900748423/job/153788116428) HTTP 429. Il workflow self-host non parte sul push a main. **Non eseguita** la riproduzione dello stesso errore di autenticazione su main. Dockerfile, script, lockfile e workflow self-host invariati. Nessun “Premature close” nei log dei tre job Bubblewrap, incluso [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/49900748563/job/153786722600), e del job senza canvas. W10.2 usa la mediana di tre misure.
 
-[Canarino del job di installazione standard](https://github.com/Edo771977/Atomic-Agent/actions/runs/49900748387/job/153786721372) in corso. L’esito del conteggio GitHub non è ancora disponibile.
+**Eseguito** il [canarino nella CI della #628](https://github.com/Edo771977/Atomic-Agent/actions/runs/49900748387/job/153786721372). Job verde e 15/15 test con browser reale superati, nessuno saltato. Il log conferma sia la casella sia il testo statico con e senza iframe cross-site. Nessun “Premature close” nei log dei 19 job verdi della notte osservati nella tabella. **Non eseguita** la verifica dei log ancora indisponibili.
 
-**Eseguita** la lettura delle PR aperte alle 22:01:19 di Roma. Fotografia prima della pubblicazione del rapporto.
+**Eseguita** la lettura delle PR aperte alle 22:12:43 di Roma. Il commit del rapporto che registra questa fotografia riavvia la propria CI.
 
 | Ordine | PR e livello | Head osservato | CI GitHub |
 |---|---|---|---|
-| 1 | [#628](https://github.com/Edo771977/Atomic-Agent/pull/628) [sicurezza] | `749013978d` | 10 SUCCESS, 10 IN_PROGRESS, 1 FAILURE image-smoke |
+| 1 | [#628](https://github.com/Edo771977/Atomic-Agent/pull/628) [sicurezza] | `749013978d` | 14 SUCCESS, 6 IN_PROGRESS, 1 FAILURE image-smoke |
+| 2 | [#629](https://github.com/Edo771977/Atomic-Agent/pull/629) [doc/test] | `6eabd64c8e` | 5 SUCCESS, 11 IN_PROGRESS |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) livello non dichiarato | `56ab053911` | 14 SUCCESS, 1 FAILURE [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
