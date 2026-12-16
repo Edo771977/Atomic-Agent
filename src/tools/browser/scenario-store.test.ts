@@ -169,3 +169,16 @@ it.runIf(process.env.ATOMIC_AGENT_SCENARIO_REPLAY_FS === "1").each(Array.from({ 
   expect(requests.at(-1)!.preview).toContain('"kind":"check"');
   expect(requests.at(-1)!.preview).toContain("Salvato");
 });
+
+it.runIf(process.env.ATOMIC_AGENT_SCENARIO_REPLAY_FS === "1").each(Array.from({ length: 20 }, (_, i) => i))("text changes trust round %i", async () => {
+  const store = createScenarioStore(deps), original = scenario();
+  await store.save(JSON.stringify(original), ctx);
+  const first = await store.trust("ordinary", ctx);
+  const text = { kind: "text", text: "Ordine salvato" };
+  await store.save(JSON.stringify({ ...original, steps: [...original.steps, text] }), ctx);
+  const changed = await store.get("ordinary", ctx);
+  expect(changed.hash).not.toBe(first.hash);
+  expect(changed.trusted).toBe(false);
+  await store.trust("ordinary", ctx);
+  expect(requests.at(-1)!.preview).toContain('"kind":"text","text":"Ordine salvato"');
+});

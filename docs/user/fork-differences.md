@@ -11,7 +11,7 @@ Local media-text is a [human-only opt-in terminal command](local-opt-in-tools.md
 
 The opt-in `/scenario export` command writes one canonical definition to a new project JSON file. Importing it with `/scenario save` requires fresh trust before replay. Optional text, integer, decimal, code and enum constraints travel with the definition. The private TUI asks for typed input before any page action. Older agents reject typed definitions.
 
-Browser scenario replay now has a human-only [opt-in TUI consumer](local-opt-in-tools.md#browser-scenarios-in-the-tui), disabled by default. It reuses the owning session's turn lock, scope, egress, taint, cancellation and approvals; content trust never replaces browser approval. Private parameters have no saved defaults or history. Model tools, sidecar endpoints, recorder and screen steps remain absent from this consumer.
+Browser scenario replay now has a human-only [opt-in TUI consumer](local-opt-in-tools.md#browser-scenarios-in-the-tui), disabled by default. It reuses the owning session's turn lock, scope, egress, taint, cancellation and approvals; content trust never replaces browser approval. A version 1 `text` step checks a unique, exact static message in the main frame. Field values are excluded, iframe matches stop replay and the result omits page content. Private parameters have no saved defaults or history. Model tools, sidecar endpoints, recorder and screen steps remain absent from this consumer.
 
 ## Decisioni del proprietario — notte 18
 

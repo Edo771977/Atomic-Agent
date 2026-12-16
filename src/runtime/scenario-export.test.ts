@@ -153,3 +153,13 @@ it("keeps the legacy hash and round trips typed constraints without trust or ans
   expect((await execute("list")).text).toContain("not trusted");
   expect(JSON.stringify([bytes, present.mock.calls, dispatch.mock.calls, io.gate.mock.calls])).not.toContain(sentinel);
 });
+
+it("exports and reimports literal text without inheriting trust", async () => {
+  source.steps.push({ kind: "text", text: "Ordine salvato", timeoutMs: 5000 });
+  const hash = scenarioDigest(source);
+  expect(hash).not.toBe(digest);
+  expect((await execute(normal)).text).toContain(hash);
+  expect(JSON.parse(files.get(join(project, "sub", "riunione città.json"))!.toString())).toEqual(source);
+  expect((await execute('save "sub/riunione città.json"')).text).toContain(hash);
+  expect((await execute("list")).text).toContain("not trusted");
+});

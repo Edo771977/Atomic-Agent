@@ -80,16 +80,17 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate"]) {
-  const isolated = mode.startsWith("oopif");
-  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate";
-  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && !duplicate;
+for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross"]) {
+  const textStep = mode.startsWith("text-");
+  const isolated = mode.startsWith("oopif") || mode === "text-cross";
+  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross";
+  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && mode !== "text-input" && !duplicate;
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
     let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
-    const box = '<label><input type="checkbox">Salvato</label>';
+    const box = textStep ? "<p>Ordine salvato</p>" : '<label><input type="checkbox">Salvato</label>';
     const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(duplicate ? box : "<button>Widget</button>"); });
     let widget = "/widget", oopif: boolean | undefined;
     if (isolated || mode === "cross") {
@@ -101,6 +102,13 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       requests++;
       res.setHeader("Content-Type", "text/html");
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
+      if (textStep) {
+        const update = mode === "text-input" ? "document.querySelector('input').value" : "document.querySelector('p').textContent";
+        res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;' +
+          update + '=\'Ordine salvato\'">Save</button><input><p></p><p>PAGE_SENTINEL_381277</p>' +
+          (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
+        return;
+      }
       res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;document.querySelector(\'input\').checked='
         + (positive && !iframe) + '">Save</button><label><input type="checkbox"' + (iframe ? " checked" : "") +
         '>Salvato</label>' + (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
@@ -133,6 +141,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
           } finally { await probe.detach(); }
         }
         afterClick = requests;
+        if (textStep) firstTitle = await context.pages()[0]!.title();
         return result;
       });
       vi.spyOn(session, "snapshot").mockImplementation(async opts => {
@@ -153,6 +162,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
       const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => null };
       const steps = [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Save" } },
+        textStep ? { kind: "text", text: "Ordine salvato", timeoutMs: 1000 } :
         { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: iframe ? "unchecked" : "checked", timeoutMs: 1000 }];
       writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-15T00:00:00.000Z", params: [], steps }));
       const command = (text: string) => active.runScenario!(session, text, ui, signal);
@@ -161,7 +171,13 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       const result = await command("replay ordinary");
       if (isolated || duplicate) console.info("FRAME_RESULT", mode, round, { oopif, ok: result.ok });
       if (isolated) expect(oopif).toBe(true);
-      if (duplicate) {
+      if (textStep) {
+        expect(result.text).toContain("passo 3: " + (positive ? "verifica superata" :
+          duplicate ? "testo ambiguo o presente in un frame" : "testo atteso non trovato"));
+        expect(result.text).not.toContain("Ordine salvato");
+        expect(JSON.stringify([result, sinks])).not.toContain("PAGE_SENTINEL_381277");
+        for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("PAGE_SENTINEL_381277")), file).toBe(false);
+      } else if (duplicate) {
         expect(result.text).toContain("mancante o ambiguo");
       } else expect(result.text).toContain(positive ? "passo 3: verifica superata" : "passo 3: verifica fallita (atteso checked)");
       expect(result.ok).toBe(positive); expect(closed).toBe(true);

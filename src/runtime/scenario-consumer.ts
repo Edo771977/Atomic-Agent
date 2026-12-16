@@ -125,10 +125,15 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
         if (!owned || owned.birth !== sessionBirth) { owned = { birth: sessionBirth, store: createScenarioStore(deps) }; stores.set(ctx.sessionId, owned); }
         const store = owned.store;
         return await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, async () => {
+          const checkText = (scenario: Readonly<ScenarioContract>) => {
+            if (scenario.steps.some(step => step.kind === "text" && deps.maskOutput(step.text) !== step.text))
+              throw new ScenarioParameterError("confidential");
+          };
           if (command.verb === "save") {
             const raw = await readInput(command.value, ctx), scenario = parseScenarioContract(raw);
             if (!scenario) throw refusal();
             browserOnly(scenario);
+            checkText(scenario);
             const saved = await store!.save(raw, ctx);
             await store!.forgetTrust(saved.name, ctx);
             return { ok: true, text: deps.maskOutput(`Saved ${saved.name} · ${saved.hash}. Content is not trusted; use /scenario trust ${saved.name}.`) };
@@ -143,6 +148,8 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           }
           const entry = await store!.get(command.value, ctx);
           browserOnly(entry.scenario);
+          const hasText = entry.scenario.steps.some(step => step.kind === "text");
+          checkText(entry.scenario);
           if (command.verb === "export") {
             return exportScenario(entry, command.path, ctx, deps, ui, () => active(ctx));
           }
@@ -158,7 +165,8 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
           entry.scenario.params.forEach(checkChoices);
           const backend = deps.backend(), policy = deps.policy();
           if (!backend.scenarioReplayAllowed() || policy.userProfile) throw Error("Replay requires the agent-owned browser. Choose the agent browser and retry.");
-          const checks = entry.scenario.steps.flatMap((step, i) => step.kind === "check"
+          const checks = entry.scenario.steps.flatMap((step, i) => step.kind === "text"
+            ? ["\n" + (i + 1) + ". text " + JSON.stringify(step.text)] : step.kind === "check"
             ? ["\n" + (i + 1) + ". check " + step.target.role + " " + JSON.stringify(step.target.name) + " " + step.state] : []).join("");
           ui.present(deps.maskOutput(`${command.value} · ${entry.hash}\n${entry.scenario.steps.length} steps${checks}\nProject: ${ctx.workingDir}\nSites: ${sites(entry.scenario).join(", ")}\nContent trust does not approve subsequent actions.`));
           if (!entry.trusted) await store!.trust(command.value, ctx);
@@ -171,6 +179,7 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
               return ui.requestParameter({ ...parameter, name: deps.maskOutput(parameter.name) }, signal, deps.maskOutput);
             },
           }).run(command.value, ctx));
+          if (hasText) return { ok: true, text: bounded(deps.maskOutput(result.checks?.join("\n") ?? "")), untrusted: true as const };
           return { ok: true, text: bounded(deps.maskOutput(`${result.completed} steps completed · ${result.hash}\n${result.checks?.map(line => line + "\n").join("") ?? ""}[Untrusted page view]\n${result.text}`)), untrusted: true as const };
         });
       } catch (error) {

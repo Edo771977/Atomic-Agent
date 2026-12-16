@@ -284,6 +284,23 @@ Scenario saves revalidate the canonical JSON encoding against the per-scenario b
 
 ## Browser-only scenario replay (sw4 partial)
 
+For a version 1 `text` step, the guarded read supplies only page and frame
+metadata to the registry. The same poll pins the page and loader identities
+for the subsequent per-frame AX read. [Static text matching](scenario-static-text.ts)
+accepts a complete StaticText node sourced from contents under a paragraph,
+heading, cell, label, status or alert. It excludes editable/control ancestry.
+Chromium layout must corroborate the same text-node ID, rendered text,
+nonempty bounds, visibility and nonzero opacity along the ancestor chain.
+Layout cannot provide a match on its own. No page script is run by the check.
+These are accessibility and layout checks, without pixel occlusion testing.
+
+Only the expected public literal travels with the definition and digest.
+The UI masks previews and rejects known secrets. Text replay suppresses
+the final page snapshot. Each read is bounded and bracketed by live trust
+checks. Any iframe match vetoes success, even without a main match.
+Run the live check text cases with ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1.
+The bridge canary includes a positive text case with excluded controls.
+
 Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 The stored content and trust digest include the entire step. Replay polls the
 guarded full ARIA view for one exact role/name, rechecking trust, read scope,

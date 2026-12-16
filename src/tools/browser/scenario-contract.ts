@@ -9,6 +9,7 @@ export type ScenarioAction = WithoutRef<Exclude<PageActionInput, { action: "uplo
 type StepInfo = { url?: string; pageDigest?: string };
 export type ScenarioStep = StepInfo & (
   { kind: "screen" } | { kind: "navigate"; url: string } | { kind: "search"; query: string; engine?: "google" | "duckduckgo" | "bing" } |
+  { kind: "text"; text: string; timeoutMs?: number } |
   { kind: "check"; target: ScenarioTarget & { role: "checkbox" | "radio" | "switch" | "menuitemcheckbox" }; state: "checked" | "unchecked"; timeoutMs?: number } |
   { kind: "click"; target: ScenarioTarget; button?: "left" | "right" | "middle"; modifiers?: ("Alt" | "Control" | "Meta" | "Shift")[] } |
   { kind: "type"; target: ScenarioTarget; text?: string; param?: string; pressEnter?: boolean; clearFirst?: boolean } |
@@ -113,6 +114,10 @@ function step(value: unknown, params: Set<string>): boolean {
     case "screen": return keys(s, ["kind"]);
     case "navigate": return keys(s, base) && url(s.url);
     case "search": return keys(s, [...base, "query", "engine"]) && text(s.query, 2000) && s.query.length > 0 && (s.engine === undefined || ["google", "duckduckgo", "bing"].includes(String(s.engine)));
+    case "text": return keys(s, [...base, "text", "timeoutMs"]) &&
+      typeof s.text === "string" && s.text.trim().length > 0 && [...s.text].length <= 200 &&
+      !deceptiveDisplayText(s.text) && !/\p{Cs}/u.test(s.text) &&
+      (s.timeoutMs === undefined || (integer(s.timeoutMs, 30000) && s.timeoutMs !== 0));
     case "check": return keys(s, [...base, "target", "state", "timeoutMs"]) && target(s.target) &&
       ["checkbox", "radio", "switch", "menuitemcheckbox"].includes((s.target as ScenarioTarget).role) &&
       (s.state === "checked" || s.state === "unchecked") &&

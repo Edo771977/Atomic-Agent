@@ -3,10 +3,10 @@ import { once } from "node:events";
 import { expect, it } from "vitest";
 import { probeVerifyBrowser } from "../verify/verify-browser-test-fixture.js";
 import { PlaywrightBackend, scenarioFrameId } from "./playwright-backend.js";
-import { checkScenarioState } from "./scenario-check.js";
+import { checkScenarioState, checkScenarioText } from "./scenario-check.js";
 
 const hint = "Update the internal Playwright frame bridge in playwright-backend.ts";
-it("checks a selected box with and without a cross-site frame in real Chromium", async ctx => {
+it.for(["selected box", "static text"])("checks %s with and without a cross-site frame in real Chromium", { timeout: 30_000 }, async (kind, ctx) => {
   if (!process.env.ATAG_VERIFY_REQUIRE_BROWSER) return ctx.skip("Set ATAG_VERIFY_REQUIRE_BROWSER to probe Chromium");
   const probe = await probeVerifyBrowser({ browser: {
     enabled: true, channel: "chrome", headless: true, cdpUrl: null, connect: "agent", userChromeDataDir: null,
@@ -17,7 +17,10 @@ it("checks a selected box with and without a cross-site frame in real Chromium",
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html");
     res.end(req.url === "/widget" ? "<button>Widget</button>" :
-      '<link rel="icon" href="data:,"><label><input type="checkbox" checked>Saved</label>' +
+      '<link rel="icon" href="data:,"><label><input type="checkbox" checked>Saved</label><p>Ordine salvato</p>' +
+      '<h2 aria-label="Ordine salvato">Heading</h2><p hidden>Ordine salvato</p><p style="opacity:0">Ordine salvato</p>' +
+      '<p><input value="Ordine salvato"><input type="password" value="Ordine salvato"><textarea>Ordine salvato</textarea>' +
+      '<select><option>Ordine salvato</option></select></p><div contenteditable><p>Ordine salvato</p></div>' +
       (req.url === "/cross" ? '<iframe src="' + widget + '"></iframe>' : ""));
   });
   let widget = "";
@@ -37,6 +40,12 @@ it("checks a selected box with and without a cross-site frame in real Chromium",
       // A renamed pending flag could silently turn a navigation into a stable document.
       const client = main as unknown as { _connection: { toImpl(frame: typeof main): object } };
       expect(client._connection.toImpl(main), hint).toHaveProperty("_pendingDocument");
+      if (kind === "static text") {
+        await checkScenarioText({ kind: "text", text: "Ordine salvato" }, 1, new AbortController().signal,
+          async () => {}, () => backend.snapshot({ full: true }), (url, text) => backend.scenarioTextState(text, url))
+          .catch(cause => { throw new Error(hint, { cause }); });
+        continue;
+      }
       const target = { role: "checkbox", name: "Saved" } as const;
       await checkScenarioState({ kind: "check", target, state: "checked" }, 1, new AbortController().signal,
         500, async () => {}, () => backend.snapshot({ full: true }),
@@ -49,4 +58,4 @@ it("checks a selected box with and without a cross-site frame in real Chromium",
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
   }
-}, 30_000);
+});

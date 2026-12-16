@@ -6,8 +6,10 @@ import type { ScenarioStep } from "./scenario-contract.js";
 type Check = Extract<ScenarioStep, { kind: "check" }>;
 // Only fixed strings and contract enums cross the replay refusal boundary.
 export class ScenarioCheckError extends Error {
-  constructor(number: number, reason: "missing" | "bridge" | "unknown" | Check["state"]) {
-    super("passo " + number + ": " + (reason === "missing" ? "bersaglio mancante o ambiguo" :
+  constructor(number: number, reason: "absent" | "duplicate" | "missing" | "bridge" | "unknown" | Check["state"]) {
+    super("passo " + number + ": " + (reason === "absent" ? "testo atteso non trovato" :
+      reason === "duplicate" ? "testo ambiguo o presente in un frame" :
+      reason === "missing" ? "bersaglio mancante o ambiguo" :
       reason === "bridge" ? "non verificabile, collegamento interno al browser non disponibile, chiedi all’umano" :
       reason === "unknown" ? "non verificabile, chiedi all’umano" : "verifica fallita (atteso " + reason + ")"));
   }
@@ -27,7 +29,7 @@ class ReadDeadline extends Error {}
 
 // Bind the guarded ARIA snapshot and its AX lookup to one poll, without
 // exposing CDP identifiers through tool arguments or results.
-interface Poll { frames?: string; page?: object; isolatedFrame?: boolean; bridgeMissing?: boolean }
+interface Poll { textOnly?: boolean; frames?: string; page?: object; isolatedFrame?: boolean; bridgeMissing?: boolean }
 const reads = new AsyncLocalStorage<{ poll: Poll; signal: AbortSignal }>();
 export const currentScenarioRead = () => reads.getStore();
 async function boundedRead<T>(poll: Poll, read: () => Promise<T>, signal: AbortSignal, end: number): Promise<T> {
@@ -93,4 +95,38 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
     if (performance.now() >= end) break;
   }
   throw new ScenarioCheckError(number, last === "missing" ? "missing" : step.state);
+}
+
+export type TextState = "present" | "absent" | "ambiguous";
+export const normalizeScenarioText = (text: string) => text.normalize("NFC").trim().replace(/\s+/gu, " ");
+
+export async function checkScenarioText(step: Extract<ScenarioStep, { kind: "text" }>, number: number,
+  signal: AbortSignal, verify: () => Promise<void>, read: () => Promise<{ url: string }>,
+  lookup: (url: string, expected: string) => Promise<TextState | undefined>): Promise<void> {
+  const end = performance.now() + (step.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS);
+  const expected = normalizeScenarioText(step.text);
+  let confirmedAbsent = false;
+  for (let interval = 100; ; interval = Math.min(500, interval + 100)) {
+    const poll: Poll = { textOnly: true };
+    const guarded = async <T>(operation: () => Promise<T>) => {
+      await verify();
+      try {
+        return await boundedRead(poll, operation, signal, end);
+      } catch (error) {
+        if (error instanceof ReadDeadline && confirmedAbsent && !poll.isolatedFrame && !poll.bridgeMissing)
+          throw new ScenarioCheckError(number, "absent");
+        throw new ScenarioCheckError(number, poll.bridgeMissing ? "bridge" : "unknown");
+      } finally { await verify(); }
+    };
+    const { url } = await guarded(read);
+    const state = await guarded(() => lookup(url, expected));
+    if (state === "ambiguous") throw new ScenarioCheckError(number, "duplicate");
+    if (!state) throw new ScenarioCheckError(number, poll.bridgeMissing ? "bridge" : "unknown");
+    const remaining = end - performance.now();
+    if (state === "present" && remaining >= 0) return;
+    confirmedAbsent = state === "absent";
+    if (remaining > 0) await pause(Math.min(interval, Math.ceil(remaining)), signal);
+    await verify();
+    if (performance.now() >= end) throw new ScenarioCheckError(number, "absent");
+  }
 }
