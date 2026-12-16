@@ -25,7 +25,7 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 
 The human-only audio and image text command `/media-text <file>` appears in menu, help
 and completion when **tools.mediaText.enabled** is true. It uses the normal
-turn cancellation and approval UI. For images, an initial `--lang` selects
+turn cancellation and approval UI. For audio, `--lang it` selects one language for an installed whisper.cpp model. For images, an initial `--lang` selects
 one to three installed codes for this request, e.g.
 `/media-text --lang fra+eng "sub/fiche été.png"`. The parser preserves one
 literal path after the codes. Use `./--lang` for the literal filename.

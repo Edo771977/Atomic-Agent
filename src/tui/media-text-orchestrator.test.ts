@@ -415,6 +415,18 @@ it("OCR shows actual dimensions and languages, stays transient and attaches once
   expect(f.state().mediaTextAttachmentLabel).toBeNull();
 });
 
+it("shows the audio language only in chat and keeps private text out of history", async () => {
+  const f = attachmentFixture();
+  vi.mocked(f.runtime.runMediaText!).mockResolvedValue({
+    status: "ok", mode: "locale", untrusted: true, incomplete: false, text: "private speech [redacted]", file: "memo.wav", audioLanguage: "it",
+  });
+  f.command("/media-text --lang it memo.wav");
+  await vi.waitFor(() => expect(f.emit).toHaveBeenCalledWith({ type: "system_message", text: expect.stringContaining("lingua it]") }));
+  expect(f.runtime.runMediaText).toHaveBeenCalledWith(expect.anything(), "memo.wav", expect.anything(), "it");
+  f.command("/media-text attach");
+  for (const sink of [f.saved, f.sidecar, f.trace, f.memory, f.runTurn]) expect(sink).not.toHaveBeenCalled();
+  expect(JSON.stringify(stripEphemeral(f.row))).not.toContain("private speech");
+});
 it("explicit OCR routes the language and holds the French frame until send", async () => {
   const f = attachmentFixture();
   vi.mocked(f.runtime.runMediaText!).mockResolvedValue({

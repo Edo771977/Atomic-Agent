@@ -2,7 +2,7 @@
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 import { insideMediaRoot } from "../tools/os/media-text/media-text-admission.js";
-import { ocrLanguageError } from "../tools/os/media-text/media-text-languages.js";
+import { mediaLanguageError } from "../tools/os/media-text/media-text-languages.js";
 import { mediaKindForPath } from "../tools/os/media-text/media-text.js";
 import { stripVTControlCharacters } from "node:util";
 import type { ApprovalGate } from "../approval/approval-gate.js";
@@ -58,7 +58,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
     async execute(path: string, ctx: ToolContext, languages?: string): Promise<MediaTextConsumerResult> {
       // Reject before directory probes and audio staging maintenance.
       if (languages !== undefined) {
-        const error = ocrLanguageError(path, languages);
+        const error = mediaLanguageError(path, languages);
         if (error) return mediaTextUnavailable(error);
       }
       const models = whisperModelsDir(deps.localModelsDataDir);

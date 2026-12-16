@@ -12,7 +12,7 @@ import { deceptiveMediaName, inspectTessdata, admitMediaFile, insideMediaRoot, M
 import { downloadMediaModel, MEDIA_MODEL_BYTES } from "./media-text-download.js";
 import { runMediaProcess } from "./media-text-process.js";
 import { IMAGE_BYTES, IMAGE_MS, inspectImage, installOcr, smallerImage } from "./media-text-image.js";
-import { ocrLanguageError } from "./media-text-languages.js";
+import { mediaLanguageError } from "./media-text-languages.js";
 import { mediaKindForPath } from "./media-text.js";
 
 type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIndex">;
@@ -41,6 +41,7 @@ export interface MediaTextConsumerResult {
   mode: "locale";
   untrusted: true;
   file?: string;
+  audioLanguage?: string;
   image?: { width: number; height: number; languages: string };
   text?: string;
   incomplete: boolean;
@@ -81,7 +82,7 @@ function boundedText(masked: string, source = "audio locale"): { text: string; i
 export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
   if (typeof path === "string" && deceptiveMediaName(path)) return ask("Nome non verificabile. Scegli un file senza caratteri di controllo o invisibili.");
   if (requested !== undefined) {
-    const error = ocrLanguageError(path, requested);
+    const error = mediaLanguageError(path, requested);
     if (error) return ask(error);
   }
   if (typeof deps?.maskOutput !== "function") return ask();
@@ -136,12 +137,18 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       if (!binaries.whisper) return ask("Motore locale non disponibile: installa whisper.cpp e torna alla persona.");
       if (!binaries.ffmpeg && !readableWithoutFfmpeg(path)) return ask("Conversione locale non disponibile: scegli un WAV oppure installa ffmpeg.");
       phase = "consenso";
-      await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\ntrascrizione su questo computer, nessun invio al provider`, name);
+      await consent(deps, ctx, "file", `${relative(ctx.workingDir, name)}\n${pin.info.size} byte\nDurata massima 120 s\n${requested ? "Lingua audio " + requested + "\n" : ""}trascrizione su questo computer, nessun invio al provider`, name);
       phase = "ammissione";
       await admitMediaFile(name, ctx, deps, pin);
       phase = "modello";
       const resolution = await deps.resolveModel(); ctx.signal.throwIfAborted();
       if (resolution.kind === "error") return ask();
+      if (requested) {
+        if (resolution.kind === "download") return ask("Per scegliere la lingua installa prima un modello locale e riprova.");
+        const englishOnly = (name: string) => /\.en(?:-q[\w-]+)?(?:\.bin)?$/i.test(name);
+        if (requested !== "en" && (englishOnly(resolution.label) || englishOnly(resolution.path)))
+          return ask("Il modello è solo inglese. Per questa lingua installa un modello multilingue e riprova.");
+      }
       model = resolution;
       if (model.kind === "download") {
         if (!deps.networkAllowed() || !deps.allowedDownloadOrigin(model.url) || !Number.isSafeInteger(model.model.sizeBytes) ||
@@ -242,14 +249,14 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
         if (!converted.isFile() || converted.size >= 25 * 1024 * 1024) return ask();
       }
       checkProcessing();
-      const result = await runMediaProcess(binaries.whisper, whisperCliArgs({ model: modelPath, wav, language: "auto" }), { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
+      const result = await runMediaProcess(binaries.whisper, whisperCliArgs({ model: modelPath, wav, language: requested ?? "auto" }), { signal, timeoutMs: Math.max(1, processingDeadline - performance.now()), cwd: folder });
       checkProcessing(); if (result.code !== 0) return ask("Elaborazione locale non riuscita: scegli un altro file audio o torna alla persona.");
       stdout = result.stdout;
     }
     const output = boundedText(deps.maskOutput(stdout), info ? "immagine locale" : "audio locale"); checkProcessing();
     const safeFile = deps.maskOutput(relative(ctx.workingDir, name).replaceAll("\\", "/"));
     return { status: output.incomplete ? "ask-human" : "ok", mode: "locale", untrusted: true, file: safeFile,
-      ...output, ...(info ? { image: info } : {}), ...(output.incomplete ? { reason: info ? "Testo incompleto. Scegli un’immagine con meno testo." : "Testo incompleto: scegli un file più corto." } : {}) };
+      ...output, ...(info ? { image: info } : requested ? { audioLanguage: deps.maskOutput(requested) } : {}), ...(output.incomplete ? { reason: info ? "Testo incompleto. Scegli un’immagine con meno testo." : "Testo incompleto: scegli un file più corto." } : {}) };
   } catch (error) {
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
     if (processingDeadline !== undefined && performance.now() >= processingDeadline) return timedOut();

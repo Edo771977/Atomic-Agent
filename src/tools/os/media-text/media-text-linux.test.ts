@@ -2,7 +2,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync, type ChildProcess } from "node:child_process";
 import { channel } from "node:diagnostics_channel";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -145,4 +145,63 @@ async function checkSpeech(voice: string, phrase: string, round: number) {
     live.mockRestore();
     await rm(root, { recursive: true, force: true });
   }
+}
+
+// Same two original eSpeak NG notes on both hosts. Reproduction in README.md.
+const speechDir = process.env.ATOMIC_AGENT_MEDIA_TEXT_SPEECH_DIR;
+const compare = ["linux", "win32"].includes(process.platform) && !!italianModel && !!speechDir &&
+  process.env.ATOMIC_AGENT_MEDIA_TEXT_E2E === "1" && process.env.ATOMIC_AGENT_MEDIA_TEXT_SPEECH === "1";
+for (const [code, reference] of [
+  ["it", "Buongiorno a tutti oggi parliamo del nostro progetto in italiano"],
+  ["fr", "Bonjour à tous nous parlons de notre nouveau projet en français"],
+] as const) {
+  it.runIf(compare).each(rounds)("speech comparison " + code + " round %i", async round => {
+    const root = await mkdtemp(join(tmpdir(), "atomic-compare-"));
+    const project = join(root, "project with spaces"), scratch = join(root, "private"), file = code + ".wav";
+    const config = configs.loadConfig();
+    config.tools.mediaText = { enabled: true };
+    config.paths.stateDir = scratch;
+    config.paths.localModelsDataDir = join(root, "models");
+    const gate = new ApprovalGate({ level: 5, emit: req => {
+      gate.resolve({ approvalId: req.approvalId, approved: req.tool === "media-text.file" });
+    } });
+    const children: ChildProcess[] = [];
+    const listener = (event: unknown) => { children.push((event as { process: ChildProcess }).process); };
+    const events = channel("child_process");
+    const fetch = vi.spyOn(globalThis, "fetch");
+    vi.stubEnv("ATOMIC_AGENT_WHISPER_MODEL", italianModel);
+    events.subscribe(listener);
+    try {
+      await mkdir(project);
+      await mkdir(scratch, { mode: 0o700 });
+      await copyFile(join(speechDir!, file), join(project, file));
+      const consumer = createRuntimeMediaTextConsumer(config, { approvals: gate, approvalRequired: true }, () => []);
+      for (const language of round % 2 ? [undefined, code] : [code, undefined]) {
+        children.length = 0;
+        const start = performance.now();
+        const result = await consumer.execute(file, { sessionId: "speech", workingDir: project, stepIndex: 0, signal: new AbortController().signal }, language);
+        const ms = performance.now() - start;
+        expect(result, result.reason).toMatchObject({ status: "ok", untrusted: true, incomplete: false });
+        expect(result.audioLanguage).toBe(language);
+        const argv = children.filter(child => child.spawnargs.includes("-nt")).map(child => child.spawnargs);
+        expect(argv).toHaveLength(1);
+        expect(argv[0]![argv[0]!.indexOf("-l") + 1]).toBe(language ?? "auto");
+        for (const child of children) {
+          expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
+          if (child.pid) expect(() => process.kill(child.pid!, 0)).toThrow();
+        }
+        expect(await readdir(scratch)).toEqual([]);
+        expect(fetch).not.toHaveBeenCalled();
+        const transcript = result.text!.split("\n").slice(2, -1).join(" ");
+        expect(transcript.trim()).not.toBe("");
+        const wer = wordErrorRate(reference, transcript);
+        console.info("SPEECH-METRIC " + JSON.stringify({ code, round, language: language ?? "auto", wer, ms }));
+      }
+    } finally {
+      events.unsubscribe(listener);
+      fetch.mockRestore();
+      vi.unstubAllEnvs();
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 }
