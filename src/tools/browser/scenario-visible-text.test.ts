@@ -5,7 +5,7 @@ import { countStaticText } from "./scenario-static-text.js";
 
 const expected = "Ordine salvato";
 interface Sample {
-  middleStyle?: Record<string, string>;
+  middleStyle?: Record<string, string>; outerClient?: number[];
   tag?: string; role?: string; outer?: string; outerStyle?: Record<string, string>; outerBox?: number[]; client?: number[]; attrs?: string[];
   style?: Record<string, string>; box?: number[]; bounds?: number[];
   noId?: boolean; generated?: boolean; layoutOnly?: boolean; rendered?: string;
@@ -39,6 +39,7 @@ function read(...samples: Sample[]) {
   for (const sample of samples) {
     const box = sample.box ?? [10, 10, 100, 18];
     const outer = sample.outer ? add(0, sample.outer, [], sample.outerBox ?? box, sample.outerStyle ?? {}) : 0;
+    if (sample.outerClient) clientRects[outer - 1] = sample.outerClient;
     const middle = sample.middleStyle ? add(outer, "DIV", [], sample.outerBox ?? box, sample.middleStyle) : outer;
     const element = add(middle, sample.generated ? "::before" : sample.tag ?? "DIV", sample.attrs ?? [], box, sample.style ?? {});
     if (sample.client) clientRects[element - 1] = sample.client;
@@ -222,7 +223,7 @@ it.each(["inline", "contents", "", "unknown"])("overflow with display '%s' and e
 
 const toast = { ...scrollport, outer: "MAIN", style: { position: "fixed" } };
 it("counts a fixed toast above a scrolling main", async () => expect(await read(toast)).toBe(1));
-it.each([
+it.each<Record<string, string>>([
   { transform: "matrix(1, 0, 0, 1, 0, 0)" }, { perspective: "2px" }, { filter: "blur(1px)" },
   { contain: "layout style" }, { contain: "paint" }, { contain: "strict" }, { contain: "content" },
   { "will-change": "opacity, transform" }, { "backdrop-filter": "blur(1px)" }, { "container-type": "size" },
@@ -232,6 +233,9 @@ it.each([
 });
 it("requires review for unreadable containing block styles", async () => {
   expect(await read({ ...toast, middleStyle: { transform: "" } })).toBeUndefined();
+});
+it("does not bypass an unknown empty client above a fixed toast", async () => {
+  expect(await read({ ...toast, outerStyle: { ...hidden, display: "" }, outerClient: [0, 0, 0, 0] })).toBeUndefined();
 });
 it.each(["static", "relative"])("absolute under %s overflow", async position => {
   expect(await read({ ...scrollport, outerBox: [0, 40, 120, 40], outerStyle: { position: "relative" },
