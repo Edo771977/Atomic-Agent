@@ -1,7 +1,9 @@
 # OCR locale di una scansione PDF di una pagina
 
-Status: proposed
+Status: sospeso
 Owner: docs/plans/
+
+**Sospeso il 17 dicembre 2026 per decisione del proprietario.** Per riprendere servono una prova della pagina singola senza riparazioni e un arresto qualificato su Windows. Nel frattempo esportare manualmente la pagina come immagine e usare `/media-text`.
 
 17 dicembre 2026 · candidato 4. **Il proprietario ha scelto (a)**, un figlio Node con PDF.js e isolamento del sistema operativo prima della prima lettura del parser. Nessun ripiego su Poppler o sul processo dell’agente. PDF resta spento e scollegato da `/media-text`.
 
