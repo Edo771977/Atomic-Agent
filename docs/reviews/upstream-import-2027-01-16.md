@@ -91,9 +91,11 @@ Prima di procedere servono anche cicli e profondità, tutti i divieti, font, box
 
 **Eseguito** docs:check. Con `core.autocrlf=true` il checkout Windows converte l’archivio in CRLF. Stessi errori di checksum riprodotti su main in un worktree separato di `821331b19b` usando `checkDocs` su quella radice. Ripristinati localmente i byte LF di Git in `docs/archive/2026-10-06`, il controllo passa. Nessuna modifica dell’archivio nel diff.
 
-**Eseguita** lettura GitHub prima della pubblicazione. Unica proposta di unione per la notte al punto 1.
+**Eseguiti** `git merge-tree --write-tree origin/main HEAD` senza conflitti e lettura GitHub. Unica proposta di unione per la notte, dopo revisione e CI, la PR di livello **[doc/test]**. Nessuna PR di sicurezza per la condizione di arresto.
 
-1. Solo questa PR **[doc/test]** dopo revisione. CI non ancora avviata alla prima rilevazione. Nessuna PR di sicurezza, per la condizione di arresto.
-2. [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) a `56ab053911` resta fuori sequenza e fuori perimetro, livello non assegnato. Workflow Test rosso per [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493), gli altri otto job di Test verdi. TUI, Self-host e Bubblewrap verdi.
+| PR aperta | Ordine | Stato osservato |
+|---|---|---|
+| [#635](https://github.com/Edo771977/Atomic-Agent/pull/635) · doc/test | 1 | Ore 22:05 di Roma, primo push `1fdfa2dc3`. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50157464449), Self-host e Bubblewrap in corso, LSP read isolation in coda. [Check dell’ultima revisione](https://github.com/Edo771977/Atomic-Agent/pull/635/checks) |
+| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) · livello non assegnato | Fuori sequenza e perimetro | `56ab053911`. Workflow Test rosso per [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493), gli altri otto job di Test verdi. TUI, Self-host e Bubblewrap verdi |
 
 Nessun merge.
