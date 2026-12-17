@@ -208,6 +208,12 @@ it.each<[string, number, number[], number?]>([
 });
 it.each(["inset(calc(10% + 2px)", "circle(max(1px, 10%)))", "inset(calc(10% + url(#x)))"])(
   "requires review for malformed math %s", async path => expect(await read({ style: { "clip-path": path } })).toBeUndefined());
+it.each(["polygon(0 0, calc(50% * 2) 0, 0 100%)", "inset(calc(10% * 2))", "circle(calc(20% * 2))"])(
+  "uses an unresolved bound only to reject %s", async path => {
+    const style = { "clip-path": path };
+    expect(await read({ style })).toBeUndefined();
+    expect(await read({ style, box: [0, 0, 1, 1], bounds: [0, 0, 80, 18] })).toBe(0);
+  });
 
 it.each(["inline", "contents", "", "unknown"])("overflow with display '%s' and empty client", async display => {
   expect(await read({ tag: "SPAN", style: { ...hidden, display }, client: [0, 0, 0, 0] }))
@@ -233,4 +239,10 @@ it.each(["static", "relative"])("absolute under %s overflow", async position => 
 });
 it("keeps clip-path while bypassing overflow", async () => {
   expect(await read({ ...toast, outerStyle: { ...hidden, "clip-path": "inset(50%)" } })).toBe(0);
+});
+it("reapplies overflow above the absolute containing block", async () => {
+  expect(await read({ ...scrollport, middleStyle: { position: "relative" }, style: { position: "absolute" } })).toBe(0);
+});
+it("keeps a fixed element's own overflow", async () => {
+  expect(await read({ ...toast, style: { ...hidden, position: "fixed" }, bounds: [10, 90, 100, 18] })).toBe(0);
 });
