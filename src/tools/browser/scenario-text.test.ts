@@ -42,7 +42,8 @@ it.each([
         const tag = mode.endsWith("-div") ? "DIV" : mode === "iframe-button" ? "BUTTON" :
           mode === "password" ? "INPUT" : ["INPUT", "SELECT", "TEXTAREA"].includes(mode) ? mode : "P";
         const strings = ["root", "child", "#document", tag, "#text", "visible", "1", "0", "contenteditable", "true", expected];
-        const defaults: Record<string, string> = { "font-size": "16px", clip: "auto", "clip-path": "none", position: "static" };
+        const defaults: Record<string, string> = { "font-size": "16px", clip: "auto", "clip-path": "none", position: "static", "overflow-x": "visible", "overflow-y": "visible",
+      "border-width": "0px", padding: "0px", margin: "0px" };
         const extra = args!.computedStyles!.slice(2).map(key => strings.push(defaults[key]!) - 1);
         const documents = [0, 1].map(frameId => ({ frameId, contentWidth: 800, contentHeight: 600,
           nodes: { backendNodeId: [1, 2, 3, 4], nodeName: [2, 3, 4, 4], nodeType: [9, 1, 3, 3], parentIndex: [-1, 0, 1, 1],

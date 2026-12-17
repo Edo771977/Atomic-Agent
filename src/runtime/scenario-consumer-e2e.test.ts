@@ -80,11 +80,13 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button"]) {
+for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button",
+  "text-panel", "text-polygon", "text-shell", "text-shell-scrolled", "text-shell-outside", "text-triangle"]) {
   const textStep = mode.startsWith("text-");
   const isolated = mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
   const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
-  const iframe = isolated || mode === "iframe" || duplicate, positive = mode !== "false" && mode !== "text-input" && mode !== "text-sr" && !duplicate;
+  const iframe = isolated || mode === "iframe" || duplicate, positive = !duplicate &&
+    !["false", "text-input", "text-sr", "text-panel", "text-shell-outside", "text-triangle"].includes(mode);
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
@@ -103,12 +105,20 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       res.setHeader("Content-Type", "text/html");
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
       if (textStep) {
-        const output = mode === "text-sr"
+        const shell = mode.startsWith("text-shell");
+        const output = mode === "text-panel" ? '<div style="height:0;overflow:hidden"><div id="result"></div></div>'
+          : mode === "text-polygon" ? '<section style="clip-path:polygon(0 0,100% 0,95% 100%,0 100%)"><p id="result"></p></section>'
+          : mode === "text-triangle" ? '<section style="width:400px;height:200px;position:relative;clip-path:polygon(0 0,100% 0,0 100%)"><div id="result" style="position:absolute;left:260px;top:150px"></div></section>'
+          : shell ? '<style>html,body{height:100%;margin:0;overflow:hidden}</style><section style="height:80px;overflow:auto;border:4px solid;padding:5px">' +
+            '<div id="result" style="margin-top:' + (mode === "text-shell" ? 0 : 300) + 'px"></div><div style="height:600px"></div></section>'
+          : mode === "text-sr"
           ? '<span class="sr-only" style="position:absolute;width:1px;height:1px;clip:rect(0,0,0,0)"></span>'
           : mode === "text-div" || mode === "text-button" ? "<div></div>" : "<p></p>";
-        const update = mode === "text-input" ? "document.querySelector('input').value" : "document.querySelector('input').nextElementSibling.textContent";
+        const update = mode === "text-input" ? "document.querySelector('input').value" :
+          "(document.getElementById('result') || document.querySelector('input').nextElementSibling).textContent";
+        const scroll = mode === "text-shell-scrolled" ? ";document.querySelector('section').scrollTop=300" : "";
         res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="console.log(\'fixture-click\');document.title=Number(document.title)+1;' +
-          update + '=\'Ordine salvato\'">Save</button><input>' + output + '<p>PAGE_SENTINEL_381277</p>' +
+          update + '=\'Ordine salvato\'' + scroll + '">Save</button><input>' + output + '<p>PAGE_SENTINEL_381277</p>' +
           (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
         return;
       }

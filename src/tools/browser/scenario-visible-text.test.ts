@@ -5,7 +5,7 @@ import { countStaticText } from "./scenario-static-text.js";
 
 const expected = "Ordine salvato";
 interface Sample {
-  tag?: string; role?: string; outer?: string; attrs?: string[];
+  tag?: string; role?: string; outer?: string; outerStyle?: Record<string, string>; outerBox?: number[]; client?: number[]; attrs?: string[];
   style?: Record<string, string>; box?: number[]; bounds?: number[];
   noId?: boolean; generated?: boolean; layoutOnly?: boolean; rendered?: string;
 }
@@ -16,6 +16,7 @@ function read(...samples: Sample[]) {
   const nodes = { backendNodeId: [1], nodeName: [str("#document")], nodeType: [9], parentIndex: [-1], attributes: [[] as number[]] };
   const ax: object[] = [{ nodeId: "1", frameId: "root", role: { value: "RootWebArea" } }];
   const bounds: number[][] = [], text: number[] = [], nodeIndex: number[] = [];
+  const clientRects: number[][] = [];
   const styles: Record<string, string>[] = [];
   function add(parent: number, tag: string, attrs: string[], box: number[], style: Record<string, string>, value?: string) {
     const index = nodes.nodeType.length;
@@ -26,14 +27,17 @@ function read(...samples: Sample[]) {
     nodes.attributes.push(attrs.map(str));
     nodeIndex.push(index);
     bounds.push(box);
+    clientRects.push([0, 0, box[2]!, box[3]!]);
     text.push(value ? str(value) : -1);
-    styles.push({ opacity: "1", visibility: "visible", "font-size": "16px", clip: "auto", "clip-path": "none", position: "static", ...style });
+    styles.push({ opacity: "1", visibility: "visible", "font-size": "16px", clip: "auto", "clip-path": "none", position: "static", "overflow-x": "visible", "overflow-y": "visible",
+      "border-width": "0px", padding: "0px", margin: "0px", ...style });
     return index;
   }
   for (const sample of samples) {
     const box = sample.box ?? [10, 10, 100, 18];
-    const outer = sample.outer ? add(0, sample.outer, [], box, {}) : 0;
+    const outer = sample.outer ? add(0, sample.outer, [], sample.outerBox ?? box, sample.outerStyle ?? {}) : 0;
     const element = add(outer, sample.generated ? "::before" : sample.tag ?? "DIV", sample.attrs ?? [], box, sample.style ?? {});
+    if (sample.client) clientRects[element - 1] = sample.client;
     const leaf = add(element, "#text", [], sample.bounds ?? box, sample.style ?? {}, sample.rendered ?? expected);
     ax.push({ nodeId: String(element + 1), parentId: "1", backendDOMNodeId: element + 1, role: { value: sample.role ?? "generic" },
       name: { value: expected, sources: [{ type: "attribute" }] } });
@@ -46,7 +50,7 @@ function read(...samples: Sample[]) {
   }
   const session = { send: async (method: string, args: { computedStyles: string[] }) => {
     if (method === "Accessibility.getFullAXTree") return { nodes: ax };
-    const layout = { bounds, text, nodeIndex, styles: styles.map(row => args.computedStyles.map(key => str(row[key]!))) };
+    const layout = { clientRects, bounds, text, nodeIndex, styles: styles.map(row => args.computedStyles.map(key => str(row[key]!))) };
     return { strings, documents: [{ frameId: str("root"), contentWidth: 800, contentHeight: 1600, nodes, layout }] };
   } } as unknown as CDPSession;
   return countStaticText(session, "root", expected, () => true);
@@ -92,8 +96,93 @@ it("cannot verify divergent first-letter layout", async () => {
 it.each(["textbox", "searchbox", "combobox", "listbox", "spinbutton"])("excludes %s ancestry", async role => {
   expect(await read({ role }, {})).toBe(1);
 });
-it("requires review for unsupported clipping and unresolved DOM identity", async () => {
-  expect(await read({ style: { "clip-path": "circle(40%)" } })).toBeUndefined();
+it("counts supported shapes and requires review for unresolved DOM identity", async () => {
+  expect(await read({ style: { "clip-path": "circle(40%)" } })).toBe(1);
   expect(await read({ noId: true })).toBeUndefined();
   expect(await read({ style: { "clip-path": "inset(0px)" } })).toBe(1);
+});
+
+const hidden = { "overflow-x": "hidden", "overflow-y": "hidden" };
+const scrollport = { outer: "DIV", outerStyle: { "overflow-y": "auto" }, outerBox: [0, 40, 120, 40] };
+it.each<[string, Sample, number]>([
+  ["sr-only without clip", { box: [10, 10, 1, 1], bounds: [10, 10, 100, 18], style: { ...hidden, position: "absolute" } }, 0],
+  ["height zero", { outer: "DIV", outerBox: [10, 10, 100, 0], outerStyle: hidden }, 0],
+  ["max-height zero", { box: [10, 10, 100, 0], bounds: [10, 10, 100, 18], style: hidden }, 0],
+  ["horizontal overflow", { style: { "overflow-x": "hidden" }, bounds: [150, 10, 40, 18] }, 0],
+  ["vertical escape allowed", { style: { "overflow-x": "clip" }, bounds: [20, 200, 40, 18] }, 1],
+  ["border is not visible content", { box: [0, 0, 100, 100], client: [5, 5, 90, 90], bounds: [10, 95, 50, 20], style: hidden }, 0],
+  ["auto initially visible", { ...scrollport, box: [10, 40, 100, 18] }, 1],
+  ["auto scrolled into view", { ...scrollport, box: [10, 55, 100, 18] }, 1],
+  ["auto below", { ...scrollport, box: [10, 90, 100, 18] }, 0],
+  ["auto above", { ...scrollport, box: [10, 10, 100, 18] }, 0],
+  ["scroll sliver", { ...scrollport, outerStyle: { "overflow-y": "scroll" }, box: [10, 79, 100, 18] }, 0],
+  ["clip two pixels", { ...scrollport, outerStyle: { "overflow-y": "clip" }, box: [10, 78, 100, 18] }, 1],
+  ["BODY propagated", { tag: "BODY", box: [0, 0, 0, 0], bounds: [20, 20, 40, 18], style: hidden }, 1],
+  ["HTML propagated", { tag: "HTML", box: [0, 0, 0, 0], bounds: [20, 20, 40, 18], style: hidden }, 1],
+])("overflow %s", async (_, sample, count) => expect(await read(sample)).toBe(count));
+
+it.each<[string, number, number[]?]>([
+  ["polygon(0 0, 100% 0, 100% 100%, 0 100%)", 1],
+  ["polygon(evenodd, 0 0, 100% 0, 0 100%, 100% 100%)", 1],
+  ["polygon(0 0, 50% 0, 50% 100%, 0 100%)", 0, [49, 10, 30, 20]],
+  ["circle(at center)", 1], ["ellipse()", 1],
+  ["inset(0 round 5px 15px / 10% 12%)", 1],
+  ["ellipse(45% 40% at 50% 50%)", 1], ["circle(closest-side at center)", 1],
+  ["ellipse(farthest-side closest-side at right center)", 1],
+  ["circle(0)", 0], ["ellipse(10px 0px)", 0],
+  ["polygon(10px 10px, 10px 10px, 10px 10px)", 0],
+  ["polygon(0 0, 50% 50%, 100% 100%)", 0],
+  ["inset(0 round 12px)", 1], ["inset(10px) border-box", 1],
+  ["inset(50% round 12px)", 0], ["border-box circle(40%)", 1],
+  ["inset(0 round 50%)", 0, [0, 0, 10, 10]],
+  ["circle(50%)", 0, [0, 0, 10, 10]], ["ellipse(50% 50%)", 0, [90, 90, 10, 10]],
+  ["polygon(0 0, 100% 0, 0 100%)", 0, [70, 70, 20, 20]],
+  ["polygon(0 0, 100% 0, 100% 100%, 70% 100%, 70% 20%, 30% 20%, 30% 100%, 0 100%)", 0, [40, 50, 20, 20]],
+  ["circle(40px at 50px 50px)", 1, [80, 40, 20, 20]],
+])("shape %s", async (path, count, bounds) => {
+  const sample = { box: [0, 0, 100, 100], bounds, style: { "clip-path": path } };
+  expect(await read(sample)).toBe(count);
+  expect(await read({}, sample)).toBe(1 + count);
+});
+it.each(["url(#x)", "path('M0 0')", "unknown(10px)"])("needs review for %s", async path => {
+  expect(await read({ style: { "clip-path": path } })).toBeUndefined();
+});
+it("applies the shape to the final area left by outer overflow", async () => {
+  expect(await read({ box: [0, 0, 100, 100], style: { "clip-path": "circle(50%)" },
+    outer: "DIV", outerBox: [0, 0, 10, 10], outerStyle: hidden })).toBe(0);
+});
+
+it.each<[string, number]>([
+  ["inset(0) content-box", 0], ["padding-box inset(0)", 1],
+  ["circle(50% at center) content-box", 0], ["inset(0) margin-box", 1],
+])("uses reference edges for %s", async (path, count) => {
+  expect(await read({ box: [0, 0, 100, 100], bounds: [5, 40, 10, 20],
+    style: { "clip-path": path, padding: "12px", "border-width": "5px", margin: "1px 5px" } })).toBe(count);
+});
+
+it("does not combine disjoint witnesses from nested shapes", async () => {
+  expect(await read({ outer: "DIV", box: [0, 0, 100, 100],
+    style: { "clip-path": "polygon(0 0, 90% 0, 0 90%)" },
+    outerStyle: { "clip-path": "polygon(100% 100%, 100% 10%, 10% 100%)" } })).toBe(0);
+});
+
+it.each([[-50, 0], [-10, 1]])("requires overlap inside the document at x=%i", async (x, count) => {
+  expect(await read({ box: [x, 0, 100, 100], bounds: [x, 80, 100, 20],
+    style: { "clip-path": "polygon(0 0, 100% 0, 0 100%)" } })).toBe(count);
+});
+
+it("clips to a rectangular inset before testing the circle", async () => {
+  expect(await read({ outer: "DIV", box: [0, 0, 100, 100],
+    style: { "clip-path": "circle(50%)" }, outerStyle: { "clip-path": "inset(0 90% 90% 0)" } })).toBe(0);
+});
+
+it("keeps a common interval in nested clips", async () => {
+  expect(await read({ outer: "DIV", box: [0, 0, 100, 100],
+    style: { "clip-path": "circle(50%)" }, outerStyle: { "clip-path": "polygon(0 0, 100% 0, 0 100%)" } })).toBe(1);
+});
+
+it("requests review beyond the polygon work limit", async () => {
+  const polygon = (n: number) => "polygon(0 0, 100% 0, 100% 100%" + ", 0 100%".repeat(n - 3) + ")";
+  expect(await read({ style: { "clip-path": polygon(128) } })).toBe(1);
+  expect(await read({ style: { "clip-path": polygon(129) } })).toBeUndefined();
 });
