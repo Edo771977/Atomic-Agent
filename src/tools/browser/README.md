@@ -287,12 +287,45 @@ Scenario saves revalidate the canonical JSON encoding against the per-scenario b
 For a version 1 `text` step, the guarded read supplies only page and frame
 metadata to the registry. The same poll pins the page and loader identities
 for the subsequent per-frame AX read. [Static text matching](scenario-static-text.ts)
-accepts a complete StaticText node sourced from contents under a paragraph,
-heading, cell, label, status or alert. It excludes editable/control ancestry.
-Chromium layout must corroborate the same text-node ID, rendered text,
-nonempty bounds, visibility and nonzero opacity along the ancestor chain.
-Layout cannot provide a match on its own. No page script is run by the check.
-These are accessibility and layout checks, without pixel occlusion testing.
+counts non-ignored StaticText nodes with an active contents source in any
+container, including body text, generic elements, buttons, links and dialogs.
+The same rule vetoes matches in every child frame. The excluded AX roles
+are textbox, searchbox, combobox, listbox, option and spinbutton. Hidden
+or editable ancestry, input, textarea, select, option and generated content
+remain excluded. Names supplied by attributes alone never count.
+
+DOMSnapshot can only veto an AX candidate. Match its DOM text node and
+rendered text, check visibility and opacity up the tree and the rendered
+font size on the text row. Intersect text bounds with applicable ancestor
+clip rects and clip-path bounds. For overflow-x and overflow-y, hidden,
+clip, scroll and auto each restrict their own axis to the current client
+rectangle. DOMSnapshot layout bounds already include internal scrolling.
+Add the client offsets to the ancestor origin once. HTML and BODY use the
+document check instead. At least 2 by 2 CSS pixels must remain and intersect
+the document, including content below the fold. A match outside an internal
+scrollport stays absent until it comes into view or polling expires.
+Inline and display:contents wrappers do not clip overflow. An unknown
+display with a zero-by-zero client and a nonempty box needs review.
+After a fixed or absolute box, skip overflow up to its containing block.
+Transforms, perspective, filters, containment and related will-change
+values can establish that block. For absolute positioning, a positioned
+ancestor also qualifies. Keep applying clip and clip-path throughout.
+
+[Clip geometry](scenario-text-clip.ts) resolves simple inset (including
+round), polygon, circle and ellipse in px or %, including center and side
+keywords and CSS border, padding, content and margin boxes. Balanced
+calc, min, max and clamp expressions resolve px and percentage sums and
+differences per axis (up to 16 nested levels). Unresolved math can only
+exclude a candidate by its outer bounds. Any survivor needs review. A bounding box
+alone cannot confirm overlap. Horizontal slices must share an interval
+inside the text and all clips. The polygon sweep respects the fill rule.
+URL references, path(), unsupported syntax, unresolved curved intersections,
+excessive geometry (over 128 polygon points per shape, 128 non-horizontal
+edges combined or 512 sweep levels) and divergent rendered text require
+human review. No page script, pixel, contrast or occlusion test is involved.
+Version 1, digest and trust stay unchanged.
+A missing message can now pass, and a former success can become ambiguous
+or disappear if it was only screen-reader text.
 
 Only the expected public literal travels with the definition and digest.
 The UI masks previews and rejects known secrets. Text replay suppresses

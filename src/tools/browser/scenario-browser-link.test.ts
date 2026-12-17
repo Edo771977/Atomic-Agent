@@ -17,7 +17,10 @@ it.for(["selected box", "static text"])("checks %s with and without a cross-site
   const server = createServer((req, res) => {
     res.setHeader("Content-Type", "text/html");
     res.end(req.url === "/widget" ? "<button>Widget</button>" :
-      '<link rel="icon" href="data:,"><label><input type="checkbox" checked>Saved</label><p>Ordine salvato</p>' +
+      '<link rel="icon" href="data:,"><label><input type="checkbox" checked>Saved</label><div>Ordine salvato</div>' +
+      '<div style="height:0;overflow:hidden"><div>Ordine salvato</div></div>' +
+      '<span style="position:absolute;width:1px;height:1px;clip:rect(0,0,0,0)">Ordine salvato</span>' +
+      '<style>.generated::before,.generated::after{content:"Ordine salvato"}</style><div class="generated"></div>' +
       '<h2 aria-label="Ordine salvato">Heading</h2><p hidden>Ordine salvato</p><p style="opacity:0">Ordine salvato</p>' +
       '<p><input value="Ordine salvato"><input type="password" value="Ordine salvato"><textarea>Ordine salvato</textarea>' +
       '<select><option>Ordine salvato</option></select></p><div contenteditable><p>Ordine salvato</p></div>' +

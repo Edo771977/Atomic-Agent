@@ -11,6 +11,7 @@ const url = "https://example.test/";
 const frame = (id: string) => ({ url: () => url, _connection: { toImpl: () => ({ _id: id, _firedLifecycleEvents: new Set(["load"]) }) } });
 
 it.each([
+  ["iframe-div", ambiguous], ["cross-div", ambiguous], ["iframe-button", ambiguous],
   ["present", "ok"], ...["heading", "cell", "LabelText", "status", "alert"].map(role => [role, "ok"]),
   ["attribute", missing], ["control", missing], ["empty", unknown], ["absent", missing], ["delay", "ok"], ["late", missing], ["twice", ambiguous],
   ["partial", missing], ["case", missing], ["NFC", "ok"], ["split", missing], ["INPUT", missing],
@@ -22,12 +23,12 @@ it.each([
   vi.useFakeTimers();
   const frames = [frame("root"), frame("child")];
   if (mode === "bridge") Object.assign(frames[1]!, { _connection: {} });
-  const remote = mode === "cross" || mode === "denied";
+  const remote = mode === "cross-div" || mode === "cross" || mode === "denied";
   let polls = 0, trees = 0;
   const tree = (id: string) => ({ frame: { id, loaderId: "doc" } });
   const connect = async (target: unknown) => ({
     detach: vi.fn(),
-    send: async (method: string, args?: { frameId?: string }) => {
+    send: async (method: string, args?: { frameId?: string; computedStyles?: string[] }) => {
       if (method === "Page.getFrameTree") {
         if (target === frames[1]) {
           if (mode === "denied") throw Error("PAGE_SENTINEL");
@@ -38,12 +39,16 @@ it.each([
         return { frameTree: { ...root, childFrames: remote ? [] : [tree("child")] } };
       }
       if (method === "DOMSnapshot.captureSnapshot") {
-        const tag = mode === "password" ? "INPUT" : ["INPUT", "SELECT", "TEXTAREA"].includes(mode) ? mode : "P";
+        const tag = mode.endsWith("-div") ? "DIV" : mode === "iframe-button" ? "BUTTON" :
+          mode === "password" ? "INPUT" : ["INPUT", "SELECT", "TEXTAREA"].includes(mode) ? mode : "P";
         const strings = ["root", "child", "#document", tag, "#text", "visible", "1", "0", "contenteditable", "true", expected];
-        const documents = [0, 1].map(frameId => ({ frameId,
+        const defaults: Record<string, string> = { "font-size": "16px", clip: "auto", "clip-path": "none", position: "static", "overflow-x": "visible", "overflow-y": "visible",
+      "border-width": "0px", padding: "0px", margin: "0px" };
+        const extra = args!.computedStyles!.slice(2).map(key => strings.push(defaults[key]!) - 1);
+        const documents = [0, 1].map(frameId => ({ frameId, contentWidth: 800, contentHeight: 600,
           nodes: { backendNodeId: [1, 2, 3, 4], nodeName: [2, 3, 4, 4], nodeType: [9, 1, 3, 3], parentIndex: [-1, 0, 1, 1],
             attributes: [[], mode === "editable" ? [8, 9] : [], [], []] },
-          layout: { text: [-1, 10, 10], nodeIndex: [1, 2, 3], styles: [[mode === "opacity" ? 7 : 6, 5], [6, 5], [6, 5]],
+          layout: { text: [-1, 10, 10], nodeIndex: [1, 2, 3], styles: [[mode === "opacity" ? 7 : 6, 5, ...extra], [6, 5, ...extra], [6, 5, ...extra]],
             bounds: Array(3).fill([0, 0, 50, 20]) },
         }));
         return { strings, documents };
@@ -51,13 +56,14 @@ it.each([
       if (method !== "Accessibility.getFullAXTree") throw Error("unexpected browser operation");
       const child = args?.frameId === "child";
       if (!child) polls++;
-      const show = child ? ["frame", "cross", "only-frame"].includes(mode) :
+      const show = child ? ["frame", "cross", "only-frame", "iframe-div", "cross-div", "iframe-button"].includes(mode) :
         !["absent", "only-frame"].includes(mode) && polls > (mode === "delay" ? 1 : mode === "late" ? 2 : 0);
       const value = mode === "partial" ? expected + " davvero" : mode === "case" ? expected.toLowerCase() :
         mode === "NFC" ? "Citta\u0300   salvata" : expected;
       const values = !show ? [] : mode === "split" ? expected.split(" ") : mode === "twice" ? [value, value] : [value];
       if (mode === "empty" && child) return { nodes: [] };
-      const container = ["heading", "cell", "LabelText", "status", "alert"].includes(mode) ? mode : "paragraph";
+      const container = child && mode.endsWith("-div") ? "generic" : child && mode === "iframe-button" ? "button" :
+        ["heading", "cell", "LabelText", "status", "alert"].includes(mode) ? mode : "paragraph";
       return { nodes: [
         { nodeId: "1", frameId: args?.frameId, role: { value: "RootWebArea" } },
         { nodeId: "2", parentId: "1", role: { value: container }, properties: mode === "control" ? [{ name: "editable" }] : [] },
