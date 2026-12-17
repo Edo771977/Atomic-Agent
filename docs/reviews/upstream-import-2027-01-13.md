@@ -68,9 +68,9 @@ Node 26.13.1, Chromium 156 su Debian 12 in Docker sotto `tini -s` e Chrome 158 s
 | Testo riportato in vista dallo scroll | Superata | 20/20 | 20/20 |
 | Testo sotto il pannello | Non trovato | 20/20 | 20/20 |
 
-Nel primo ciclo Windows in parallelo su una revisione intermedia, il giro 14 di `text-panel` ha superato il limite di 30 s (30,509 s). Vitest lo ha segnato fallito anche se la metrica finale riporta un click, zero richieste aggiuntive, chiusura e zero residui. La tabella usa la ripetizione integrale sul commit pubblicato. Soglie e timeout invariati.
+In un ciclo Windows in parallelo su una revisione intermedia, il giro 14 di `text-panel` ha superato il limite di 30 s (30,509 s). Vitest lo ha segnato fallito anche se la metrica finale riporta un click, zero richieste aggiuntive, chiusura e zero residui. La tabella usa la ripetizione integrale sul commit pubblicato. Soglie e timeout invariati. **Eseguito** lo stesso giro isolato su Windows con la nuova fixture e il codice di main, filtro `-t "live check text-panel round 14$"`. Passato in 19,68 s, timeout non riprodotto.
 
-**Eseguiti** sul commit pubblicato 120/120 nuovi giri per sistema. Su Linux sono passati anche i 120 giri delle notti 38 e 39. La ripetizione dei sei casi precedenti su Windows è ancora in corso al rilevamento.
+**Eseguiti** sul commit pubblicato 240/240 replay per sistema, 480/480 in totale. Oltre ai sei casi della tabella, 20 giri per ciascuno dei sei casi delle notti 38 e 39. Il riepilogo automatico di una serie Windows cercava i log con il prefisso della serie precedente. Verificati direttamente gli esiti Vitest e le metriche dei file corretti, con i giri da 1 a 20 per caso.
 
 Un click invocato e osservato a ogni giro, zero richieste aggiuntive durante la verifica, sessione di replay chiusa e nessun processo residuo identificato da PID e data di nascita. Nessun sentinel della pagina negli esiti, eventi, proiezioni di approvazione del sidecar, trace, log o file di stato controllati. Sessione non salvata. Browser arrestato a fine giro. Al termine in Linux restavano soltanto il processo di attesa del contenitore e il comando di inventario. Contenitore riportato allo stato iniziale arrestato, PID 0.
 
@@ -84,10 +84,12 @@ Un click invocato e osservato a ogni giro, zero richieste aggiuntive durante la 
 
 **Eseguiti** sui due rami lint, imports:check, typecheck:tests e docs:check. Nessuna nuova diagnostica sulle 659 censite. **Eseguiti** anche il controllo UTF-8 e `git merge-tree --write-tree` con main per entrambe le PR e tra i due rami, senza conflitti. Nessuna PR unita.
 
-**Eseguita** la lettura della CI della #630 su `522638c92` alle 08:58 di Roma. Undici job riusciti, dieci in corso e promptfoo saltato dal workflow. [Image-smoke](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822328/job/154133002381) e i tre job Bubblewrap, incluso [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822095/job/154133004198), verdi. Nessun “Premature close” negli undici log disponibili. **Non eseguita** la verifica dei log ancora in corso, inclusi [test con installazione predefinita](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822141/job/154133003216) e Windows core reliability. W10.2 mantiene la mediana delle tre misure.
+**Eseguita** la lettura delle PR aperte e dei job della #630 su `522638c92` alle 09:15 di Roma. Diciannove job riusciti, due misure W10.2 native_tools in corso ([seconda](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822141/job/154133003451) e [terza](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822141/job/154133003619)) e promptfoo saltato dal workflow. W10.2 calcola la mediana delle tre misure. **Non eseguita** la lettura dei log ancora indisponibili.
+
+**Eseguito** il controllo dei 19 log conclusi della #630. Nessun “Premature close”. [Image-smoke](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822328/job/154133002381), Windows core reliability e i tre job Bubblewrap, incluso [ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822095/job/154133004198), verdi. Il [job con installazione predefinita](https://github.com/Edo771977/Atomic-Agent/actions/runs/50002822141/job/154133003216) conferma 15/15 test con browser reale e nessuno saltato. L’aggiornamento del rapporto riavvia le verifiche della #632.
 
 | Ordine | PR | Livello | Head osservato |
 |---|---|---|---|
 | 1 | [#630](https://github.com/Edo771977/Atomic-Agent/pull/630) | sicurezza | `522638c92` |
-| 2 | Questo rapporto da main | doc/test | `night40/report` |
+| 2 | [#632](https://github.com/Edo771977/Atomic-Agent/pull/632) da main | doc/test | `75e6731a0`, 6 job verdi e 10 in corso prima dell’aggiornamento del rapporto |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | non dichiarato | `56ab053911`, 14 job verdi e [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) rosso |
