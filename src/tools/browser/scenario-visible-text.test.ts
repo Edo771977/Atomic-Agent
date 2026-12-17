@@ -5,6 +5,7 @@ import { countStaticText } from "./scenario-static-text.js";
 
 const expected = "Ordine salvato";
 interface Sample {
+  middleStyle?: Record<string, string>;
   tag?: string; role?: string; outer?: string; outerStyle?: Record<string, string>; outerBox?: number[]; client?: number[]; attrs?: string[];
   style?: Record<string, string>; box?: number[]; bounds?: number[];
   noId?: boolean; generated?: boolean; layoutOnly?: boolean; rendered?: string;
@@ -30,13 +31,16 @@ function read(...samples: Sample[]) {
     clientRects.push([0, 0, box[2]!, box[3]!]);
     text.push(value ? str(value) : -1);
     styles.push({ opacity: "1", visibility: "visible", "font-size": "16px", clip: "auto", "clip-path": "none", position: "static", "overflow-x": "visible", "overflow-y": "visible",
-      "border-width": "0px", padding: "0px", margin: "0px", ...style });
+      "border-width": "0px", padding: "0px", margin: "0px", display: "block", transform: "none", filter: "none",
+      perspective: "none", contain: "none", "will-change": "auto", "backdrop-filter": "none", "container-type": "normal",
+      translate: "none", rotate: "none", scale: "none", "content-visibility": "visible", ...style });
     return index;
   }
   for (const sample of samples) {
     const box = sample.box ?? [10, 10, 100, 18];
     const outer = sample.outer ? add(0, sample.outer, [], sample.outerBox ?? box, sample.outerStyle ?? {}) : 0;
-    const element = add(outer, sample.generated ? "::before" : sample.tag ?? "DIV", sample.attrs ?? [], box, sample.style ?? {});
+    const middle = sample.middleStyle ? add(outer, "DIV", [], sample.outerBox ?? box, sample.middleStyle) : outer;
+    const element = add(middle, sample.generated ? "::before" : sample.tag ?? "DIV", sample.attrs ?? [], box, sample.style ?? {});
     if (sample.client) clientRects[element - 1] = sample.client;
     const leaf = add(element, "#text", [], sample.bounds ?? box, sample.style ?? {}, sample.rendered ?? expected);
     ax.push({ nodeId: String(element + 1), parentId: "1", backendDOMNodeId: element + 1, role: { value: sample.role ?? "generic" },
@@ -185,4 +189,48 @@ it("requests review beyond the polygon work limit", async () => {
   const polygon = (n: number) => "polygon(0 0, 100% 0, 100% 100%" + ", 0 100%".repeat(n - 3) + ")";
   expect(await read({ style: { "clip-path": polygon(128) } })).toBe(1);
   expect(await read({ style: { "clip-path": polygon(129) } })).toBeUndefined();
+});
+
+const diagonal = "polygon(0px 0px, 100% 0px, 100% calc(100% - 40px), 0px 100%)";
+it.each<[string, number, number[], number?]>([
+  [diagonal, 1, [80, 40, 15, 15]],
+  [diagonal, 0, [80, 80, 15, 15]],
+  [diagonal, 0, [0, 0, 80, 18], 1],
+  ["inset(calc(10px + 5%))", 1, [30, 30, 40, 18]],
+  ["inset(calc(10px + 5%))", 0, [0, 0, 12, 12]],
+  ["inset(max(50%, calc(10% + 1px)))", 0, [30, 30, 40, 18]],
+  ["circle(clamp(0px, min(30%, 40px), 50%))", 1, [40, 40, 20, 20]],
+  ["circle(min(0px, 40%))", 0, [40, 40, 20, 20]],
+])("CSS math %s, expected %i at %j", async (path, count, bounds, size = 100) => {
+  const sample = { style: { "clip-path": path }, box: [0, 0, size, size], bounds };
+  expect(await read(sample)).toBe(count);
+  expect(await read({}, sample)).toBe(1 + count);
+});
+it.each(["inset(calc(10% + 2px)", "circle(max(1px, 10%)))", "inset(calc(10% + url(#x)))"])(
+  "requires review for malformed math %s", async path => expect(await read({ style: { "clip-path": path } })).toBeUndefined());
+
+it.each(["inline", "contents", "", "unknown"])("overflow with display '%s' and empty client", async display => {
+  expect(await read({ tag: "SPAN", style: { ...hidden, display }, client: [0, 0, 0, 0] }))
+    .toBe(display === "inline" || display === "contents" ? 1 : undefined);
+});
+
+const toast = { ...scrollport, outer: "MAIN", style: { position: "fixed" } };
+it("counts a fixed toast above a scrolling main", async () => expect(await read(toast)).toBe(1));
+it.each([
+  { transform: "matrix(1, 0, 0, 1, 0, 0)" }, { perspective: "2px" }, { filter: "blur(1px)" },
+  { contain: "layout style" }, { contain: "paint" }, { contain: "strict" }, { contain: "content" },
+  { "will-change": "opacity, transform" }, { "backdrop-filter": "blur(1px)" }, { "container-type": "size" },
+  { translate: "0px" }, { rotate: "0deg" }, { scale: "1" }, { "content-visibility": "auto" },
+])("reapplies overflow above a fixed containing block %j", async middleStyle => {
+  expect(await read({ ...toast, middleStyle })).toBe(0);
+});
+it("requires review for unreadable containing block styles", async () => {
+  expect(await read({ ...toast, middleStyle: { transform: "" } })).toBeUndefined();
+});
+it.each(["static", "relative"])("absolute under %s overflow", async position => {
+  expect(await read({ ...scrollport, outerBox: [0, 40, 120, 40], outerStyle: { position: "relative" },
+    middleStyle: { ...hidden, position }, style: { position: "absolute" } })).toBe(position === "static" ? 1 : 0);
+});
+it("keeps clip-path while bypassing overflow", async () => {
+  expect(await read({ ...toast, outerStyle: { ...hidden, "clip-path": "inset(50%)" } })).toBe(0);
 });

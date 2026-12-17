@@ -81,7 +81,8 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
 }, 30000);
 
 for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button",
-  "text-panel", "text-polygon", "text-shell", "text-shell-scrolled", "text-shell-outside", "text-triangle"]) {
+  "text-panel", "text-polygon", "text-shell", "text-shell-scrolled", "text-shell-outside", "text-triangle",
+  "text-calc", "text-inline", "text-fixed"]) {
   const textStep = mode.startsWith("text-");
   const isolated = mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
   const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
@@ -108,6 +109,10 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
         const shell = mode.startsWith("text-shell");
         const output = mode === "text-panel" ? '<div style="height:0;overflow:hidden"><div id="result"></div></div>'
           : mode === "text-polygon" ? '<section style="clip-path:polygon(0 0,100% 0,95% 100%,0 100%)"><p id="result"></p></section>'
+          : mode === "text-calc" ? '<section style="height:120px;clip-path:polygon(0 0,100% 0,100% calc(100% - 40px),0 100%)"><p id="result"></p></section>'
+          : mode === "text-inline" ? '<span id="result" style="overflow:hidden"></span>'
+          : mode === "text-fixed" ? '<header style="height:60px"></header><main style="height:100px;overflow:auto">' +
+            '<div id="result" style="position:fixed;left:20px;top:40px"></div><div style="height:600px"></div></main>'
           : mode === "text-triangle" ? '<section style="width:400px;height:200px;position:relative;clip-path:polygon(0 0,100% 0,0 100%)"><div id="result" style="position:absolute;left:260px;top:150px"></div></section>'
           : shell ? '<style>html,body{height:100%;margin:0;overflow:hidden}</style><section style="height:80px;overflow:auto;border:4px solid;padding:5px">' +
             '<div id="result" style="margin-top:' + (mode === "text-shell" ? 0 : 300) + 'px"></div><div style="height:600px"></div></section>'
