@@ -9,6 +9,8 @@ export type ScenarioAction = WithoutRef<Exclude<PageActionInput, { action: "uplo
 type StepInfo = { url?: string; pageDigest?: string };
 export type ScenarioStep = StepInfo & (
   { kind: "screen" } | { kind: "navigate"; url: string } | { kind: "search"; query: string; engine?: "google" | "duckduckgo" | "bing" } |
+  ({ kind: "value"; target: ScenarioTarget & { role: "textbox" | "searchbox" | "spinbutton" | "combobox" }; timeoutMs?: number } &
+    ({ value: string; param?: never } | { param: string; value?: never })) |
   { kind: "text"; text: string; timeoutMs?: number } |
   { kind: "check"; target: ScenarioTarget & { role: "checkbox" | "radio" | "switch" | "menuitemcheckbox" }; state: "checked" | "unchecked"; timeoutMs?: number } |
   { kind: "click"; target: ScenarioTarget; button?: "left" | "right" | "middle"; modifiers?: ("Alt" | "Control" | "Meta" | "Shift")[] } |
@@ -27,8 +29,8 @@ export type ScenarioParameter = { name: string; secret: boolean } & (
   { type: "enum"; secret: false; values: readonly string[] }
 );
 export class ScenarioParameterError extends Error {
-  constructor(reason: "cancelled" | "invalid" | "confidential") {
-    super(reason === "confidential" ? "Cannot use this scenario because a list value matches confidential data. Ask the human to review the list." :
+  constructor(reason: "private-value" | "cancelled" | "invalid" | "confidential") {
+    super(reason === "private-value" ? "dati riservati" : reason === "confidential" ? "Cannot use this scenario because a list value matches confidential data. Ask the human to review the list." :
       reason === "cancelled" ? "Scenario input cancelled." :
       "Invalid parameter after three attempts. Ask the human to review the format.");
   }
@@ -107,7 +109,7 @@ function action(value: unknown, hasTarget: boolean): boolean {
     default: return false;
   }
 }
-function step(value: unknown, params: Set<string>): boolean {
+function step(value: unknown, params: Set<string>, comparable: Set<string>): boolean {
   const s = object(value); if (!s || s.url !== undefined && !url(s.url) || s.pageDigest !== undefined && !text(s.pageDigest, 128)) return false;
   const base = ["kind", "url", "pageDigest"];
   switch (s.kind) {
@@ -118,6 +120,12 @@ function step(value: unknown, params: Set<string>): boolean {
       typeof s.text === "string" && s.text.trim().length > 0 && [...s.text].length <= 200 &&
       !deceptiveDisplayText(s.text) && !/\p{Cs}/u.test(s.text) &&
       (s.timeoutMs === undefined || (integer(s.timeoutMs, 30000) && s.timeoutMs !== 0));
+    case "value": return keys(s, [...base, "target", "value", "param", "timeoutMs"]) && target(s.target) &&
+      ["textbox", "searchbox", "spinbutton", "combobox"].includes((s.target as ScenarioTarget).role) &&
+      (s.timeoutMs === undefined || (integer(s.timeoutMs, 30000) && s.timeoutMs !== 0)) &&
+      (s.param === undefined
+        ? typeof s.value === "string" && [...s.value].length <= 200 && !deceptiveDisplayText(s.value) && !/\p{Cs}/u.test(s.value)
+        : s.value === undefined && typeof s.param === "string" && comparable.has(s.param));
     case "check": return keys(s, [...base, "target", "state", "timeoutMs"]) && target(s.target) &&
       ["checkbox", "radio", "switch", "menuitemcheckbox"].includes((s.target as ScenarioTarget).role) &&
       (s.state === "checked" || s.state === "unchecked") &&
@@ -139,12 +147,13 @@ export function parseScenarioContract(raw: string): Readonly<ScenarioContract> |
   if (!v || !keys(v, ["version", "name", "createdAt", "params", "steps"]) || v.version !== 1 || typeof v.name !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(v.name) ||
       typeof v.createdAt !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v.createdAt) || !Number.isFinite(Date.parse(v.createdAt)) || new Date(v.createdAt).toISOString() !== v.createdAt ||
       !Array.isArray(v.params) || v.params.length > 100 || !Array.isArray(v.steps) || v.steps.length > 200) return null;
-  const params = new Set<string>();
+  const params = new Set<string>(), comparable = new Set<string>();
   for (const value of v.params) {
     const p = object(value);
     if (!p || !parameterFields(p) || typeof p.name !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(p.name) || typeof p.secret !== "boolean" || params.has(p.name)) return null;
     params.add(p.name);
+    if (p.type && !p.secret) comparable.add(p.name);
   }
-  if (!v.steps.every(s => step(s, params))) return null;
+  if (!v.steps.every(s => step(s, params, comparable))) return null;
   freeze(v); return v as unknown as Readonly<ScenarioContract>;
 }

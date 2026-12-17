@@ -188,3 +188,26 @@ it("does not save known credentials as text literals", async () => {
     } else expect(result.ok).toBe(true);
   }
 });
+
+it("blocks confidential value before save and replay, reports only outcomes for ordinary fields", async () => {
+  const consumer = createScenarioConsumer(deps);
+  const backend = vi.spyOn(deps, "backend");
+  for (const value of ["SECRET_SENTINEL", "Ordinary literal"]) {
+    const flow = { ...scenario(), steps: [{ kind: "value", target: { role: "textbox", name: "City" }, value }] };
+    io.read.mockResolvedValueOnce(Buffer.from(JSON.stringify(flow)));
+    const saved = await consumer.execute("save flow.json", ctx, ui());
+    store.get.mockResolvedValueOnce({ scenario: flow, hash: "x", trusted: false });
+    const result = await consumer.execute("replay ordinary", ctx, ui());
+    if (value === "SECRET_SENTINEL") {
+      expect(saved.text).toBe("dati riservati");
+      expect(result.text).toBe("dati riservati");
+      expect(backend).not.toHaveBeenCalled();
+      expect(store.save).not.toHaveBeenCalled();
+      expect(store.trust).not.toHaveBeenCalled();
+    } else {
+      expect(saved.ok && result.ok).toBe(true);
+      expect(result.text).not.toContain("Ordinary");
+      expect(JSON.stringify(present.mock.calls)).not.toContain(value);
+    }
+  }
+});

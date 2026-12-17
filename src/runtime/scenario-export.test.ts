@@ -163,3 +163,15 @@ it("exports and reimports literal text without inheriting trust", async () => {
   expect((await execute('save "sub/riunione città.json"')).text).toContain(hash);
   expect((await execute("list")).text).toContain("not trusted");
 });
+
+it("round trips value literals and references without answers or trust", async () => {
+  const target = { role: "textbox", name: "City" } as const;
+  source.params.push({ name: "city", type: "text", secret: false });
+  source.steps.push({ kind: "value", target, value: "" }, { kind: "value", target, param: "city" });
+  const hash = scenarioDigest(source);
+  expect((await execute(normal)).text).toContain(hash);
+  expect(JSON.parse(files.get(join(project, "sub", "riunione città.json"))!.toString())).toEqual(source);
+  expect((await execute('save "sub/riunione città.json"')).text).toContain(hash);
+  expect((await execute("list")).text).toContain("not trusted");
+  expect(requestParameter).not.toHaveBeenCalled();
+});

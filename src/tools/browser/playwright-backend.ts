@@ -1,5 +1,7 @@
+import { compareScenarioField } from "./scenario-value.js";
+import type { ScenarioTarget } from "./scenario-contract.js";
 import { countStaticText } from "./scenario-static-text.js";
-import { currentScenarioRead, type TextState } from "./scenario-check.js";
+import { currentScenarioRead, type TextState, type ValueState } from "./scenario-check.js";
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
@@ -430,6 +432,25 @@ export class PlaywrightBackend implements BrowserBackend {
 
   /** A text poll uses the same guarded frame inventory as a state check. */
   async scenarioTextState(expected: string, url: string): Promise<TextState | undefined> {
+    return this.scenarioReadOnly(url, async (start, stable) => {
+      let state: TextState = "absent";
+      for (const [id, { session }] of start.frames) {
+        if (!stable()) return;
+        const count = await countStaticText(session, id, expected, stable);
+        if (!stable() || count === undefined) return;
+        if (count > 1 || count && id !== start.root) return "ambiguous";
+        if (count) state = "present";
+      }
+      return state;
+    });
+  }
+
+  async scenarioValueState(target: ScenarioTarget, expected: string, url: string): Promise<ValueState | undefined> {
+    return this.scenarioReadOnly(url, (start, stable) => compareScenarioField(start, target, expected, stable));
+  }
+
+  private async scenarioReadOnly<T extends TextState | ValueState>(url: string,
+    lookup: (start: NonNullable<Awaited<ReturnType<PlaywrightBackend["scenarioFrames"]>>>, stable: () => boolean) => Promise<T | undefined>) {
     const read = currentScenarioRead();
     if (!this.replayContextOnly || !read?.poll.textOnly || !read.poll.frames) return;
     const { signal, poll } = read;
@@ -440,17 +461,11 @@ export class PlaywrightBackend implements BrowserBackend {
       return page === poll.page && page.url().split("#")[0] === url.split("#")[0];
     };
     if (!stable()) return;
-    return this.scenarioSession<TextState | undefined>(page, signal, async connect => {
+    return this.scenarioSession<T | undefined>(page, signal, async connect => {
       const start = await this.scenarioFrames(page, connect, signal);
       if (!start || start.key !== poll.frames) return;
-      let state: TextState = "absent";
-      for (const [id, { session }] of start.frames) {
-        if (!stable()) return;
-        const count = await countStaticText(session, id, expected, stable);
-        if (!stable() || count === undefined) return;
-        if (count > 1 || count && id !== start.root) return "ambiguous";
-        if (count) state = "present";
-      }
+      const state = await lookup(start, stable);
+      if (!state || state === "ambiguous") return state;
       const end = await this.scenarioFrames(page, connect, signal);
       return stable() && end?.key === start.key ? state : undefined;
     });

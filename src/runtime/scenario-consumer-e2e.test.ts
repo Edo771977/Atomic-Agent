@@ -17,9 +17,21 @@ function processRows(): ProcessIdentity[] {
     ? (JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate | ConvertTo-Json -Compress"], { encoding: "utf8", windowsHide: true })) as { ProcessId: number; ParentProcessId: number; CreationDate: string }[]).map(row => ({ pid: row.ProcessId, parent: row.ParentProcessId, birth: row.CreationDate }))
     : execFileSync("ps", ["-eo", "pid=,ppid=,lstart="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent, ...birth] = line.trim().split(/\s+/); return { pid: Number(pid), parent: Number(parent), birth: birth.join(" ") }; });
 }
-function processTree(root: number): ProcessIdentity[] {
-  const rows = processRows(), owned = new Set([root]); let changed = true;
-  while (changed) { changed = false; for (const row of rows) if (owned.has(row.parent) && !owned.has(row.pid)) { owned.add(row.pid); changed = true; } }
+function processTree(root: number, checkBirth = false): ProcessIdentity[] {
+  const rows = processRows();
+  // On Windows a stale parent PID may now belong to this fresh browser.
+  // Never count an older, unrelated process as its descendant.
+  const born = new Map<number, number>();
+  if (checkBirth) for (const row of rows) born.set(row.pid, Number(row.birth?.match(/^\/Date\((\d+)\)\/$/)?.[1]));
+  const owned = new Set([root]); let changed = true;
+  while (changed) {
+    changed = false;
+    for (const row of rows) if (owned.has(row.parent) && !owned.has(row.pid)) {
+      if (checkBirth && born.get(row.pid)! < born.get(row.parent)!) continue;
+      owned.add(row.pid);
+      changed = true;
+    }
+  }
   return rows.filter(row => owned.has(row.pid));
 }
 function allFiles(path: string): string[] { return readdirSync(path, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? allFiles(join(path, entry.name)) : entry.isFile() ? [join(path, entry.name)] : []); }
@@ -82,18 +94,21 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
 
 for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button",
   "text-panel", "text-polygon", "text-shell", "text-shell-scrolled", "text-shell-outside", "text-triangle",
-  "text-calc", "text-inline", "text-fixed"]) {
+  "text-calc", "text-inline", "text-fixed", "value-ok", "value-rewrite", "value-cross", "value-password", "value-private"]) {
+  const valueStep = mode.startsWith("value-");
+  const typed = mode === "value-ok" || mode === "value-rewrite";
+  const sentinel = "FieldPrivateSentinel55317";
   const textStep = mode.startsWith("text-");
-  const isolated = mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
-  const duplicate = mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
-  const iframe = isolated || mode === "iframe" || duplicate, positive = !duplicate &&
+  const isolated = mode === "value-cross" || mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
+  const duplicate = mode === "value-cross" || mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
+  const iframe = isolated || mode === "iframe" || duplicate, positive = !duplicate && (!valueStep || mode === "value-ok") &&
     !["false", "text-input", "text-sr", "text-panel", "text-shell-outside", "text-triangle"].includes(mode);
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
     const state = join(root, "state"), project = join(root, "project space", "subproject");
     mkdirSync(state); mkdirSync(project, { recursive: true });
     let requests = 0, afterClick = -1, clicks = 0, pageClicks = 0, closed = false;
-    const box = mode === "text-button" ? "<button>Ordine salvato</button>" : textStep ? "<p>Ordine salvato</p>" : '<label><input type="checkbox">Salvato</label>';
+    const box = valueStep ? '<input type="password" aria-label="Quantit&agrave;" value="' + sentinel + '">' : mode === "text-button" ? "<button>Ordine salvato</button>" : textStep ? "<p>Ordine salvato</p>" : '<label><input type="checkbox">Salvato</label>';
     const other = createServer((_req, res) => { requests++; res.setHeader("Content-Type", "text/html"); res.end(duplicate ? box : "<button>Widget</button>"); });
     let widget = "/widget", oopif: boolean | undefined;
     if (isolated || mode === "cross") {
@@ -105,6 +120,14 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       requests++;
       res.setHeader("Content-Type", "text/html");
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
+      if (valueStep) {
+        const event = "console.log('fixture-click');document.title=Number(document.title)+1;";
+        const field = mode === "value-password" ? box : '<input aria-label="Quantit&agrave;" value="' +
+          (typed ? "" : sentinel) + '" oninput="' + event + (mode === "value-rewrite" ? "this.value=4" : "") + '">';
+        res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="' + event + '">Save</button>' +
+          field + '<input aria-label="Other" value="' + sentinel + '">' + (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
+        return;
+      }
       if (textStep) {
         const shell = mode.startsWith("text-shell");
         const output = mode === "text-panel" ? '<div style="height:0;overflow:hidden"><div id="result"></div></div>'
@@ -146,6 +169,16 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
       context.on("console", message => { if (message.text() === "fixture-click") pageClicks++; });
       const click = session.click.bind(session), snapshot = session.snapshot.bind(session), shutdown = session.shutdown.bind(session);
+      if (typed) {
+        const type = session.type.bind(session);
+        vi.spyOn(session, "type").mockImplementation(async input => {
+          clicks++;
+          const result = await type(input);
+          afterClick = requests;
+          firstTitle = await context.pages()[0]!.title();
+          return result;
+        });
+      }
       vi.spyOn(session, "click").mockImplementation(async input => {
         clicks++;
         const result = await click(input);
@@ -159,7 +192,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
           } finally { await probe.detach(); }
         }
         afterClick = requests;
-        if (textStep) firstTitle = await context.pages()[0]!.title();
+        if (textStep || valueStep) firstTitle = await context.pages()[0]!.title();
         return result;
       });
       vi.spyOn(session, "snapshot").mockImplementation(async opts => {
@@ -179,7 +212,9 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
       const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
       const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => null };
-      const steps = [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Save" } },
+      const target = { role: "textbox", name: "Quantità" };
+      const steps = [{ kind: "navigate", url }, typed ? { kind: "type", target, text: "3" } : { kind: "click", target: { role: "button", name: "Save" } },
+        valueStep ? { kind: "value", target, value: "3", timeoutMs: 1000 } :
         textStep ? { kind: "text", text: "Ordine salvato", timeoutMs: 1000 } :
         { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: iframe ? "unchecked" : "checked", timeoutMs: 1000 }];
       writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-15T00:00:00.000Z", params: [], steps }));
@@ -189,7 +224,13 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       const result = await command("replay ordinary");
       if (isolated || duplicate) console.info("FRAME_RESULT", mode, round, { oopif, ok: result.ok });
       if (isolated) expect(oopif).toBe(true);
-      if (textStep) {
+      if (valueStep) {
+        expect(result.text).toBe("passo 3: " + (positive ? "verifica superata" : duplicate ? "ambiguo" :
+          mode === "value-password" ? "campo non verificabile" : "valore del campo diverso da quello atteso") +
+          (positive ? "" : ". Attenzione, un'azione potrebbe essere già stata completata in parte."));
+        expect(JSON.stringify([result, sinks, session, active.sessionStore.load(session.id)])).not.toContain(sentinel);
+        for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from(sentinel)), file).toBe(false);
+      } else if (textStep) {
         expect(result.text).toContain("passo 3: " + (positive ? "verifica superata" :
           duplicate ? "testo ambiguo o presente in un frame" : "testo atteso non trovato"));
         expect(result.text).not.toContain("Ordine salvato");
@@ -206,7 +247,12 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
       expect(JSON.stringify(sinks)).not.toContain("passo 3:");
       const pid = (backend as unknown as { spawnedProc: { pid: number } }).spawnedProc.pid;
-      owned = processTree(pid); expect(owned.length).toBeGreaterThan(0);
+      owned = processTree(pid, valueStep && process.platform === "win32");
+      expect(owned.length).toBeGreaterThan(0);
+      if (valueStep) {
+        expect(owned.some(row => row.pid === pid)).toBe(true);
+        expect(owned.every(row => row.birth)).toBe(true);
+      }
     } finally {
       await runtime?.shutdown(); await backend.shutdown(); vi.unstubAllEnvs(); resetConfigCache();
       if (other.listening) { other.closeAllConnections(); await new Promise<void>(resolve => other.close(() => resolve())); }
@@ -216,7 +262,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       const residual = owned.filter(row => live.get(row.pid) === row.birth);
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       expect(residual).toEqual([]);
-      console.info("CHECK_METRIC " + JSON.stringify({ iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
+      console.info("CHECK_METRIC " + JSON.stringify({ mode, typed, owned: owned.length, iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
     }
   }, 30000);
 }

@@ -3,10 +3,10 @@ import { once } from "node:events";
 import { expect, it } from "vitest";
 import { probeVerifyBrowser } from "../verify/verify-browser-test-fixture.js";
 import { PlaywrightBackend, scenarioFrameId } from "./playwright-backend.js";
-import { checkScenarioState, checkScenarioText } from "./scenario-check.js";
+import { checkScenarioState, checkScenarioText, checkScenarioValue } from "./scenario-check.js";
 
 const hint = "Update the internal Playwright frame bridge in playwright-backend.ts";
-it.for(["selected box", "static text"])("checks %s with and without a cross-site frame in real Chromium", { timeout: 30_000 }, async (kind, ctx) => {
+it.for(["selected box", "static text", "field value", "password"])("checks %s with and without a cross-site frame in real Chromium", { timeout: 30_000 }, async (kind, ctx) => {
   if (!process.env.ATAG_VERIFY_REQUIRE_BROWSER) return ctx.skip("Set ATAG_VERIFY_REQUIRE_BROWSER to probe Chromium");
   const probe = await probeVerifyBrowser({ browser: {
     enabled: true, channel: "chrome", headless: true, cdpUrl: null, connect: "agent", userChromeDataDir: null,
@@ -18,6 +18,7 @@ it.for(["selected box", "static text"])("checks %s with and without a cross-site
     res.setHeader("Content-Type", "text/html");
     res.end(req.url === "/widget" ? "<button>Widget</button>" :
       '<link rel="icon" href="data:,"><label><input type="checkbox" checked>Saved</label><div>Ordine salvato</div>' +
+      '<input aria-label="Quantity" value="3"><input type="password" aria-label="Private">' +
       '<div style="height:0;overflow:hidden"><div>Ordine salvato</div></div>' +
       '<span style="position:absolute;width:1px;height:1px;clip:rect(0,0,0,0)">Ordine salvato</span>' +
       '<style>.generated::before,.generated::after{content:"Ordine salvato"}</style><div class="generated"></div>' +
@@ -43,6 +44,14 @@ it.for(["selected box", "static text"])("checks %s with and without a cross-site
       // A renamed pending flag could silently turn a navigation into a stable document.
       const client = main as unknown as { _connection: { toImpl(frame: typeof main): object } };
       expect(client._connection.toImpl(main), hint).toHaveProperty("_pendingDocument");
+      if (kind === "field value" || kind === "password") {
+        const target = { role: "textbox", name: kind === "password" ? "Private" : "Quantity" } as const;
+        const result = checkScenarioValue({ kind: "value", target, value: "3" }, "3", 1, new AbortController().signal,
+          async () => {}, () => backend.snapshot({ full: true }), url => backend.scenarioValueState(target, "3", url));
+        if (kind === "password") await expect(result).rejects.toThrow(/^passo 1: campo non verificabile$/);
+        else await result;
+        continue;
+      }
       if (kind === "static text") {
         await checkScenarioText({ kind: "text", text: "Ordine salvato" }, 1, new AbortController().signal,
           async () => {}, () => backend.snapshot({ full: true }), (url, text) => backend.scenarioTextState(text, url))

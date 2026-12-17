@@ -149,6 +149,56 @@ it in plain text. Adding or changing it requires fresh trust. Earlier agents
 reject definitions containing this step. Replay with a `text` step reports
 only numbered outcomes and omits the page view. Screen replay is unsupported.
 
+### Checking a field after typing
+
+For a fixed quantity, follow the action with a separate read-only step.
+
+```json
+[
+  { "kind": "type", "target": { "role": "textbox", "name": "Quantità" }, "text": "3" },
+  { "kind": "value", "target": { "role": "textbox", "name": "Quantità" }, "value": "3", "timeoutMs": 5000 }
+]
+```
+
+Use exactly one of `value` or `param`. A literal can contain 0–200 Unicode
+characters. Use `"value": ""` to check a cleared field. Deceptive characters
+and known credentials are refused. Save and export retain the literal in
+cleartext. Review it before sharing. A changed definition requires fresh
+trust. Older agents reject the new step even though the version stays 1.
+
+A parameter must be typed and declared with `secret: false`. The check
+uses the latest preceding `type` answer for that parameter. Without a
+preceding use it asks privately before browser creation. For a number
+input and an integer parameter named `qty`, use this pair.
+
+```json
+[
+  { "kind": "type", "target": { "role": "spinbutton", "name": "Quantità" }, "param": "qty" },
+  { "kind": "value", "target": { "role": "spinbutton", "name": "Quantità" }, "param": "qty" }
+]
+```
+
+The role and accessible name must match exactly once in the main page.
+A namesake in any iframe stops replay. Roles are `textbox`, `searchbox`,
+`spinbutton` and `combobox`. Only native inputs, textareas and single selects
+qualify. For a combobox, check the displayed option label of a single
+select, which may differ from the submitted code.
+
+Password, hidden, file, editable HTML, custom controls and fields marked
+with `cc-*`, `current-password`, `new-password` or `one-time-code` are
+excluded. Use `check` for checkboxes and radios.
+
+The comparison applies Unicode NFC only. Case, spaces and spelling count.
+`3,5` and `3.5` differ. Numbers are never parsed. If Chromium exposes
+different strings for the accessible value and the live DOM value, or a
+frame cannot be checked, ask a human to review the page. A different
+value is polled for up to 10 seconds by default (1–30000 ms), without
+typing again. Replay shows numbered outcomes and omits the page view.
+A failed check after an action warns that it may already have taken effect.
+Screen replay cannot use `value`.
+
+### Exporting and reusing a form
+
 Export writes only the definition, including parameter names, secret flags, types and constraints.
 It needs no browser or network. Literal text in a type step goes into the file
 in cleartext and triggers a warning. Review it before sharing. A known credential
@@ -183,8 +233,7 @@ field names with those of your local application.
 }
 ```
 
-Only a `type` step can reference a parameter via `param`. Typed answers are
-requested once per use before any page action. Use ↑ and ↓ for an enum.
+Each typed input is requested before any page action. A field check can reuse that answer. Use ↑ and ↓ for an enum.
 Enter confirms and Esc cancels. Invalid input prompts again without echoing
 it. After three attempts replay stops for human review. Spaces and leading
 zeros are preserved. No answer is written to the definition.

@@ -334,6 +334,24 @@ checks. Any iframe match vetoes success, even without a main match.
 Run the live check text cases with ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1.
 The bridge canary includes a positive text case with excluded controls.
 
+Version 1 supports an exact `value` assertion. A literal (including empty)
+or a non-secret typed parameter participates in the canonical definition.
+Each check uses the latest earlier type answer for that parameter or a
+separate private prompt. The paired type dispatch masks the answer.
+A known confidential literal refuses before browser creation. Screen
+replay refuses the step. Older readers reject it.
+
+The [field comparison](scenario-value.ts) uses the guarded metadata-only
+poll shared with static text. The main and child AX trees establish
+uniqueness before any value access. A frame-scoped DOMSnapshot must match
+the backend node ID and permit a native, non-sensitive control on every
+poll. Password, hidden, file, payment and credential autocomplete, editable
+HTML and multi-select are excluded. For a single select the selected
+option label must agree with AX. An omitted AX value requires an explicit
+empty DOM value. Numeric AX values must agree with the DOM spelling.
+Only NFC is applied to the comparison. The poll returns a fixed state,
+never the strings. A replay containing this step omits the final view.
+
 Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 The stored content and trust digest include the entire step. Replay polls the
 guarded full ARIA view for one exact role/name, rechecking trust, read scope,
@@ -386,7 +404,7 @@ decimal, code and enum types. See the [limits and example](../../../docs/user/lo
 The closed contract preserves untyped definitions byte for byte in canonical
 form. Older readers reject typed definitions. Each typed occurrence is
 validated before browser creation. The three attempts share one input
-deadline. Only the exact answer reaches its type step. Untyped input
+deadline. The exact answer reaches its type step and any paired field checks. Untyped input
 stays at the point of use. Enum options are public definition data, so
 secret enums are refused. The TUI uses list selection and the replay
 independently checks membership. Sensitive type
