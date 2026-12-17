@@ -4,9 +4,12 @@ import { intersect, legacyClip, overlaps, parseShape, type Shape } from "./scena
 
 const controls = new Set(["textbox", "searchbox", "combobox", "listbox", "option", "spinbutton"]);
 
+const effects = ["transform", "perspective", "filter", "backdrop-filter", "translate", "rotate", "scale"];
 const computedStyles = ["opacity", "visibility", "font-size", "clip", "clip-path", "position", "overflow-x", "overflow-y",
-  "border-width", "padding", "margin"];
+  "border-width", "padding", "margin", "display", "contain", "will-change", "container-type", "content-visibility", ...effects];
 const clips = new Set(["hidden", "clip", "scroll", "auto"]);
+const boxDisplays = new Set(["block", "inline-block", "flow-root", "flex", "inline-flex", "grid", "inline-grid",
+  "table", "inline-table", "table-cell", "table-caption", "list-item", "-webkit-box", "-webkit-inline-box"]);
 
 function rectangle(bounds: number[] | undefined) {
   if (bounds?.length !== 4 || !bounds.every(Number.isFinite)) return;
@@ -81,6 +84,7 @@ export async function countStaticText(session: CDPSession, frameId: string, expe
     if (!area) return;
     if (area.right <= area.left || area.bottom <= area.top) continue;
     if (normalizeScenarioText(strings[layout.text[row]!] ?? "") !== expected) return;
+    let escaping: "fixed" | "absolute" | undefined;
     for (let i = index; dom.nodeType[i] !== 9;) {
       const tag = strings[dom.nodeName[i]!];
       if (!tag) return;
@@ -96,7 +100,8 @@ export async function countStaticText(session: CDPSession, frameId: string, expe
       if (line !== undefined) {
         const styles = layout.styles[line];
         if (!styles || styles.length !== computedStyles.length) return;
-        const [opacity, visibility, font, clip, path, position, overflowX, overflowY, border, padding, margin] = styles.map(key => strings[key]);
+        const [opacity, visibility, font, clip, path, position, overflowX, overflowY, border, padding, margin,
+          display, contain, change, container, content, ...values] = styles.map(key => strings[key]);
         if (!(Number(opacity) > 0) || visibility !== "visible") continue candidate;
         // Text rows repeat their parent's clip styles but have a different box.
         if (i === index) {
@@ -112,20 +117,34 @@ export async function countStaticText(session: CDPSession, frameId: string, expe
             if (!shape.rectangular) shapes.push(shape);
           }
           if (!overflowX || !overflowY) return;
-          if (tag !== "HTML" && tag !== "BODY" && (clips.has(overflowX) || clips.has(overflowY))) {
+          // Resume clipping at the containing block itself. Its own position
+          // can start another escape, but only after its overflow is applied.
+          if (escaping) {
+            if (!contain || !change || !container || !content || values.some(v => !v)) return;
+            if (escaping === "absolute" && position !== "static" || values.some(v => v !== "none") ||
+              /\b(paint|layout|strict|content)\b/.test(contain) || container !== "normal" || content !== "visible" ||
+              change.split(/,\s*/).some(v => effects.includes(v) || v === "contain" || v === "container-type" || v === "content-visibility")) {
+              escaping = undefined;
+            }
+          }
+          if (tag !== "HTML" && tag !== "BODY" && display !== "inline" && display !== "contents" &&
+            (clips.has(overflowX) || clips.has(overflowY))) {
             // bounds and text already reflect internal scroll. Client offsets
             // are local to the border box and exclude borders and scrollbars.
             const client = rectangle(layout.clientRects?.[line]);
             if (!client) return;
-            if (clips.has(overflowX)) {
+            if (!boxDisplays.has(display ?? "") && client.left === client.right && client.top === client.bottom &&
+              box.right > box.left && box.bottom > box.top) return;
+            if (!escaping && clips.has(overflowX)) {
               area.left = Math.max(area.left, box.left + client.left);
               area.right = Math.min(area.right, box.left + client.right);
             }
-            if (clips.has(overflowY)) {
+            if (!escaping && clips.has(overflowY)) {
               area.top = Math.max(area.top, box.top + client.top);
               area.bottom = Math.min(area.bottom, box.top + client.bottom);
             }
           }
+          if (!escaping && (position === "fixed" || position === "absolute")) escaping = position;
         }
       }
       const parent = dom.parentIndex[i];

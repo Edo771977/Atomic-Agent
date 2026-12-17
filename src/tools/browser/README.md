@@ -304,10 +304,19 @@ Add the client offsets to the ancestor origin once. HTML and BODY use the
 document check instead. At least 2 by 2 CSS pixels must remain and intersect
 the document, including content below the fold. A match outside an internal
 scrollport stays absent until it comes into view or polling expires.
+Inline and display:contents wrappers do not clip overflow. An unknown
+display with a zero-by-zero client and a nonempty box needs review.
+After a fixed or absolute box, skip overflow up to its containing block.
+Transforms, perspective, filters, containment and related will-change
+values can establish that block. For absolute positioning, a positioned
+ancestor also qualifies. Keep applying clip and clip-path throughout.
 
 [Clip geometry](scenario-text-clip.ts) resolves simple inset (including
 round), polygon, circle and ellipse in px or %, including center and side
-keywords and CSS border, padding, content and margin boxes. A bounding box
+keywords and CSS border, padding, content and margin boxes. Balanced
+calc, min, max and clamp expressions resolve px and percentage sums and
+differences per axis (up to 16 nested levels). Unresolved math can only
+exclude a candidate by its outer bounds. Any survivor needs review. A bounding box
 alone cannot confirm overlap. Horizontal slices must share an interval
 inside the text and all clips. The polygon sweep respects the fill rule.
 URL references, path(), unsupported syntax, unresolved curved intersections,

@@ -4,7 +4,13 @@ export type Area = { left: number; top: number; right: number; bottom: number };
 type Span = [number, number];
 type Point = { x: number; y: number };
 type Edge = { a: Point; b: Point };
-export type Shape = { box: Area; rectangular?: boolean; edges?: Edge[]; spans: (y: number) => Span[]; levels: (area: Area) => number[] };
+export type Shape = { box: Area; uncertain?: boolean; rectangular?: boolean; edges?: Edge[]; spans: (y: number) => Span[]; levels: (area: Area) => number[] };
+
+// Only the outer bound participates in rejection. A surviving candidate
+// still needs human review, even alongside another visible occurrence.
+function estimate(box: Area): Shape {
+  return { box, uncertain: true, levels: () => [], spans: () => [] };
+}
 
 function length(token: string, size: number) {
   if (token === "0") return 0;
@@ -12,9 +18,47 @@ function length(token: string, size: number) {
   return Number.parseFloat(token) * (token.endsWith("%") ? size / 100 : 1);
 }
 
+// Keep separators inside CSS math local to that function.
+function partsOf(css: string, separator = " ") {
+  const parts: string[] = [];
+  let start = 0, depth = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === "(") depth++;
+    if (css[i] === ")") depth--;
+    if (depth < 0 || depth > 16) return [];
+    if (!depth && css[i] === separator) {
+      parts.push(css.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return depth ? [] : [...parts, css.slice(start).trim()];
+}
+
+// Resolve computed px/% sums against the actual axis. A broad estimate
+// alone cannot witness an interval inside the clip.
+function dimension(token: string, size: number): number {
+  const math = /^(calc|min|max|clamp)\((.*)\)$/.exec(token);
+  if (!math) return length(token, size);
+  const args = partsOf(math[2]!, ",").map(arg => {
+    const terms = partsOf(arg);
+    if (terms.length % 2 !== 1) return NaN;
+    let value = dimension(terms[0]!, size);
+    for (let i = 1; i < terms.length; i += 2) {
+      const sign = terms[i] === "+" ? 1 : terms[i] === "-" ? -1 : NaN;
+      value += sign * dimension(terms[i + 1]!, size);
+    }
+    return value;
+  });
+  if (!args.length || args.length > 128 || !args.every(Number.isFinite)) return NaN;
+  if (math[1] === "min") return Math.min(...args);
+  if (math[1] === "max") return Math.max(...args);
+  if (math[1] === "clamp" && args.length === 3) return Math.max(args[0]!, Math.min(args[1]!, args[2]!));
+  return math[1] === "calc" && args.length === 1 ? args[0]! : NaN;
+}
+
 function four(css: string) {
-  const values = css.trim().split(/\s+/);
-  if (values.length > 4) return;
+  const values = partsOf(css.trim().replace(/\s+/g, " "));
+  if (!values.length || values.length > 4) return;
   const [a, b = a, c = a, d = b] = values as [string, ...string[]];
   return [a, b, c, d] as const;
 }
@@ -73,14 +117,22 @@ function inset(css: string, reference: Area): Shape | undefined {
   const parts = four(edges!);
   if (!parts || extra !== undefined) return;
   const w = reference.right - reference.left, h = reference.bottom - reference.top;
-  const box = { top: reference.top + length(parts[0], h), right: reference.right - length(parts[1], w),
-    bottom: reference.bottom - length(parts[2], h), left: reference.left + length(parts[3], w) };
-  const [horizontal, vertical = horizontal, rest] = (radius ?? "0").split("/");
+  const box = { top: reference.top + dimension(parts[0], h), right: reference.right - dimension(parts[1], w),
+    bottom: reference.bottom - dimension(parts[2], h), left: reference.left + dimension(parts[3], w) };
+  if (!Object.values(box).every(Number.isFinite)) {
+    for (const side of ["top", "right", "bottom", "left"] as const) {
+      if (!Number.isFinite(box[side])) box[side] = reference[side];
+    }
+    return estimate(box);
+  }
+  const [horizontal, vertical = horizontal, rest] = partsOf(radius ?? "0", "/");
+  if (!horizontal) return;
   const x = four(horizontal!), y = four(vertical!);
   if (!x || !y || rest !== undefined) return;
   const width = Math.max(0, box.right - box.left), height = Math.max(0, box.bottom - box.top);
-  const rx = x.map(t => length(t, width)), ry = y.map(t => length(t, height));
-  if (![...rx, ...ry].every(r => Number.isFinite(r) && r >= 0)) return;
+  const rx = x.map(t => dimension(t, width)), ry = y.map(t => dimension(t, height));
+  if (![...rx, ...ry].every(Number.isFinite)) return estimate(box);
+  if ([...rx, ...ry].some(r => r < 0)) return;
   // CSS reduces all radii by the same factor if adjacent corners overlap.
   const horizontalSum = Math.max(rx[0]! + rx[1]!, rx[2]! + rx[3]!);
   const verticalSum = Math.max(ry[0]! + ry[3]!, ry[1]! + ry[2]!);
@@ -90,25 +142,27 @@ function inset(css: string, reference: Area): Shape | undefined {
 
 function ellipse(css: string, box: Area, circle: boolean): Shape | undefined {
   const [radii, at = "center", extra] = css.split(/\bat\b/);
-  const pos = at.trim().split(/\s+/);
-  if (extra !== undefined || pos.length > 2) return;
+  const pos = partsOf(at.trim());
+  if (extra !== undefined || !pos.length || pos.length > 2) return;
   if (pos.length === 2 && (["top", "bottom"].includes(pos[0]!) || ["left", "right"].includes(pos[1]!))) pos.reverse();
   if (pos.length === 1 && ["top", "bottom"].includes(pos[0]!)) pos.unshift("center");
   function offset(token: string, size: number, start: string, end: string) {
-    return token === "center" ? size / 2 : token === start ? 0 : token === end ? size : length(token, size);
+    return token === "center" ? size / 2 : token === start ? 0 : token === end ? size : dimension(token, size);
   }
   const w = box.right - box.left, h = box.bottom - box.top;
   const x = offset(pos[0]!, w, "left", "right"), y = offset(pos[1] ?? "center", h, "top", "bottom");
-  const parts = radii!.trim() ? radii!.trim().split(/\s+/) : Array<string>(circle ? 1 : 2).fill("closest-side");
+  const parts = radii!.trim() ? partsOf(radii!.trim()) : Array<string>(circle ? 1 : 2).fill("closest-side");
   if (parts.length !== (circle ? 1 : 2)) return;
   function radius(token: string, size: number, distances: number[]) {
     if (token === "closest-side") return Math.min(...distances.map(Math.abs));
     if (token === "farthest-side") return Math.max(...distances.map(Math.abs));
-    return length(token, size);
+    return dimension(token, size);
   }
   const rx = circle ? radius(parts[0]!, Math.hypot(w, h) / Math.SQRT2, [x, w - x, y, h - y])
     : radius(parts[0]!, w, [x, w - x]);
   const ry = circle ? rx : radius(parts[1]!, h, [y, h - y]);
+  // An unknown radius may reach either side of the reference box.
+  if (![x, y, rx, ry].every(Number.isFinite)) return estimate(box);
   if (rx < 0 || ry < 0) return;
   const cx = box.left + x, cy = box.top + y;
   return rounded({ left: cx - rx, top: cy - ry, right: cx + rx, bottom: cy + ry },
@@ -116,17 +170,22 @@ function ellipse(css: string, box: Area, circle: boolean): Shape | undefined {
 }
 
 function polygon(css: string, box: Area): Shape | undefined {
-  const parts = css.split(",").map(s => s.trim());
+  const parts = partsOf(css, ",");
   const evenOdd = parts[0] === "evenodd";
   if (evenOdd || parts[0] === "nonzero") parts.shift();
   if (!parts.length || parts.length > 128) return;
   const points: Point[] = [];
   for (const pair of parts) {
-    const xy = pair.split(/\s+/);
+    const xy = partsOf(pair);
     if (xy.length !== 2) return;
-    points.push({ x: box.left + length(xy[0]!, box.right - box.left), y: box.top + length(xy[1]!, box.bottom - box.top) });
+    points.push({ x: box.left + dimension(xy[0]!, box.right - box.left), y: box.top + dimension(xy[1]!, box.bottom - box.top) });
   }
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  if (![...xs, ...ys].every(Number.isFinite)) {
+    const axis = (values: number[], edge: number) => values.map(v => Number.isFinite(v) ? v : edge);
+    return estimate({ left: Math.min(...axis(xs, box.left)), right: Math.max(...axis(xs, box.right)),
+      top: Math.min(...axis(ys, box.top)), bottom: Math.max(...axis(ys, box.bottom)) });
+  }
   const edges = points.map((a, i) => ({ a, b: points[(i + 1) % points.length]! })).filter(({ a, b }) => a.y !== b.y);
   return {
     edges,
@@ -179,12 +238,14 @@ export function parseShape(css: string, bounds: Area, border?: string, padding?:
   if (kind === "content-box" && !adjust(box, padding, 1)) return;
   const path = reference ? css.replace(reference[0], "") : css;
   if (!path && reference) return inset("0", box);
-  const match = /^(inset|circle|ellipse|polygon)\(([^()]*)\)$/.exec(path);
+  const match = /^(inset|circle|ellipse|polygon)\((.*)\)$/.exec(path.replace(/\s+/g, " "));
   if (!match) return;
   const args = match[2]!.trim();
-  if (match[1] === "inset") return inset(args, box);
-  if (match[1] === "polygon") return polygon(args, box);
-  return ellipse(args, box, match[1] === "circle");
+  if (!partsOf(args).length || /\b(url|path)\(/.test(args)) return;
+  const shape = match[1] === "inset" ? inset(args, box) : match[1] === "polygon" ? polygon(args, box)
+    : ellipse(args, box, match[1] === "circle");
+  if (shape?.uncertain && !/\b(calc|min|max|clamp)\(/.test(args)) return;
+  return shape;
 }
 
 // Also split at crossings of polygon edges, including self-intersections.
@@ -201,6 +262,7 @@ function crossing(first: Edge, second: Edge) {
 
 export function overlaps(area: Area, shapes: Shape[]): boolean | undefined {
   if (!shapes.length) return true;
+  if (shapes.some(shape => shape.uncertain)) return;
   const levels = new Set([area.top, area.bottom]);
   const edges: Edge[] = [];
   for (const shape of shapes) {

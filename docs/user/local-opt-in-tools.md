@@ -120,11 +120,15 @@ can count. Inside a panel with overflow hidden, clip, auto or scroll, only
 the portion currently in view on each clipped axis counts. A closed panel,
 a clipped screen-reader copy or text entirely off the document does not
 count. Replay waits until timeout for a missing confirmation. It does not
-scroll a panel to find it.
+scroll a panel to find it. Overflow on an inline span or a display:contents
+wrapper does not hide the confirmation. A fixed toast can appear outside a
+scrolling panel. For fixed and absolute positioning, clipping resumes at
+the containing block, for example a transformed ancestor.
 
 The check understands rectangular clips and simple CSS clip-path shapes
 (inset with optional rounded corners, polygon, circle and ellipse) in pixels
-or percentages. Text wholly outside the shape does not count even inside
+or percentages, including sums and differences in `calc()` and nested
+`min()`, `max()` and `clamp()`. Text wholly outside the shape does not count even inside
 its bounding box. References such as `url(#x)`, `path()` and unfamiliar syntax
 require human review. The check does not measure individual painted pixels,
 occlusion or contrast.
