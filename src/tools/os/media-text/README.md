@@ -3,6 +3,8 @@
 Status: current
 Owner: src/tools/os/media-text/
 
+PDF: non ancora collegato.
+
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.
 [media-text-consumer.ts](media-text-consumer.ts) is the host function for

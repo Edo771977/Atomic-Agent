@@ -3,7 +3,14 @@
 Status: proposed
 Owner: docs/plans/
 
-17 dicembre 2026 · candidato 4 · prima notte. **Decisione richiesta al proprietario** — propongo **(a), un figlio Node con PDF.js e isolamento del sistema operativo prima della prima lettura del parser**. Mantenere la funzione spenta finché il backend della piattaforma e il conteggio strutturale non superano le prove. Il [rapporto della notte 42](../reviews/upstream-import-2027-01-15.md) documenta anche il caso in cui due pagine sono passate per una. Nessun comando nuovo su main.
+17 dicembre 2026 · candidato 4. **Il proprietario ha scelto (a)**, un figlio Node con PDF.js e isolamento del sistema operativo prima della prima lettura del parser. Nessun ripiego su Poppler o sul processo dell’agente. PDF resta spento e scollegato da `/media-text`.
+
+## Condizioni per riprendere dopo la notte 43
+
+1. **Conteggio bloccato.** Prova simulata con fixture locali sulla versione 4.10.38. Anche con `stopAtErrors`, due figli con `/Count 1` appaiono come una pagina e un xref errato viene ricostruito. Il worker distribuito tiene privati manager e XRef. Serve una decisione del proprietario su una build verificabile che esponga l’albero originale, impedisca il recupero e consenta di limitare l’espansione prima della lettura. Nessuna modifica al parser.
+2. **Arresto ancora da dimostrare.** Prova eseguita su Windows con figli di prova. Anche senza discendenti `taskkill` supera i 5 s. Al riavvio del lavoro riusare il [Job Object esistente](../../src/sandbox/tool-windows-job-api.ts) fin dalla creazione e verificare zero processi attivi. Prove del figlio PDF confinato non eseguite su alcuna piattaforma. Nessun backend abilitato.
+
+Il [rapporto della notte 43](../reviews/upstream-import-2027-01-16.md) contiene la riproduzione e i criteri di riapertura. Le misure e le alternative sotto documentano lo studio della [notte 42](../reviews/upstream-import-2027-01-15.md).
 
 ## Stato verificato sul fork
 
@@ -35,7 +42,7 @@ Owner: docs/plans/
 | **b** Poppler opzionale | Binario nativo come Tesseract, ingresso e uscita su pipe. Serve un contatore affidabile prima di `pdftoppm`. Due parser possono interpretare diversamente il file | Bubblewrap dove attestato | Eseguibile locale, stesso requisito Job e isolamento | Eseguibile locale, profilo dedicato | Nuovo binario e librerie di sistema, scoperta e versioni da verificare. Nessun download. Nell’ibrido si sommano due avvii |
 | **c** PDF.js nel processo | Condivide autorità, heap, blocchi sincroni e possibili crash dell’agente. Un timer JS nello stesso processo non prevarica un blocco | Stesso rischio | Stesso rischio | Stesso rischio | Avvio più leggero, ancora necessario canvas, nessuna cancellazione forte indipendente |
 
-Preferisco **a** per usare lo stesso interprete nel conteggio e nella resa, con possibilità di terminare l’intera operazione dall’esterno. Il [precedente Windows](windows-appcontainer-runtime-2026-12-12.md) riguarda un altro carico. Il [runner](../../src/sandbox/README.md) distingue gestione dei processi e isolamento. Nessun ripiego automatico su b o c. Se manca il confinamento, il comando resta indisponibile per i PDF su quell’host.
+La scelta **a** mantiene lo stesso interprete nel conteggio e nella resa, con possibilità di terminare l’intera operazione dall’esterno. Il [precedente Windows](windows-appcontainer-runtime-2026-12-12.md) riguarda un altro carico. Il [runner](../../src/sandbox/README.md) distingue gestione dei processi e isolamento. Se manca il confinamento, il comando resta indisponibile per i PDF su quell’host.
 
 ## Minacce e prove di accettazione
 
