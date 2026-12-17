@@ -297,10 +297,24 @@ remain excluded. Names supplied by attributes alone never count.
 DOMSnapshot can only veto an AX candidate. Match its DOM text node and
 rendered text, check visibility and opacity up the tree and the rendered
 font size on the text row. Intersect text bounds with applicable ancestor
-clip rects and clip-path insets. At least 2 by 2 CSS pixels must remain and
-intersect the document, including scrollable content. Unsupported shapes
-and divergent rendered text require human review. No page script, contrast
-or occlusion test is involved. Version 1, digest and trust stay unchanged.
+clip rects and clip-path bounds. For overflow-x and overflow-y, hidden,
+clip, scroll and auto each restrict their own axis to the current client
+rectangle. DOMSnapshot layout bounds already include internal scrolling.
+Add the client offsets to the ancestor origin once. HTML and BODY use the
+document check instead. At least 2 by 2 CSS pixels must remain and intersect
+the document, including content below the fold. A match outside an internal
+scrollport stays absent until it comes into view or polling expires.
+
+[Clip geometry](scenario-text-clip.ts) resolves simple inset (including
+round), polygon, circle and ellipse in px or %, including center and side
+keywords and CSS border, padding, content and margin boxes. A bounding box
+alone cannot confirm overlap. Horizontal slices must share an interval
+inside the text and all clips. The polygon sweep respects the fill rule.
+URL references, path(), unsupported syntax, unresolved curved intersections,
+excessive geometry (over 128 polygon points per shape, 128 non-horizontal
+edges combined or 512 sweep levels) and divergent rendered text require
+human review. No page script, pixel, contrast or occlusion test is involved.
+Version 1, digest and trust stay unchanged.
 A missing message can now pass, and a former success can become ambiguous
 or disappear if it was only screen-reader text.
 

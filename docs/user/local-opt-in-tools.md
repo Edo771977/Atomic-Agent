@@ -115,9 +115,19 @@ options and editable regions are excluded, as are text, search, combo,
 list and spin boxes. Hidden or aria-hidden text, transparent or zero-size
 text, CSS-generated content and names from aria-label, title or alt alone
 do not count. After clipping, the text must measure at least 2 by 2 CSS
-pixels and intersect the document. Scrolling down to it is fine. A clipped
-screen-reader-only copy or text positioned entirely off the document
-does not count. The check cannot detect occlusion or low contrast.
+pixels and intersect the document. Text farther down a scrollable page
+can count. Inside a panel with overflow hidden, clip, auto or scroll, only
+the portion currently in view on each clipped axis counts. A closed panel,
+a clipped screen-reader copy or text entirely off the document does not
+count. Replay waits until timeout for a missing confirmation. It does not
+scroll a panel to find it.
+
+The check understands rectangular clips and simple CSS clip-path shapes
+(inset with optional rounded corners, polygon, circle and ellipse) in pixels
+or percentages. Text wholly outside the shape does not count even inside
+its bounding box. References such as `url(#x)`, `path()` and unfamiliar syntax
+require human review. The check does not measure individual painted pixels,
+occlusion or contrast.
 
 Exactly one match must be in the main page. A duplicate or any match in
 an iframe, including a cross-site frame, stops replay. Missing text is
