@@ -7,7 +7,7 @@ import { compareScenarioField } from "./scenario-value.js";
 const different = "passo 2: valore del campo diverso da quello atteso";
 const unknown = "passo 2: non verificabile, chiedi all’umano";
 const missing = "passo 2: campo non trovato";
-type Reading = { type?: string; disabled?: boolean; none?: boolean; dom: string; ax?: string | number; label?: string; group?: boolean; unreadable?: boolean };
+type Reading = { multiple?: boolean; type?: string; disabled?: boolean; none?: boolean; dom: string; ax?: string | number; label?: string; group?: boolean; unreadable?: boolean };
 async function replay(role: "spinbutton" | "combobox" | "textbox" | "searchbox", expected: string,
   readings: (Reading | null)[], outcome: string, polls: number) {
   vi.useFakeTimers();
@@ -26,10 +26,10 @@ async function replay(role: "spinbutton" | "combobox" | "textbox" | "searchbox",
         expect(method).toBe("DOMSnapshot.captureSnapshot");
         count++;
         const strings = ["main", role === "combobox" ? "SELECT" : sample?.type === "textarea" ? "TEXTAREA" : "INPUT", "OPTION", "#text",
-          sample?.dom, "label", sample?.label, "OPTGROUP", "type", role === "spinbutton" ? "number" : sample?.type ?? "text", "disabled", ""];
+          sample?.dom, "label", sample?.label, "OPTGROUP", "type", role === "spinbutton" ? "number" : sample?.type ?? "text", "disabled", "", "multiple"];
         const nodes = sample ? {
           backendNodeId: [1, 2, 3, 4, 5], nodeName: [-1, 1, 7, 2, 3], nodeType: [9, 1, 1, 1, 3],
-          attributes: [[], role === "combobox" ? [] : [8, 9], [], sample.label === undefined ? sample.disabled ? [10, 11] : [] : [5, 6], []],
+          attributes: [[], role === "combobox" ? [] : sample.multiple ? [8, 9, 12, 11] : [8, 9], [], sample.label === undefined ? sample.disabled ? [10, 11] : [] : [5, 6], []],
           parentIndex: [-1, 0, 1, sample.group ? 2 : 1, 3], nodeValue: [-1, -1, -1, -1, 4],
           optionSelected: { index: sample.none ? [] : [3] },
           textValue: sample.type === "textarea" ? { index: [1], value: [4] } : undefined, inputValue: sample.unreadable ? undefined : { index: [1], value: [4] },
@@ -114,3 +114,9 @@ it.each([
   ["search", "abc", "abc", "abc", "ok"],
 ])("measured %s %#", (type, dom, ax, expected, outcome) =>
   replay(type === "search" ? "searchbox" : "textbox", expected, [{ type, dom, ax }], outcome, outcome === "ok" ? 1 : 2));
+
+it("does not apply the single email rule to a list", async () => {
+  const item = { type: "email", multiple: true, dom: address };
+  await replay("textbox", address, [{ ...item, ax: " a@example.test " }], unknown, 2);
+  await replay("textbox", address, [{ ...item, ax: address }], "ok", 1);
+});

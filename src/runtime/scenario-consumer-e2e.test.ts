@@ -92,10 +92,10 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
   }
 }, 30000);
 
-const formFields: Record<string, { option?: string; input?: string; text?: string; expected: string }> = {
+const formFields: Record<string, { option?: string; input?: string; textarea?: boolean; text?: string; expected: string }> = {
   "value-group": { option: '<optgroup label="A"><option value="it"> Italia </option></optgroup>', expected: "Italia" },
   "value-label": { option: '<option label=" X ">ignored</option>', expected: " X " },
-  "value-lines": { input: "textarea", expected: "uno\ndue" },
+  "value-lines": { textarea: true, expected: "uno\ndue" },
   "value-email": { input: "email", text: " a@example.test ", expected: "a@example.test" },
   "value-tel": { input: "tel", expected: "+39 123" },
   "value-url": { input: "url", expected: "https://example.test/" },
@@ -135,10 +135,11 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
       if (valueStep) {
         const event = "console.log('fixture-click');document.title=Number(document.title)+1;";
-        const update = template || form?.option ? "document.querySelector('select').selectedIndex=1" :
+        const update = form?.textarea ? "document.querySelector('textarea').value='uno\\r\\ndue'" :
+          template || form?.option ? "document.querySelector('select').selectedIndex=1" :
           delayed ? "setTimeout(()=>document.body.append(document.querySelector('template').content.cloneNode(true)),800)" : "";
         const field = form?.option ? '<select aria-label="Quantit&agrave;"><option>---</option>' + form.option + '</select>' :
-          form?.input === "textarea" ? '<textarea aria-label="Quantit&agrave;" oninput="' + event + '"></textarea>' :
+          form?.textarea ? '<textarea aria-label="Quantit&agrave;"></textarea>' :
           form?.input ? '<input type="' + form.input + '" aria-label="Quantit&agrave;" oninput="' + event + '">' :
           numeric ? '<input type="number" step="0.01" aria-label="Quantit&agrave;" oninput="' + event + '">' :
           template ? '<select aria-label="Quantit&agrave;"><option>---</option><option value="it">\n    Italia\n  </option></select>' :
