@@ -36,7 +36,7 @@ Propongo solo le prime tre voci come candidati. Le stime includono prove e revis
 | 1 | Parametri tipizzati per riusare i flussi esportati con codici e quantità validati | Valori nei log o sostituiti in URL e selettori | Nuovo trust del contratto, input privato a ogni uso, approvazione dei campi sensibili | 2–3 |
 | 2 | Lingua audio per correggere il riconoscimento su note brevi con motore locale multilingue | Modello incompatibile, lingua sbagliata, trascrizione privata | Lingua esplicita per quel file, conferma prima della lettura e scelta separata dell’allegato | 2–3 |
 | 3 | Verifica di testo o valori dopo il controllo di unicità, iniziando dal testo visibile esatto | Falso positivo su pagina cambiata, confronto o registrazione di un segreto | Trust del nuovo digest, lettura autorizzata, esclusione dei campi privati e delle eco nei risultati | 3–4 |
-| 4 | PDF di una pagina, [avviato il 17 dicembre](pdf-one-page-2026-12-17.md) per decisione del proprietario. Prima notte di progetto e prove, architettura da scegliere | Decompressione, script, riferimenti esterni | Consenso monouso al file e alla rasterizzazione isolata, allegato separato | 4–6 |
+| 4 | PDF di una pagina, [sospeso il 17 dicembre](pdf-one-page-2026-12-17.md) dopo le notti 42 e 43 | Decompressione, script, riferimenti esterni | Consenso monouso al file e alla rasterizzazione isolata, allegato separato | 4–6 |
 | 5 | Visione locale, rinviata in attesa di un confronto ripetibile con OCR | Testo inventato, memoria, log del provider | Scelta esplicita del file e del modello locale già disponibile, nessun invio remoto | 5–8 |
 
 I primi due interventi riutilizzano ingressi privati o motori disponibili. Il terzo richiede prima una regola verificabile per i dati sensibili. PDF e visione aggiungono superfici di elaborazione che richiedono prove di isolamento o accuratezza proprie.
@@ -59,7 +59,13 @@ La [notte 38](../reviews/upstream-import-2027-01-11.md) ha portato su main il pa
 
 Per decisione del proprietario, la [notte 39](../reviews/upstream-import-2027-01-12.md) prosegue con [#630](https://github.com/Edo771977/Atomic-Agent/pull/630), in revisione. Il confronto include anche contenitori generici, elenchi, link, pulsanti e dialoghi. Esclude il testo ritagliato sotto 2 × 2 px CSS o interamente fuori dal documento. Lo stesso criterio si applica al veto degli iframe. Versione 1, digest e trust della sessione restano invariati. Un testo prima assente può essere riconosciuto e una verifica prima superata può diventare ambigua.
 
-**Proposte non avviate** per i valori dei campi e i confronti approssimati. Prove **non eseguite** per entrambe. Il replay a schermo rimane escluso.
+Alla fine della notte 39 restavano da decidere la verifica dei campi e i confronti approssimati.
+
+## Decisioni del 17 dicembre · notte 44
+
+**Candidato 3, verifica dei valori avviata.** La [prima notte delle 2–3 stimate](../reviews/upstream-import-2027-01-17.md) riguarda il passo `value` dopo la compilazione. Si verifica un campo nativo univoco nel frame principale. Il confronto esatto applica solo NFC. Campi riservati, confronti approssimati e replay a schermo restano esclusi.
+
+**Candidato 4 sospeso.** Lo [studio della notte 42](../reviews/upstream-import-2027-01-15.md) ha individuato due requisiti per la lettura confinata. Le [prove della notte 43](../reviews/upstream-import-2027-01-16.md) hanno mostrato che PDF.js 4.10.38 può accettare un conteggio errato o ricostruire un indice e che su Windows l’arresto supera il limite anche senza discendenti. Per riaprire il lavoro servono la prova di una sola pagina senza riparazioni e un arresto qualificato su Windows. Nel frattempo si può esportare manualmente la pagina come immagine e usare `/media-text`.
 
 ## macOS
 
