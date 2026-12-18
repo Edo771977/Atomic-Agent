@@ -53,16 +53,21 @@ export async function compareScenarioField({ root, frames }: Inventory, target: 
     // selects expose other roles. These clues can only explain a refusal.
     const named = new Set(nodes.filter(node => !node.ignored && node.name?.value === target.name)
       .map(node => node.backendDOMNodeId).filter(Boolean));
+    let pending = false;
     for (const [i, id] of backendNodeId.entries()) {
       if (tag(i) === "INPUT") {
         const type = attribute(i, "type")?.toLowerCase();
         if (type === "hidden" && attribute(i, "aria-label") === target.name ||
           type === "file" && named.has(id)) return "excluded";
+        // An explicitly named native textbox may already be in the DOM
+        // while missing from AX. This clue never authorizes a value read.
+        if (target.role === "textbox" && (!type || type === "text") &&
+          attribute(i, "aria-label") === target.name && attribute(i, "role") === undefined) pending = true;
       }
       if (target.role === "combobox" && tag(i) === "SELECT" && named.has(id) &&
         attribute(i, "multiple") !== undefined) return "excluded";
     }
-    return;
+    return pending ? "unreadable" : "fieldMissing";
   }
   const id = field.backendDOMNodeId;
   if (!id || field.frameId && field.frameId !== root) return;
@@ -91,33 +96,40 @@ export async function compareScenarioField({ root, frames }: Inventory, target: 
       const parent = parentIndex[i];
       return parent === index || parent !== undefined && tag(parent) === "OPTGROUP" && parentIndex[parent] === index;
     });
-    if (selected?.length !== 1) return;
+    if (selected?.length !== 1) return "unreadable";
     const option = selected[0]!;
-    if (tag(option) !== "OPTION") return;
+    if (tag(option) !== "OPTION") return "unreadable";
     live = attribute(option, "label");
     if (!live) {
       live = "";
       for (const [i, parent] of parentIndex.entries()) {
         if (parent !== option) continue;
         const text = strings[dom.nodeValue?.[i] ?? -1];
-        if (nodeType[i] !== 3 || text === undefined) return;
+        if (nodeType[i] !== 3 || text === undefined) return "unreadable";
         live += text;
       }
+      // HTML strip and collapse ASCII whitespace (preserve e.g. NBSP).
+      live = live.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
     }
   } else {
     const values = element === "INPUT" ? dom.inputValue : dom.textValue;
     const row = values?.index.indexOf(index);
-    if (!values || row === undefined || row < 0 || values.index.lastIndexOf(index) !== row) return;
+    if (!values || row === undefined || row < 0 || values.index.lastIndexOf(index) !== row) return "unreadable";
     const key = values.value[row];
-    if (key === undefined) return;
+    if (key === undefined) return "unreadable";
     live = key === -1 ? "" : strings[key];
   }
-  if (live === undefined) return;
-  // Chromium omits AX.value for empty inputs and supplies numbers for
-  // spinbuttons. Never parse the DOM string or the expected spelling.
+  if (live === undefined) return "unreadable";
   const ax = field.value;
-  const actual: unknown = ax === undefined && live === "" ? "" : ax?.value;
-  if (typeof actual !== "string" && !(target.role === "spinbutton" && typeof actual === "number" && Number.isFinite(actual))) return;
-  if (String(actual) !== live) return;
-  return String(actual).normalize("NFC") === expected.normalize("NFC") ? "present" : "different";
+  if (target.role === "spinbutton" && live !== "") {
+    // Chromium exposes a float32. Parse only the HTML number from the
+    // snapshot for corroboration, never the spelling supplied by the user.
+    const number = ax?.value;
+    if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(live) ||
+      typeof number !== "number" || !Number.isFinite(Math.fround(number)) ||
+      Math.fround(Number(live)) !== Math.fround(number)) return "unreadable";
+  } else if (!(ax === undefined && live === "") && ax?.value !== live) {
+    return "unreadable";
+  }
+  return live.normalize("NFC") === expected.normalize("NFC") ? "present" : "different";
 }

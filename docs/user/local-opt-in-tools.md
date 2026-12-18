@@ -181,19 +181,27 @@ input and an integer parameter named `qty`, use this pair.
 The role and accessible name must match exactly once in the main page.
 A namesake in any iframe stops replay. Roles are `textbox`, `searchbox`,
 `spinbutton` and `combobox`. Only native inputs, textareas and single selects
-qualify. For a combobox, check the displayed option label of a single
-select, which may differ from the submitted code.
+qualify. For a single `<select>`, use the selected option’s visible label.
+A nonempty `label` attribute takes precedence. Otherwise replay strips
+leading and trailing ASCII whitespace and collapses internal runs to one
+space. For a multiline option displaying `Italia` with `value="it"`, expect
+`Italia`. The submitted code is irrelevant.
 
 Password, hidden, file, editable HTML, custom controls and fields marked
 with `cc-*`, `current-password`, `new-password` or `one-time-code` are
 excluded. Use `check` for checkboxes and radios.
 
 The comparison applies Unicode NFC only. Case, spaces and spelling count.
-`3,5` and `3.5` differ. Numbers are never parsed. If Chromium exposes
-different strings for the accessible value and the live DOM value, or a
-frame cannot be checked, ask a human to review the page. A different
-value is polled for up to 10 seconds by default (1–30000 ms), without
-typing again. Replay shows numbered outcomes and omits the page view.
+For a spinbutton, match the exact DOM spelling. If the field contains
+`3.0`, expect `"3.0"`. Both `"3"` and `"3,0"` fail. Replay uses Chromium’s
+numeric reading only to cross-check the field. It never parses the expectation.
+
+Replay waits up to 10 seconds by default (1–30000 ms) for the field to
+appear, for its DOM and accessibility readings to agree and for the value
+to match. It never repeats the action. At timeout an absent field gives
+`passo N: campo non trovato`. An unreadable or inconsistent value requires
+human review. Exclusion, ambiguity or an unreadable frame stops replay
+immediately. Replay shows numbered outcomes and omits the page view.
 A failed check after an action warns that it may already have taken effect.
 Screen replay cannot use `value`.
 

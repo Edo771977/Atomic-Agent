@@ -346,11 +346,23 @@ poll shared with static text. The main and child AX trees establish
 uniqueness before any value access. A frame-scoped DOMSnapshot must match
 the backend node ID and permit a native, non-sensitive control on every
 poll. Password, hidden, file, payment and credential autocomplete, editable
-HTML and multi-select are excluded. For a single select the selected
-option label must agree with AX. An omitted AX value requires an explicit
-empty DOM value. Numeric AX values must agree with the DOM spelling.
-Only NFC is applied to the comparison. The poll returns a fixed state,
-never the strings. A replay containing this step omits the final view.
+HTML and multi-select are excluded. For a single `<select>`, compare the
+visible option label with AX and the expectation. Prefer a nonempty `label`,
+otherwise strip and collapse ASCII whitespace in the option text. Ignore
+the submitted `value`, including for options in an optgroup.
+
+An omitted AX value requires an explicitly empty DOM value. For a nonempty
+spinbutton, validate the HTML floating-point syntax and cross-check
+`inputValue` against numeric AX at float32 precision. Compare the original
+DOM string to the expectation with NFC only. For example, `3.0` differs
+from `3` even when AX reports the same number.
+
+Missing fields and unreadable, inconsistent or different values share
+the step deadline. The last completed reading determines the timeout
+message. A missing field gives `passo N: campo non trovato`. Unresolved
+AX/DOM disagreement or unreadable values require human review. Exclusions,
+ambiguity, unreadable frames and bridge failures still stop immediately.
+Only a fixed verdict leaves the comparison. Replay omits the final view.
 
 Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 The stored content and trust digest include the entire step. Replay polls the
