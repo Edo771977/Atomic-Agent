@@ -94,14 +94,16 @@ it.runIf(enabled)("real runtime save/trust/replay, positive HTTP control, no sec
 
 for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "oopif-duplicate", "text-visible", "text-input", "text-cross", "text-div", "text-sr", "text-button",
   "text-panel", "text-polygon", "text-shell", "text-shell-scrolled", "text-shell-outside", "text-triangle",
-  "text-calc", "text-inline", "text-fixed", "value-ok", "value-rewrite", "value-cross", "value-password", "value-private"]) {
+  "text-calc", "text-inline", "text-fixed", "value-ok", "value-rewrite", "value-cross", "value-password", "value-private",
+  "value-number", "value-template", "value-delayed"]) {
   const valueStep = mode.startsWith("value-");
-  const typed = mode === "value-ok" || mode === "value-rewrite";
+  const numeric = mode === "value-number", template = mode === "value-template", delayed = mode === "value-delayed";
+  const typed = numeric || mode === "value-ok" || mode === "value-rewrite";
   const sentinel = "FieldPrivateSentinel55317";
   const textStep = mode.startsWith("text-");
   const isolated = mode === "value-cross" || mode.startsWith("oopif") || mode === "text-cross" || mode === "text-button";
   const duplicate = mode === "value-cross" || mode === "duplicate" || mode === "cross" || mode === "oopif-duplicate" || mode === "text-cross" || mode === "text-button";
-  const iframe = isolated || mode === "iframe" || duplicate, positive = !duplicate && (!valueStep || mode === "value-ok") &&
+  const iframe = isolated || mode === "iframe" || duplicate, positive = !duplicate && (!valueStep || mode === "value-ok" || numeric || template || delayed) &&
     !["false", "text-input", "text-sr", "text-panel", "text-shell-outside", "text-triangle"].includes(mode);
   it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live check " + mode + " round %i", async round => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario check ")));
@@ -122,9 +124,14 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       if (iframe && _req.url === "/widget") { res.end(duplicate ? box : "<button>Widget</button>"); return; }
       if (valueStep) {
         const event = "console.log('fixture-click');document.title=Number(document.title)+1;";
-        const field = mode === "value-password" ? box : '<input aria-label="Quantit&agrave;" value="' +
+        const update = template ? "document.querySelector('select').selectedIndex=1" :
+          delayed ? "setTimeout(()=>document.body.append(document.querySelector('template').content.cloneNode(true)),800)" : "";
+        const field = numeric ? '<input type="number" step="0.01" aria-label="Quantit&agrave;" oninput="' + event + '">' :
+          template ? '<select aria-label="Quantit&agrave;"><option>---</option><option value="it">\n    Italia\n  </option></select>' :
+          delayed ? '<template><form><input aria-label="Quantit&agrave;" value="3"></form></template>' :
+          mode === "value-password" ? box : '<input aria-label="Quantit&agrave;" value="' +
           (typed ? "" : sentinel) + '" oninput="' + event + (mode === "value-rewrite" ? "this.value=4" : "") + '">';
-        res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="' + event + '">Save</button>' +
+        res.end('<link rel="icon" href="data:,"><title>0</title><button onclick="' + event + update + '">Save</button>' +
           field + '<input aria-label="Other" value="' + sentinel + '">' + (iframe ? '<iframe src="' + widget + '"></iframe>' : ""));
         return;
       }
@@ -212,9 +219,10 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
       const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
       const ui = { present: (text: string) => sinks.push(text), requestParameter: async () => null };
-      const target = { role: "textbox", name: "Quantità" };
-      const steps = [{ kind: "navigate", url }, typed ? { kind: "type", target, text: "3" } : { kind: "click", target: { role: "button", name: "Save" } },
-        valueStep ? { kind: "value", target, value: "3", timeoutMs: 1000 } :
+      const target = { role: numeric ? "spinbutton" : template ? "combobox" : "textbox", name: "Quantità" };
+      const expected = numeric ? "19.99" : template ? "Italia" : "3";
+      const steps = [{ kind: "navigate", url }, typed ? { kind: "type", target, text: expected } : { kind: "click", target: { role: "button", name: "Save" } },
+        valueStep ? { kind: "value", target, value: expected, ...(delayed ? {} : { timeoutMs: 1000 }) } :
         textStep ? { kind: "text", text: "Ordine salvato", timeoutMs: 1000 } :
         { kind: "check", target: { role: "checkbox", name: "Salvato" }, state: iframe ? "unchecked" : "checked", timeoutMs: 1000 }];
       writeFileSync(join(project, "test.json"), JSON.stringify({ version: 1, name: "ordinary", createdAt: "2026-12-15T00:00:00.000Z", params: [], steps }));

@@ -383,3 +383,14 @@ it("asks privately for a standalone field parameter and checks the live mask aga
   await expect(run()).rejects.toThrow(/^dati riservati$/);
   expect(deps.backend.createScenarioReplaySession).toHaveBeenCalledOnce();
 });
+
+it("reports only the step and partial action warning when the field never appears", async () => {
+  scenario.steps[2] = { kind: "value", target: { role: "textbox", name: "City" }, value: "Expected", timeoutMs: 250 };
+  child.scenarioValueState = vi.fn(async () => "fieldMissing" as const);
+  child.snapshot.mockResolvedValue({ url, title: "", digest: "snapshot", refs: ["e1"], text: "- button [ref=e1]: Send\n" + sentinel });
+  const result = await run().then(() => "unexpected success", error => String(error.message));
+  safe(result);
+  expect(result).toBe("passo 3: campo non trovato. Attenzione, un'azione potrebbe essere già stata completata in parte.");
+  expect(child.click).toHaveBeenCalledOnce();
+  expect(child.shutdown).toHaveBeenCalled();
+});
