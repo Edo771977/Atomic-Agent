@@ -7,8 +7,8 @@ import { compareScenarioField } from "./scenario-value.js";
 const different = "passo 2: valore del campo diverso da quello atteso";
 const unknown = "passo 2: non verificabile, chiedi all’umano";
 const missing = "passo 2: campo non trovato";
-type Reading = { dom: string; ax?: string | number; label?: string; group?: boolean; unreadable?: boolean };
-async function replay(role: "spinbutton" | "combobox" | "textbox", expected: string,
+type Reading = { type?: string; disabled?: boolean; none?: boolean; dom: string; ax?: string | number; label?: string; group?: boolean; unreadable?: boolean };
+async function replay(role: "spinbutton" | "combobox" | "textbox" | "searchbox", expected: string,
   readings: (Reading | null)[], outcome: string, polls: number) {
   vi.useFakeTimers();
   try {
@@ -25,13 +25,14 @@ async function replay(role: "spinbutton" | "combobox" | "textbox", expected: str
         }
         expect(method).toBe("DOMSnapshot.captureSnapshot");
         count++;
-        const strings = ["main", role === "combobox" ? "SELECT" : "INPUT", "OPTION", "#text",
-          sample?.dom, "label", sample?.label, "OPTGROUP", "type", role === "spinbutton" ? "number" : "text"];
+        const strings = ["main", role === "combobox" ? "SELECT" : sample?.type === "textarea" ? "TEXTAREA" : "INPUT", "OPTION", "#text",
+          sample?.dom, "label", sample?.label, "OPTGROUP", "type", role === "spinbutton" ? "number" : sample?.type ?? "text", "disabled", ""];
         const nodes = sample ? {
           backendNodeId: [1, 2, 3, 4, 5], nodeName: [-1, 1, 7, 2, 3], nodeType: [9, 1, 1, 1, 3],
-          attributes: [[], role === "combobox" ? [] : [8, 9], [], sample.label === undefined ? [] : [5, 6], []],
+          attributes: [[], role === "combobox" ? [] : [8, 9], [], sample.label === undefined ? sample.disabled ? [10, 11] : [] : [5, 6], []],
           parentIndex: [-1, 0, 1, sample.group ? 2 : 1, 3], nodeValue: [-1, -1, -1, -1, 4],
-          optionSelected: { index: [3] }, inputValue: sample.unreadable ? undefined : { index: [1], value: [4] },
+          optionSelected: { index: sample.none ? [] : [3] },
+          textValue: sample.type === "textarea" ? { index: [1], value: [4] } : undefined, inputValue: sample.unreadable ? undefined : { index: [1], value: [4] },
         } : { backendNodeId: [1], nodeName: [-1], nodeType: [9], attributes: [[]], parentIndex: [-1] };
         return { strings, documents: [{ frameId: 0, nodes }] };
       },
@@ -82,3 +83,34 @@ it.each([
   ["last read inconsistent", [{ dom: "old", ax: "old" }, stale], unknown],
 ] satisfies [string, (Reading | null)[], string][])("value polling %s", (_, readings, outcome) =>
   replay("textbox", "ready", readings, outcome, 2));
+
+it.each([
+  ["group", { group: true, dom: " Italia ", ax: "Italia" }, "Italia", "ok"],
+  ["no indent outside group", { dom: "Italia", ax: "    Italia" }, "Italia", unknown],
+  ["unexpected indent", { group: true, dom: "Italia", ax: "    Italia" }, "Italia", unknown],
+  ["label", { dom: "ignored", label: " X ", ax: "X" }, " X ", "ok"],
+  ["keep label", { dom: "ignored", label: " X ", ax: "X" }, "X", different],
+  ["keep internal spaces", { dom: "ignored", label: " A   B ", ax: "A   B" }, " A   B ", "ok"],
+  ["stale label", { dom: "ignored", label: " X ", ax: "Y" }, " X ", unknown],
+  ["blank label", { dom: "ignored", label: "   " }, "   ", unknown],
+  ["disabled selected", { dom: "X", disabled: true, ax: "X" }, "X", "ok"],
+  ["all disabled", { dom: "X", disabled: true, none: true }, "", unknown],
+  ["no selection", { dom: "", none: true }, "", unknown],
+] satisfies [string, Reading, string, string][])("measured option %s", (_, sample, expected, outcome) =>
+  replay("combobox", expected, [sample], outcome, outcome === "ok" ? 1 : 2));
+
+const address = "a@example.test";
+it.each([
+  ["textarea", "uno\ndue", "uno\ndue", "uno\ndue", "ok"],
+  ["textarea", "uno\ndue", "uno\ndue", "uno\r\ndue", different],
+  ["textarea", "a".repeat(201), "a".repeat(201), "a".repeat(200), different],
+  ["email", address, " a@example.test ", address, "ok"],
+  ["email", address, " a@example.test ", " a@example.test ", different],
+  ["email", address, " b@example.test ", address, unknown],
+  ["email", address, "\u00a0a@example.test ", address, unknown],
+  ["tel", "+39 123", "+39 123", "+39 123", "ok"],
+  ["tel", "123", " 123 ", "123", unknown],
+  ["url", "https://example.test/", "https://example.test/", "https://example.test/", "ok"],
+  ["search", "abc", "abc", "abc", "ok"],
+])("measured %s %#", (type, dom, ax, expected, outcome) =>
+  replay(type === "search" ? "searchbox" : "textbox", expected, [{ type, dom, ax }], outcome, outcome === "ok" ? 1 : 2));
