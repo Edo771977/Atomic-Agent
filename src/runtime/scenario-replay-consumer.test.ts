@@ -321,3 +321,76 @@ it.each(["pass", "ambiguous", "revoke", "cancel", "secret", "screen", "unreadabl
       expect(outcome).toMatch(/^passo 3: (testo ambiguo o presente in un frame|non verificabile, chiedi all’umano)\. Attenzione/);
     else expect(outcome).toMatch(/cancelled|trust|changed/);
   });
+
+it.each(["pass", "ambiguous", "revoke", "cancel", "secret", "screen", "unreadable"])(
+  "value replay guards and private output %s", async mode => {
+    const controller = new AbortController();
+    ctx.signal = controller.signal;
+    scenario.steps[2] = { kind: "value", target: { role: "textbox", name: "City" }, value: "Ordine salvato" };
+    if (mode === "secret") deps.knownSecrets = () => [{ label: "key", value: "Ordine salvato", exact: true }];
+    if (mode === "screen") scenario.steps.push({ kind: "screen" });
+    child.scenarioValueState = vi.fn(async () => {
+      if (mode === "revoke") trusted = false;
+      if (mode === "cancel") controller.abort();
+      if (mode === "unreadable") throw Error(sentinel);
+      return mode === "ambiguous" ? "ambiguous" : "present";
+    });
+    child.snapshot.mockResolvedValue({ url, title: "", digest: "snapshot", refs: ["e1"], text: "- button [ref=e1]: Send\n" + sentinel });
+    const outcome = await run().then(result => result, error => String(error.message));
+    safe(outcome);
+    if (mode === "secret" || mode === "screen") {
+      expect(outcome).toMatch(mode === "secret" ? /dati riservati/ : /value is unavailable in screen/);
+      expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+      return;
+    }
+    expect(child.click).toHaveBeenCalledOnce();
+    expect(child.shutdown).toHaveBeenCalled();
+    expect(child.scenarioValueState).toHaveBeenCalledOnce();
+    if (mode === "pass") expect(outcome).toMatchObject({ completed: 3, text: "", checks: ["passo 3: verifica superata"] });
+    else if (mode === "ambiguous" || mode === "unreadable")
+      expect(outcome).toMatch(/^passo 3: (ambiguo|non verificabile, chiedi all’umano)\. Attenzione/);
+    else expect(outcome).toMatch(/cancelled|trust|changed/);
+  });
+
+it.each([[{ type: "text" }, sentinel], [{ type: "integer" }, "0003"], [{ type: "decimal", separator: "," }, "3,50"],
+  [{ type: "code", charset: "alnum" }, sentinel]] as const)("type then value reuses one private answer %#", async (fields, answer) => {
+  const target = { role: "textbox", name: "City" } as const;
+  scenario.params = [{ ...fields, name: "qty", secret: false }];
+  scenario.steps = [{ kind: "navigate", url }, { kind: "type", target, param: "qty" }, { kind: "value", target, param: "qty" }];
+  names = [];
+  child.describeRef.mockResolvedValue({ ...target, tag: "input", type: "text", inputType: "text", editable: true, pageUrl: url });
+  deps.requestParameter = vi.fn(async () => answer);
+  child.scenarioValueState = vi.fn(async (_target, expected) => expected === answer ? "present" : undefined);
+  const result = await run();
+  expect(deps.requestParameter).toHaveBeenCalledOnce();
+  expect(child.type).toHaveBeenCalledWith(expect.objectContaining({ text: answer }));
+  expect(result).toMatchObject({ text: "", checks: ["passo 3: verifica superata"] });
+  safe(result);
+});
+it("asks privately for a standalone field parameter and checks the live mask again after input", async () => {
+  const target = { role: "searchbox", name: "City" } as const;
+  scenario.params = [{ type: "text", name: "city", secret: false }];
+  scenario.steps = [{ kind: "value", target, param: "city" }];
+  child.scenarioValueState = vi.fn(async (_target, expected) => expected === sentinel ? "present" : undefined);
+  const result = await run();
+  expect(result.checks).toEqual(["passo 1: verifica superata"]);
+  safe(result);
+  scenario.steps.push({ kind: "value", target, value: "private-later" });
+  deps.requestParameter = async () => {
+    deps.maskOutput = () => "redacted";
+    return sentinel;
+  };
+  await expect(run()).rejects.toThrow(/^dati riservati$/);
+  expect(deps.backend.createScenarioReplaySession).toHaveBeenCalledOnce();
+});
+
+it("reports only the step and partial action warning when the field never appears", async () => {
+  scenario.steps[2] = { kind: "value", target: { role: "textbox", name: "City" }, value: "Expected", timeoutMs: 250 };
+  child.scenarioValueState = vi.fn(async () => "fieldMissing" as const);
+  child.snapshot.mockResolvedValue({ url, title: "", digest: "snapshot", refs: ["e1"], text: "- button [ref=e1]: Send\n" + sentinel });
+  const result = await run().then(() => "unexpected success", error => String(error.message));
+  safe(result);
+  expect(result).toBe("passo 3: campo non trovato. Attenzione, un'azione potrebbe essere già stata completata in parte.");
+  expect(child.click).toHaveBeenCalledOnce();
+  expect(child.shutdown).toHaveBeenCalled();
+});

@@ -12,7 +12,7 @@ import { buildBrowserTools } from "./index.js";
 import type { BrowserBackend } from "./browser-backend.js";
 import type { BrowserDomainPolicy } from "./browser-domain-policy.js";
 import { ScenarioReplaySecretLimitError, type PlaywrightBackend } from "./playwright-backend.js";
-import { checkScenarioText, checkScenarioState, ScenarioCheckError } from "./scenario-check.js";
+import { checkScenarioValue, checkScenarioText, checkScenarioState, ScenarioCheckError } from "./scenario-check.js";
 import { classifyBrowserAction } from "./classify-browser-action.js";
 import type { createScenarioStore } from "./scenario-store.js";
 import { acceptsScenarioValue, ScenarioParameterError, type ScenarioParameter, type ScenarioParameterPrompt, type ScenarioTarget } from "./scenario-contract.js";
@@ -21,6 +21,7 @@ import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
 export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500, parameterInputMs: 300000 });
 export interface ScenarioReplayDependencies {
   /** Runtime's complete live credential masking catalog, in addition to replay-local values. */
+  maskOutput?: (text: string) => string;
   knownSecrets?: () => readonly KnownSecret[];
   store: ReturnType<typeof createScenarioStore>;
   /** Explicit host option; read-only Linux snapshots of the live host-selected window. */
@@ -121,11 +122,16 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         if (hasScreen && initial.scenario.steps.some(step => step.kind === "check")) throw new ReplayRefusal("check is unavailable in screen replay.");
         const hasText = initial.scenario.steps.some(step => step.kind === "text");
         if (hasScreen && hasText) throw new ReplayRefusal("text is unavailable in screen replay.");
+        const hasValue = initial.scenario.steps.some(step => step.kind === "value");
+        if (hasScreen && hasValue) throw new ReplayRefusal("value is unavailable in screen replay.");
         const checkLiterals = () => {
+          if (initial.scenario.steps.some(step => step.kind === "value" && step.value !== undefined &&
+            (maskSecrets(step.value, hostSecrets()) !== step.value || deps.maskOutput && deps.maskOutput(step.value) !== step.value)))
+            throw new ScenarioParameterError("private-value");
           if (initial.scenario.steps.some(step => step.kind === "text" && maskSecrets(step.text, hostSecrets()) !== step.text))
             throw new ScenarioParameterError("confidential");
         };
-        if (hasText) checkLiterals();
+        if (hasText || hasValue) checkLiterals();
         const hasBrowser = !hasScreen || initial.scenario.steps.some(step => step.kind !== "screen");
         if (hasBrowser && (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile)) throw new ReplayRefusal("Scenario replay requires the agent-owned browser.");
         if (hasScreen && deps.screenLinux?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled; enable the host Linux screen option explicitly.");
@@ -153,14 +159,27 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         // One answer per typed occurrence. Even the last answer must be valid
         // before any earlier step can navigate, dispatch or create a page.
         const answers = new Map<number, string>();
+        // Bind a verification to the latest type occurrence of this parameter.
+        // Keep independent prompts for repeated type steps.
+        const lastType = new Map<string, number>();
+        const privateTypes = new Set<number>();
         const parameters = new Map(initial.scenario.params.map(p => [p.name, p]));
         for (const [index, step] of initial.scenario.steps.entries()) {
-          if (step.kind !== "type" || !step.param) continue;
+          if ((step.kind !== "type" && step.kind !== "value") || !step.param) continue;
           const parameter = parameters.get(step.param);
           if (!parameter) throw refusal();
+          if (step.kind === "value") {
+            if (!parameter.type || parameter.secret) throw refusal();
+            const source = lastType.get(step.param);
+            if (source !== undefined) {
+              privateTypes.add(source);
+              answers.set(index, answers.get(source)!);
+              continue;
+            }
+          } else lastType.set(step.param, index);
           if (parameter.type) answers.set(index, await ask(parameter));
         }
-        if (hasText) checkLiterals();
+        if (hasText || hasValue) checkLiterals();
         if (hasBrowser) replay = await deps.backend.createScenarioReplaySession(controller.signal);
         controller.signal.throwIfAborted();
         const downloadStart = replay?.scenarioReplayDownloadAttempts();
@@ -220,13 +239,22 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           // file://localhost is admitted only by the existing native file URL,
           // read-scope/input and browser_nonweb checks. No independent grant.
           switch (step.kind) {
+            case "value":
             case "text":
             case "check": {
-              const check = step.kind === "text"
-                ? checkScenarioText(step, completed + 1, controller.signal, verify, async () => {
-                  const result = await invoke("browser.read_aria", { mode: "full" });
-                  return { url: String(result.details.url) };
-                }, (url, expected) => replay!.scenarioTextState(expected, url))
+              const metadata = async () => {
+                const result = await invoke("browser.read_aria", { mode: "full" });
+                return { url: String(result.details.url) };
+              };
+              const answer = step.kind === "value" ? step.value ?? answers.get(completed) : undefined;
+              if (step.kind === "value" && answer === undefined) throw refusal();
+              answers.delete(completed);
+              const check = step.kind === "value"
+                ? checkScenarioValue(step, answer!, completed + 1, controller.signal, verify, metadata,
+                  (url, expected) => replay!.scenarioValueState(step.target, expected, url))
+                : step.kind === "text"
+                ? checkScenarioText(step, completed + 1, controller.signal, verify, metadata,
+                  (url, expected) => replay!.scenarioTextState(expected, url))
                 : checkScenarioState(step, completed + 1, controller.signal, SCENARIO_REPLAY_LIMITS.targetRefs, verify, async () => {
                     const result = await invoke("browser.read_aria", { mode: "full" });
                     return { text: pageText(result), url: String(result.details.url) };
@@ -250,7 +278,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
               if (step.param !== undefined) {
                 const parameter = parameters.get(step.param);
                 if (!parameter) throw refusal();
-                sensitive ||= parameter.secret;
+                sensitive ||= parameter.secret || privateTypes.has(completed);
                 text = parameter.type ? answers.get(completed) : await ask(parameter);
                 if (text === undefined) throw refusal();
                 answers.delete(completed);
@@ -264,7 +292,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           if (step.kind === "click" || step.kind === "type" || step.kind === "act") acted = true;
           controller.signal.throwIfAborted(); completed++;
         }
-        const text = hasText ? "" : initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
+        const text = hasText || hasValue ? "" : initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, ...(checks.length ? { checks } : {}), hash: initial.hash, text: bounded(maskSecrets(text, [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       }));
     } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ScenarioParameterError || error instanceof ScenarioCheckError || error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }

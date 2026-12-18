@@ -133,3 +133,40 @@ it.each([{ param: "password" }, { text: undefined }, { text: "" }, { text: "    
       expect(scenarioDigest(updated!)).not.toBe(scenarioDigest(parse(ordinary)!));
     }
   });
+
+const field = { kind: "value", target, value: "" };
+const qty = { name: "qty", secret: false, type: "integer" };
+it.each([{ value: undefined }, { value: null }, { param: "qty" }, { value: "a".repeat(201) },
+  { value: "a\u202eb" }, { value: "\ud800" }, { value: "\n" }, { value: "\u200b" }, { regex: true },
+  { target: { ...target, role: "checkbox" } }, { target: { ...target, ref: "e1" } },
+  { timeoutMs: 0 }, { timeoutMs: 30001 }, { timeoutMs: 1.5 }])("closed value contract %#", patch => {
+  const flow = (step: object) => parse({ ...ordinary, params: [qty], steps: [step] });
+  expect(flow({ ...field, ...patch })).toBeNull();
+  for (const role of ["textbox", "searchbox", "combobox", "spinbutton"]) {
+    const step = { ...field, target: { ...target, role }, value: "😀".repeat(200), url: "https://example.test", pageDigest: "a", timeoutMs: 30000 };
+    expect(flow(step)?.steps).toEqual([step]);
+  }
+  expect(flow({ ...field, timeoutMs: 1 })).not.toBeNull();
+});
+it.for([[], [{ ...qty, secret: true }], [{ name: "qty", secret: false }]])("value rejects private or untyped params %#", params => {
+  const flow = { ...ordinary, steps: [{ kind: "value", target, param: "qty" }] };
+  expect(parse({ ...flow, params })).toBeNull();
+  expect(parse({ ...flow, params: [qty] })?.steps).toEqual(flow.steps);
+});
+it("pins five earlier byte encodings and digests before adding value", () => {
+  const definitions = [ordinary, { ...ordinary, params: [], steps: [] }, { ...ordinary, steps: [...ordinary.steps, check] },
+    { ...ordinary, params: [...ordinary.params, qty] }, { ...ordinary, steps: [...ordinary.steps, { kind: "text", text: "Ordine salvato" }] }];
+  const hashes = definitions.map(def => {
+    const parsed = parse(def)!;
+    expect(JSON.stringify(parsed)).toBe(JSON.stringify(def));
+    return scenarioDigest(parsed);
+  });
+  expect(hashes).toEqual([
+    "c8c66964e799c4d9559073d05c116f7995e3a62f6601347ae6128bceac220d54",
+    "b7b63d9b46f9605c164caf85ef39e9eddf8bd2d7452cc775f1e01c1bc1545299",
+    "5b5ef52d62fc2eb51eaa58da724f22ab40e3bf1f8d76a273e644dc9908416a97",
+    "36e83b2e05a04f6ce7c33db7e3459a152d04a1cf5afeee3140f34b303ac4fb67",
+    "0c8916e5c5661a878ca099c3a5b7cf6e5d215267378b8f6c2be7234107ea175e",
+  ]);
+  expect(scenarioDigest(parse({ ...ordinary, steps: [...ordinary.steps, field] })!)).not.toBe(hashes[0]);
+});

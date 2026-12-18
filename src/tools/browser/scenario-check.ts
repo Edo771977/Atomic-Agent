@@ -6,8 +6,12 @@ import type { ScenarioStep } from "./scenario-contract.js";
 type Check = Extract<ScenarioStep, { kind: "check" }>;
 // Only fixed strings and contract enums cross the replay refusal boundary.
 export class ScenarioCheckError extends Error {
-  constructor(number: number, reason: "absent" | "duplicate" | "missing" | "bridge" | "unknown" | Check["state"]) {
-    super("passo " + number + ": " + (reason === "absent" ? "testo atteso non trovato" :
+  constructor(number: number, reason: "fieldMissing" | "excluded" | "different" | "ambiguous" | "absent" | "duplicate" | "missing" | "bridge" | "unknown" | Check["state"]) {
+    super("passo " + number + ": " + (reason === "excluded" ? "campo non verificabile" :
+      reason === "fieldMissing" ? "campo non trovato" :
+      reason === "different" ? "valore del campo diverso da quello atteso" :
+      reason === "ambiguous" ? "ambiguo" :
+      reason === "absent" ? "testo atteso non trovato" :
       reason === "duplicate" ? "testo ambiguo o presente in un frame" :
       reason === "missing" ? "bersaglio mancante o ambiguo" :
       reason === "bridge" ? "non verificabile, collegamento interno al browser non disponibile, chiedi all’umano" :
@@ -103,9 +107,25 @@ export const normalizeScenarioText = (text: string) => text.normalize("NFC").tri
 export async function checkScenarioText(step: Extract<ScenarioStep, { kind: "text" }>, number: number,
   signal: AbortSignal, verify: () => Promise<void>, read: () => Promise<{ url: string }>,
   lookup: (url: string, expected: string) => Promise<TextState | undefined>): Promise<void> {
-  const end = performance.now() + (step.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS);
   const expected = normalizeScenarioText(step.text);
-  let confirmedAbsent = false;
+  return pollScenario(step, number, signal, verify, read, url => lookup(url, expected));
+}
+
+export type ValueState = "fieldMissing" | "unreadable" | "present" | "different" | "ambiguous" | "excluded";
+type ValueStep = Extract<ScenarioStep, { kind: "value" }>;
+export function checkScenarioValue(step: ValueStep, expected: string, number: number,
+  signal: AbortSignal, verify: () => Promise<void>, read: () => Promise<{ url: string }>,
+  lookup: (url: string, expected: string) => Promise<ValueState | undefined>) {
+  return pollScenario(step, number, signal, verify, read, url => lookup(url, expected));
+}
+
+async function pollScenario(step: ValueStep | Extract<ScenarioStep, { kind: "text" }>, number: number,
+  signal: AbortSignal, verify: () => Promise<void>, read: () => Promise<{ url: string }>,
+  lookup: (url: string) => Promise<TextState | ValueState | undefined>): Promise<void> {
+  const end = performance.now() + (step.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS);
+  const mismatch = step.kind === "value" ? "different" : "absent";
+  const unavailable = (poll: Poll) => poll.bridgeMissing && step.kind === "text" ? "bridge" : "unknown";
+  let last: "fieldMissing" | "unknown" | typeof mismatch | undefined;
   for (let interval = 100; ; interval = Math.min(500, interval + 100)) {
     const poll: Poll = { textOnly: true };
     const guarded = async <T>(operation: () => Promise<T>) => {
@@ -113,20 +133,21 @@ export async function checkScenarioText(step: Extract<ScenarioStep, { kind: "tex
       try {
         return await boundedRead(poll, operation, signal, end);
       } catch (error) {
-        if (error instanceof ReadDeadline && confirmedAbsent && !poll.isolatedFrame && !poll.bridgeMissing)
-          throw new ScenarioCheckError(number, "absent");
-        throw new ScenarioCheckError(number, poll.bridgeMissing ? "bridge" : "unknown");
+        if (error instanceof ReadDeadline && last && !poll.isolatedFrame && !poll.bridgeMissing)
+          throw new ScenarioCheckError(number, last);
+        throw new ScenarioCheckError(number, unavailable(poll));
       } finally { await verify(); }
     };
     const { url } = await guarded(read);
-    const state = await guarded(() => lookup(url, expected));
-    if (state === "ambiguous") throw new ScenarioCheckError(number, "duplicate");
-    if (!state) throw new ScenarioCheckError(number, poll.bridgeMissing ? "bridge" : "unknown");
+    const state = await guarded(() => lookup(url));
+    if (state === "excluded") throw new ScenarioCheckError(number, "excluded");
+    if (state === "ambiguous") throw new ScenarioCheckError(number, step.kind === "value" ? "ambiguous" : "duplicate");
+    if (!state) throw new ScenarioCheckError(number, unavailable(poll));
     const remaining = end - performance.now();
     if (state === "present" && remaining >= 0) return;
-    confirmedAbsent = state === "absent";
+    last = state === "unreadable" ? "unknown" : state === "fieldMissing" ? "fieldMissing" : mismatch;
     if (remaining > 0) await pause(Math.min(interval, Math.ceil(remaining)), signal);
     await verify();
-    if (performance.now() >= end) throw new ScenarioCheckError(number, "absent");
+    if (performance.now() >= end) throw new ScenarioCheckError(number, last);
   }
 }
