@@ -1,9 +1,11 @@
 # Trascrivere una singola immagine con la visione locale
 
-Status: proposed
+Status: integrazione 1/3
 Owner: docs/plans/
 
-Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Integrazione **non eseguita**. Il [perimetro](../user/fork-scope.md) resta invariato.
+Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Il [perimetro](../user/fork-scope.md) resta invariato.
+
+**Integrazione 1/3.** Il [backend interno](../../src/tools/os/media-text/vision/transcribe.ts) riceve il PNG già ricodificato. Accetta solo la coppia da 4 B del rapporto, già residente sul server gestito con GPU e record Core del proiettore. Il controllo degli import vieta chiamanti di produzione. **Simulati** identità, policy, slot e risposte. **Non eseguite** la qualificazione con modello residente e l'integrazione nel comando. La notte 50 riguarda consenso, ammissione, riduzione a 1600 senza tasselli, controllo OCR e vista con allegato. La notte 51 riguarda prove complete, privacy e documentazione utente.
 
 ## Dove vanno oggi i pixel
 
@@ -53,7 +55,7 @@ I riferimenti file:riga partono dalla radice del fork.
 
 ## Minacce e prove di accettazione
 
-Tutte le prove di integrazione seguenti sono **non eseguite**. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
+Le prove complete attraverso il comando sono **non eseguite**. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
 
 | Rischio | Difesa | Prova futura |
 |---|---|---|

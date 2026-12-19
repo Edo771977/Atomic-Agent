@@ -228,4 +228,8 @@ fixture('agent leaves use concrete owners and public contract types', {
   'src/agent/progress/loop-fingerprints.ts': '',
 }, clean);
 
+fixture('local transcription remains disconnected', {
+  'src/tools/os/media-text/vision/transcribe.ts': 'export const x = 1;',
+  'src/runtime/consumer.ts': 'import "../tools/os/media-text/vision/transcribe.js";',
+}, rejects(/local vision backend/));
 console.log(`imports self-test: ${passed} fixtures passed`);
