@@ -1,3 +1,7 @@
+// Shared Win64 JOBOBJECT_EXTENDED_LIMIT_INFORMATION and creation attribute.
+export const JOB_KILL_ON_CLOSE = 0x2000;
+export const JOB_LIST_ATTRIBUTE = 0x0002000D;
+
 /** Trusted Win64 ABI emitted in memory: no csc process, cached DLL or execution data on disk. */
 export const WINDOWS_JOB_API = String.raw`
 if([IntPtr]::Size -ne 8) { throw 'Tool jobs require a 64-bit Node/PowerShell host' }
@@ -52,7 +56,7 @@ function New-AtomicToolJob([string]$name) {
     $errorCode=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
     if($job -eq [IntPtr]::Zero -or $errorCode -eq 183) { throw 'Tool job unavailable or already exists' }
     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION: BASIC_LIMIT.Flags @16; KILL_ON_JOB_CLOSE.
-    [Runtime.InteropServices.Marshal]::WriteInt32($limits,16,0x2000)
+    [Runtime.InteropServices.Marshal]::WriteInt32($limits,16,0x${JOB_KILL_ON_CLOSE.toString(16)})
     if(![AtomicToolJob]::SetInformationJobObject($job,9,$limits,144)) { throw 'Cannot enforce tool job lifetime' }
     return $job
   } catch { if($job -ne [IntPtr]::Zero) { [void][AtomicToolJob]::CloseHandle($job) }; throw }
@@ -78,7 +82,7 @@ function Start-AtomicToolJob([IntPtr]$job,[string]$executable,[string]$arguments
     $initialized=[AtomicToolJob]::InitializeProcThreadAttributeList($attributes,1,0,[ref]$size)
     if(!$initialized) { throw 'Cannot initialize tool job attributes' }
     [Runtime.InteropServices.Marshal]::WriteIntPtr($jobs,$job)
-    if(![AtomicToolJob]::UpdateProcThreadAttribute($attributes,0,[IntPtr]0x0002000D,$jobs,[IntPtr]8,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'Tool job creation-time assignment unavailable' }
+    if(![AtomicToolJob]::UpdateProcThreadAttribute($attributes,0,[IntPtr]0x${JOB_LIST_ATTRIBUTE.toString(16).padStart(8,"0").toUpperCase()},$jobs,[IntPtr]8,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'Tool job creation-time assignment unavailable' }
     [Runtime.InteropServices.Marshal]::WriteIntPtr($startup,104,$attributes)
     # lpCurrentDirectory is a pointer: PowerShell binds $null to an empty [string].
     $created=[AtomicToolJob]::CreateProcessW($executable,[Text.StringBuilder]::new(('"'+$executable+'" '+$arguments)),[IntPtr]::Zero,[IntPtr]::Zero,$true,0x08080000,[IntPtr]::Zero,[IntPtr]::Zero,$startup,$process)

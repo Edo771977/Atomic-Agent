@@ -1,9 +1,24 @@
 # Trascrivere una singola immagine con la visione locale
 
-Status: proposed
+Status: backend qualificato su Linux e Windows x64, integrazione 1/3
 Owner: docs/plans/
 
-Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Integrazione **non eseguita**. Il [perimetro](../user/fork-scope.md) resta invariato.
+Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Il [perimetro](../user/fork-scope.md) resta invariato.
+
+## Decisione del 19 dicembre 2026 · Processo dedicato
+
+Il [backend](../../src/tools/os/media-text/vision/transcribe.ts) apre un solo processo locale per comando. Riceve i percorsi dei pesi e del proiettore e immagini PNG già ammesse e ricodificate. Il chiamante usa `openLocalVision`, chiama `transcribe` per ogni immagine e attende `close()` in `finally`. Nessun chiamante di produzione, come verificato da `imports:check`. La chat e `vision.describe` conservano i propri percorsi.
+
+**Eseguita** la diagnosi su Linux GPU. Cinque giri su otto immagini con pesi e pixel della [notte 48](../reviews/upstream-import-2027-01-21.md). A f16 sia b13494 sia b10298 hanno WER e CER nulli sul campione. Anche fissando minimo e massimo a 560 su b10298 il risultato resta invariato. Cambiando solo la KV in turbo3 il WER raggiunge il 28% e su `two` il 70% osservato nella [notte 50](../reviews/upstream-import-2027-01-23.md). La prova sul corpus Windows con b10298, f16 e budget automatico ha dato quattro errori di parola su 217 nei layout (1,84%, limite 1,5%). Per questo si fissa la [release b13494](https://github.com/ggml-org/llama.cpp/releases/tag/b13494).
+
+- Coppia Qwen3-VL 4 B Q4_K_M e mmproj Q8_0 della notte 48. CUDA0, 99 livelli richiesti, adattamento automatico disattivato, un solo slot, contesto 4096, sei thread, budget immagine del banco senza override, KV f16. Prompt `mark`, seed 42, temperatura zero, lato lungo entro 1600 px, senza tasselli.
+- Installazione separata in `vision/b13494` sotto la directory dei modelli locali. Servono `llama-server` (Ubuntu x64 CUDA 12.8) o `llama-server.exe` (Windows x64 CUDA 12.4) e le relative librerie nella stessa directory. SHA-256 chiusi nel [controllo dei file](../../src/tools/os/media-text/vision/host.ts) e nel backend. Nessun download. Se manca un prerequisito, tornare alla persona. Nessuno scaricamento della chat e nessun ripiego sulla CPU.
+- Solo 127.0.0.1 su porta effimera, chiave casuale in ambiente privato, niente proxy o registrazione su disco. Le verifiche di policy e Shield restano obbligatorie anche offline. Avvio entro il minore fra la scadenza del comando e i 60 s del banco per il caricamento a freddo. Controllare salute, modello e modalità immagine. Il percorso del proiettore è fissato dal lancio e verificato anche nella risposta se presente.
+- Verificare listener e connessione accettata prima di scrivere la chiave o i pixel. Entro 3 s, inode e descrittori del figlio su Linux, tabella TCP nativa su Windows. Job Object con assegnazione alla creazione e kill-on-close su Windows x64 con Node dotato di FFI. Gruppo dedicato e segnale di morte del genitore tramite `setpriv` su Linux. Nessuno slot in comune con la chat. La chiusura attende l’uscita, senza promessa di azzeramento fisico della memoria.
+- Restano i rischi di sostituzione locale fra verifica e uso, soprattutto per le librerie, e di ispezione da parte di un processo privilegiato. Su Windows si mantiene aperto l’eseguibile con sola condivisione di lettura durante il controllo finale e la creazione. Usare directory protette. Nessuna attestazione diretta dei byte in VRAM.
+- **Simulati** risposta anticipata anche frammentata, annullamento, scadenze ed errori senza corpo. Massimo di 4096 token stimati, 16 KiB UTF-8 per il testo più 4096 byte per la busta JSON. Nessun testo parziale su troncamento. Risposta vuota o solo marcatore dopo trim danno `empty`.
+
+**Qualifica eseguita e superata** il 19 dicembre sulla RTX 4070 Ti SUPER con Node 26.13.1, Linux in Docker e Windows nativo. Per sistema WER foto 3,35%, layout 0,46%, negativi 24/24 vuoti. Stabili p01, two e bianco in 20 giri. Annullamento, arresto anomalo e porta occupata 20/20 per caso. Chat attiva e stesso PID prima, durante e dopo. Nessun sentinel o file aggiunto nello stato e nei temporanei isolati. Durante un’ulteriore serie Linux sovrapposta alle prove Windows sulla stessa GPU, un rifiuto su nero ha interrotto la serie. Ripetizione completa in sequenza superata. La qualifica riguarda il backend e questi ambienti. **Non eseguito** il collegamento. Notte 52 per configurazione, consenso, ammissione, comando esplicito, vista e allegato. Notte 53 per prove complete, privacy e documentazione utente.
 
 ## Dove vanno oggi i pixel
 
@@ -33,7 +48,7 @@ I riferimenti file:riga partono dalla radice del fork.
 
 `/media-text --engine vision [--lang X] <immagine>`. Senza selezione rimane OCR. Nessun passaggio automatico in alcuna direzione. La lingua facoltativa sarebbe un’indicazione validata da un elenco chiuso, mostrata al consenso e resa con testo fisso. **Non eseguita** la variante con lingua. Nessuna descrizione libera, domanda, immagine multipla, PDF, video o invio automatico.
 
-1. La persona sceglie file e modello già disponibile. Accettare solo un motore gestito sullo stesso host, caricato o configurato con pesi e proiettore presenti. Niente download, relay, redirect, proxy o fallback. Richiedere `isLocalServerUrl` **e** loopback numerico effettivo, identità verificabile del listener e del modello, capacità immagine positiva, Shield e policy compatibili. Controllare configurazione prima del consenso, poi listener, modello e capacità prima della lettura e di ogni invio. Se occorre caricare, farlo solo dopo conferma entro il budget. Un cambio o un’incertezza ritorna alla persona.
+1. La persona sceglie file e modello già disponibile. Avviare il processo dedicato sullo stesso host solo con binario, pesi e proiettore ammessi. Niente download, relay, redirect, proxy o fallback. Richiedere `isLocalServerUrl` **e** loopback numerico effettivo, identità verificabile del listener e del modello, capacità immagine positiva, Shield e policy compatibili. Controllare configurazione prima del consenso, poi listener, modello e capacità prima della lettura e di ogni invio. Se occorre caricare, farlo solo dopo conferma entro il budget. Un cambio o un’incertezza ritorna alla persona.
 2. Riprendere `src/tools/os/media-text/media-text-admission.ts:87–115` e `media-text-consumer.ts:123–163,208–245`. Stessi vincoli su progetto, radici, input protetti, identità e descrittore. Conferma monouso prima dei byte con nome relativo, dimensione, limiti, modello, destinazione e possibile conservazione. Adattare la dicitura OCR sul mancato invio al provider. Rifiuto o annullamento prima della conferma comportano zero letture e zero inferenze.
 3. `src/tools/os/media-text/media-text-image.ts:3–20` oggi consente 10 MiB, 20 MP, 8192 per lato. OCR usa copia privata fino a fine immagine primaria, inventario e `tesseract file stdout -l lingue` entro 30 s (`media-text-consumer.ts:225–263`). Per la visione mantenere controlli strutturali, limite per lato, una sola immagine statica PNG/JPEG, massimo 8 MiB totali e 12 MP, ricodifica dei soli pixel senza metadati, lato lungo al massimo 1600 px. Rispettare tetti inferiori del modello. Preavvisare della perdita sui caratteri piccoli e proporre un ritaglio manuale.
 4. Occupare uno slot disponibile senza espellere il turno. Unica scadenza di 60 s dal consenso, inclusi coda, caricamento, riduzione e risposta. Temperatura zero, nessuno strumento o storico, nessun recupero dal ragionamento. Variante `mark` del [banco](../../scripts/vision-probe/validation.py), senza lingua.
@@ -53,7 +68,7 @@ I riferimenti file:riga partono dalla radice del fork.
 
 ## Minacce e prove di accettazione
 
-Tutte le prove di integrazione seguenti sono **non eseguite**. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
+Le prove complete attraverso il comando sono **non eseguite**. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
 
 | Rischio | Difesa | Prova futura |
 |---|---|---|
@@ -62,7 +77,7 @@ Tutte le prove di integrazione seguenti sono **non eseguite**. In caso di dubbio
 | Configurazione errata o mutata | Identità e destinazione vincolate fino al socket | Listener gestito ammesso, LAN, proxy, redirect, sostituzione del PID o del modello e offline, contare byte a destinazione |
 | Log o cache conservano testo o pixel | Profilo di avvio verificato, niente dump, errori fissi, niente persistenza di prompt | Cercare sentinel testuale e sequenze base64 in log, cache, trace, sidecar e cronologia dopo successo, errore, annullamento e riavvio |
 | RAM, VRAM o slot conteso | Prenotazione limitata, niente scarico della chat, rinvio alla persona se manca capacità | Slot unico occupato, due sessioni, risorse scarse, verificare memoria e prosecuzione della chat |
-| Avvio lento | Deadline unica, annullamento e scarto tardivi | Avvio e coda ai due lati dei 60 s, rilascio verificato senza terminare il server condiviso |
+| Avvio lento | Deadline unica, annullamento e scarto tardivi | Avvio e coda ai due lati dei 60 s, rilascio verificato con uscita del solo figlio dedicato |
 | Output eccessivo o ingannevole | Tetto sul trasporto e sui byte finali, maschera prima del taglio, cornice non fidata | 16383/16384/16385 byte con emoji, bidi, ANSI, finta chiusura e segreto a cavallo del limite, caso ordinario accettato |
 
 La [seconda misura](../reviews/upstream-import-2027-01-21.md) sostiene la qualificazione iniziale del solo profilo da 4 B su GPU con pesi e proiettore verificati, riduzione a 1600 px, senza tasselli. Restano da verificare il margine di memoria a carico pieno, il trasporto di 16 KiB e l’attesa su host occupato. Il profilo da 2 B e la sola CPU restano nel banco.
