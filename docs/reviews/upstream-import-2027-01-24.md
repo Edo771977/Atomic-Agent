@@ -98,7 +98,9 @@ Dopo revisione del backend, notte 52 per configurazione, consenso monouso, ammis
 
 ### Ordine di unione e CI GitHub
 
-1. [#643](https://github.com/Edo771977/Atomic-Agent/pull/643), sicurezza, pronta per revisione. **Eseguita** verifica alle 22:15 di Roma su `3dd1f01455`, 21 job in corso e promptfoo saltato dal [workflow](https://github.com/Edo771977/Atomic-Agent/actions/runs/50540648233).
-2. Rapporto della notte 51, doc/test, ramo indipendente. CI della nuova PR **non eseguita** al momento della prima pubblicazione.
+**Eseguita** la lettura di GitHub alle 22:18 di Roma, dopo i primi push. Entrambe le PR della notte hanno base main e sono aperte per revisione.
+
+1. [#643](https://github.com/Edo771977/Atomic-Agent/pull/643), sicurezza, uscita dalla bozza dopo A.3. Su `3dd1f01455` dieci successi, undici job in corso in [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50540648233) e promptfoo saltato dal workflow.
+2. [#646](https://github.com/Edo771977/Atomic-Agent/pull/646), doc/test. Su `02b6b847fd` tre job in corso e tredici in coda fra [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50540939241) e [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/50540939204). Il push di questo aggiornamento avvia una [nuova esecuzione](https://github.com/Edo771977/Atomic-Agent/pull/646/checks).
 
 Fuori sequenza, [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), livello non assegnato, ramo intatto. **Eseguita** verifica su `56ab053911`, 14 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493).
