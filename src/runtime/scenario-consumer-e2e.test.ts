@@ -1,10 +1,11 @@
 /** Executed only by explicit opt-in: disposable project/server and agent-owned Chromium. */
 import { expect, it, vi } from "vitest";
 import { createServer } from "node:http";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { createInterface } from "node:readline";
+import { cpus, freemem, totalmem, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createAgentRuntime } from "./bootstrap.js";
 import { getConfig, resetConfigCache, USER_CONFIG_DEFAULTS } from "../config/index.js";
@@ -187,23 +188,40 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       executablePath: process.env.ATOMIC_AGENT_TEST_CHROME_PATH, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
     const create = backend.createScenarioReplaySession.bind(backend);
     vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => {
+      timing?.mark("startBrowser");
       const session = await create(signal);
+      timing?.mark("sessionReady");
       const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
+      timing?.watch(context);
+      if (timing) {
+        const navigate = session.navigate.bind(session);
+        vi.spyOn(session, "navigate").mockImplementation(async input => {
+          timing.mark("navigate");
+          const result = await navigate(input);
+          timing.mark("navigated");
+          return result;
+        });
+      }
       context.on("console", message => { if (message.text() === "fixture-click") pageClicks++; });
+      let firstRead = false;
       const click = session.click.bind(session), snapshot = session.snapshot.bind(session), shutdown = session.shutdown.bind(session);
       if (typed) {
         const type = session.type.bind(session);
         vi.spyOn(session, "type").mockImplementation(async input => {
+          timing?.mark("action");
           clicks++;
           const result = await type(input);
+          timing?.mark("acted");
           afterClick = requests;
           firstTitle = await context.pages()[0]!.title();
           return result;
         });
       }
       vi.spyOn(session, "click").mockImplementation(async input => {
+        timing?.mark("action");
         clicks++;
         const result = await click(input);
+        timing?.mark("acted");
         if (isolated || duplicate) {
           const page = context.pages()[0]!;
           expect(page.frames()).toHaveLength(2);
@@ -218,18 +236,25 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
         return result;
       });
       vi.spyOn(session, "snapshot").mockImplementation(async opts => {
+        if (clicks && !firstRead) { timing?.mark("verify"); firstRead = true; }
         const snap = await snapshot(opts);
         // A poll interrupted by context shutdown can no longer read the title.
         // Capture the first post-click title and count page events throughout.
         if (clicks) firstTitle ??= snap.title;
         return snap;
       });
-      vi.spyOn(session, "shutdown").mockImplementation(async () => { await shutdown(); closed = true; });
+      vi.spyOn(session, "shutdown").mockImplementation(async () => {
+        timing?.mark("contextClosing");
+        await shutdown();
+        timing?.mark("contextClosed");
+        closed = true;
+      });
       return session;
     });
     let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined, owned: ProcessIdentity[] = [];
     const sinks: unknown[] = [];
     const start = performance.now();
+    const timing = replayTiming(start);
     try {
       runtime = await createAgentRuntime({ workingDir: project, approvalLevel: 1, overrides: { browserBackend: backend, skipLlamaHealthCheck: true, llamaComplete: async () => { throw Error("No inference in human replay"); } }, handlers: { onAgentEvent: event => sinks.push(event), logSinks: [record => { sinks.push(record); }], traceSinks: [event => { sinks.push(event); }], onApprovalRequest: request => { sinks.push(approvalRequestPayload(request, runtime!.approvals)); runtime!.approvals.resolve({ approvalId: request.approvalId, approved: true }); } } });
       const active = runtime, session = active.createSession({ persist: false }), signal = new AbortController().signal;
@@ -270,20 +295,26 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
       expect(JSON.stringify(sinks)).not.toContain("passo 3:");
       const pid = (backend as unknown as { spawnedProc: { pid: number } }).spawnedProc.pid;
+      timing?.mark("inventoryStart");
       owned = processTree(pid, valueStep && process.platform === "win32");
+      timing?.mark("inventoryEnd");
+      if (timing) await timing.identify(pid, owned);
       expect(owned.length).toBeGreaterThan(0);
       if (valueStep) {
         expect(owned.some(row => row.pid === pid)).toBe(true);
         expect(owned.every(row => row.birth)).toBe(true);
       }
     } finally {
-      await runtime?.shutdown(); await backend.shutdown(); vi.unstubAllEnvs(); resetConfigCache();
+      await runtime?.shutdown(); await backend.shutdown(); timing?.mark("shutdown"); vi.unstubAllEnvs(); resetConfigCache();
       if (other.listening) { other.closeAllConnections(); await new Promise<void>(resolve => other.close(() => resolve())); }
       server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));
       await new Promise(resolve => setTimeout(resolve, 100));
+      timing?.mark("finalStart");
       const live = new Map(processRows().map(row => [row.pid, row.birth]));
+      timing?.mark("finalEnd");
       const residual = owned.filter(row => live.get(row.pid) === row.birth);
       await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      if (timing) await timing.report(mode, round);
       expect(residual).toEqual([]);
       console.info("CHECK_METRIC " + JSON.stringify({ mode, typed, owned: owned.length, iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
     }
@@ -393,3 +424,88 @@ it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live typed 
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }, 30000);
+
+// An independent observer keeps polling even during the synchronous CIM
+// inventory. Only our PID/birth pairs go in, only counts and times come out.
+const observeExit = String.raw`
+$ErrorActionPreference = 'Stop'
+function Get-EpochMillis { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+function Test-OwnedProcess($row) {
+  try {
+    $proc = [Diagnostics.Process]::GetProcessById($row.pid)
+  } catch [ArgumentException] { return $false }
+  try {
+    if ($proc.HasExited) { return $false }
+    return ([DateTimeOffset]$proc.StartTime).ToUnixTimeMilliseconds() -eq $row.birth
+  } catch [InvalidOperationException] { return $false }
+  finally { $proc.Dispose() }
+}
+$line = [Console]::ReadLine()
+if (!$line) { exit }
+$data = ConvertFrom-Json -InputObject $line
+$live = @($data.rows | Where-Object { Test-OwnedProcess $_ })
+if ($data.root -notin $live.pid) { throw 'Browser identity missing' }
+$total = $live.Count
+[Console]::WriteLine('ready')
+$line = [Console]::ReadLine()
+if (!$line) { exit }
+$start = [long]$line
+$root = $null
+do {
+  $live = @($live | Where-Object { Test-OwnedProcess $_ })
+  $ms = (Get-EpochMillis) - $start
+  if ($null -eq $root -and $data.root -notin $live.pid) { $root = $ms }
+  if (!$live.Count -or $ms -ge 10000) { break }
+  [Threading.Thread]::Sleep(10)
+} while ($true)
+@{owned=$total; root=$root; last=$ms; capped=($ms -ge 10000); remaining=$live.Count} | ConvertTo-Json -Compress
+`;
+
+function replayTiming(start: number) {
+  if (!enabled || process.platform !== "win32" || process.env.ATOMIC_AGENT_SCENARIO_TIMING !== "1") return;
+  const times: Record<string, number> = {};
+  const mark = (name: string) => { times[name] = performance.now() - start; };
+  const load = () => cpus().reduce(({ total, idle }, { times: t }) => ({
+    total: total + t.user + t.sys + t.idle + t.nice + t.irq, idle: idle + t.idle,
+  }), { total: 0, idle: 0 });
+  const before = load();
+  const observer = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", observeExit],
+    { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+  const lines = createInterface({ input: observer.stdout })[Symbol.asyncIterator]();
+  // A failed observation is reported as missing, never a zero exit time.
+  observer.on("error", () => observer.stdout.destroy());
+  observer.stdin.on("error", () => observer.kill());
+  let ready = false;
+  return {
+    mark,
+    watch(context: import("playwright-core").BrowserContext) {
+      context.once("page", () => mark("page"));
+      const browser = context.browser()!;
+      const close = browser.close.bind(browser);
+      vi.spyOn(browser, "close").mockImplementation(async options => {
+        mark("browserClosing");
+        await close(options);
+        mark("browserClosed");
+        observer.stdin.end(String(Date.now()) + "\n");
+      });
+    },
+    async identify(root: number, owned: ProcessIdentity[]) {
+      const rows = owned.map(row => ({ pid: row.pid, birth: Number(row.birth.match(/^\/Date\((\d+)\)\/$/)?.[1]) }));
+      const birth = rows.find(row => row.pid === root)?.birth;
+      observer.stdin.write(JSON.stringify({ root, rows: rows.filter(row => birth && row.birth >= birth) }) + "\n");
+      ready = (await lines.next()).value === "ready";
+      mark("observerReady");
+    },
+    async report(mode: string, round: number) {
+      mark("end");
+      const after = load();
+      if (!observer.stdin.writableEnded) observer.stdin.end();
+      try {
+        const line = ready && (await lines.next()).value;
+        const fast = line ? JSON.parse(line) : null;
+        const cpu = 100 * (1 - (after.idle - before.idle) / (after.total - before.total));
+        console.info("CHECK_TIMING " + JSON.stringify({ mode, round, ...times, fast, cpu, memory: 100 * (1 - freemem() / totalmem()) }));
+      } finally { observer.kill(); }
+    },
+  };
+}

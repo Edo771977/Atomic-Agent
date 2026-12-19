@@ -67,6 +67,14 @@ Alla fine della notte 39 restavano da decidere la verifica dei campi e i confron
 
 **Candidato 4 sospeso.** Lo [studio della notte 42](../reviews/upstream-import-2027-01-15.md) ha individuato due requisiti per la lettura confinata. Le [prove della notte 43](../reviews/upstream-import-2027-01-16.md) hanno mostrato che PDF.js 4.10.38 può accettare un conteggio errato o ricostruire un indice e che su Windows l’arresto supera il limite anche senza discendenti. Per riaprire il lavoro servono la prova di una sola pagina senza riparazioni e un arresto qualificato su Windows. Nel frattempo si può esportare manualmente la pagina come immagine e usare `/media-text`.
 
+## Candidato 3 · decisione proposta il 18 dicembre, notte 46
+
+Su main, con gli scenari abilitati, la v1 verifica lo stato di un controllo con `check`, un nodo intero di testo visibile con `text` e il valore di un campo nativo con [`value` (#636)](https://github.com/Edo771977/Atomic-Agent/pull/636). Serve un risultato univoco nella pagina principale. Un omonimo in un frame ferma la verifica. Il testo normalizza gli spazi, il valore conserva la grafia dopo NFC. Le verifiche non ripetono l’azione e un esito incerto richiede la persona.
+
+La [#639](https://github.com/Edo771977/Atomic-Agent/pull/639) completa i casi misurati di etichette HTML, email singola e textarea su più righe. Le [prove della notte 46](../reviews/upstream-import-2027-01-19.md) distinguono host reali e simulazioni. **Propongo di chiudere il candidato 3 per la v1 dopo la revisione e l’unione della #639.** La stabilità del banco Windows sotto carico va seguita separatamente. Con cinque serie contemporanee su main sono scaduti anche giri del solo check. Quattro verifiche del valore hanno dato un esito inatteso, da approfondire.
+
+Restano fuori per scelta i confronti approssimati, il testo ottenuto concatenando nodi, i campi riservati o personalizzati, le selezioni multiple, i bersagli negli iframe, il replay a schermo e la registrazione. Nessuna interpretazione del valore atteso. Il candidato 4 resta sospeso.
+
 ## macOS
 
 **Non eseguite** su un host macOS le quattro verifiche rinviate nel [ledger](../reviews/upstream-import-2026-12-16-night34-ledger.json).
