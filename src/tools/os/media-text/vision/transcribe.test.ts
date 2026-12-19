@@ -72,6 +72,8 @@ beforeEach(() => {
     const socket = new Duplex({
       read() {},
       write(chunk, _, done) {
+        // Node 25 can finish a POST with an extra zero-byte socket write.
+        if (chunk.length === 0) return done();
         wire += chunk.toString();
         done();
         const [headers, body] = wire.split("\r\n\r\n");
