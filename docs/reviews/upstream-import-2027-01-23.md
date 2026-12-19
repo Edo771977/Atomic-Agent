@@ -90,7 +90,7 @@ Prima di collegare la visione occorre risolvere la verifica Windows entro il bud
 
 Ordine proposto per la revisione e l'unione. I due rami hanno base main e possono essere valutati separatamente.
 
-1. [#643](https://github.com/Edo771977/Atomic-Agent/pull/643), sicurezza, in bozza fino a qualifica completa. **Eseguita** verifica su `81205fa1c2` alle 18:09 di Roma. Dieci successi, 11 job in corso in [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50515009380), Prompt regression saltato dal workflow.
-2. Rapporto notte 50, doc/test. Controllo CI dopo la pubblicazione.
+1. [#643](https://github.com/Edo771977/Atomic-Agent/pull/643), sicurezza, in bozza fino a qualifica completa. **Eseguita** verifica su `81205fa1c2` alle 18:10 di Roma. Dieci successi, 11 job in corso in [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50515009380), Prompt regression saltato dal workflow.
+2. [#645](https://github.com/Edo771977/Atomic-Agent/pull/645), doc/test, aperta per revisione. **Eseguita** verifica su `40d98b130d` alle 18:10 di Roma. Due job attivi e 13 in coda in [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50515499597), [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/50515499603) in coda. Il push di questo aggiornamento avvia una [nuova CI](https://github.com/Edo771977/Atomic-Agent/pull/645/checks).
 
 Fuori sequenza, [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), livello non assegnato, ramo intatto. **Eseguita** verifica su `56ab053911`, 14 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493).
