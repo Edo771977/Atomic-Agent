@@ -91,6 +91,7 @@ export async function compareScenarioField({ root, frames }: Inventory, target: 
   }
 
   let live: string | undefined;
+  let label: string | undefined;
   if (element === "SELECT") {
     const selected = dom.optionSelected?.index.filter(i => {
       const parent = parentIndex[i];
@@ -99,7 +100,8 @@ export async function compareScenarioField({ root, frames }: Inventory, target: 
     if (selected?.length !== 1) return "unreadable";
     const option = selected[0]!;
     if (tag(option) !== "OPTION") return "unreadable";
-    live = attribute(option, "label");
+    label = attribute(option, "label");
+    live = label;
     if (!live) {
       live = "";
       for (const [i, parent] of parentIndex.entries()) {
@@ -129,7 +131,21 @@ export async function compareScenarioField({ root, frames }: Inventory, target: 
       typeof number !== "number" || !Number.isFinite(Math.fround(number)) ||
       Math.fround(Number(live)) !== Math.fround(number)) return "unreadable";
   } else if (!(ax === undefined && live === "") && ax?.value !== live) {
-    return "unreadable";
+    // Chromium omits outer spaces in option labels, but can retain them
+    // in the editing buffer of a single email. Only corroborate nonempty
+    // readings. Keep the HTML label and sanitized DOM spelling intact.
+    const reading = ax?.value;
+    if (typeof reading !== "string" || !reading || !live) return "unreadable";
+    const withoutOuterSpaces = (text: string) => {
+      let start = 0, end = text.length;
+      while (text[start] === " ") start++;
+      while (end > start && text[end - 1] === " ") end--;
+      return text.slice(start, end);
+    };
+    if (label) {
+      if (withoutOuterSpaces(label) !== reading) return "unreadable";
+    } else if (element !== "INPUT" || type !== "email" || attribute(index, "multiple") !== undefined ||
+      withoutOuterSpaces(reading) !== live) return "unreadable";
   }
   return live.normalize("NFC") === expected.normalize("NFC") ? "present" : "different";
 }

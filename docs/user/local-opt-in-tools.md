@@ -186,6 +186,22 @@ A nonempty `label` attribute takes precedence. Otherwise replay strips
 leading and trailing ASCII whitespace and collapses internal runs to one
 space. For a multiline option displaying `Italia` with `value="it"`, expect
 `Italia`. The submitted code is irrelevant.
+Inside an optgroup, expect the same label without extra indentation.
+For `label=" X "` include both spaces in the expectation. A spaces-only
+label without an accessible value requires human review. A selected
+disabled option counts. With no selection (including an empty list or
+only disabled options with none selected), replay cannot verify the
+field, even against `""`.
+
+For a two-line textarea use `"value": "uno\ndue"`. Chromium stores LF.
+`"uno\r\ndue"` is different. A textbox literal may use LF or CRLF with
+nonblank content. The 200-character limit includes line breaks. A longer
+field differs from a literal matching only its first 200 characters.
+
+After `type`, check email, telephone and URL inputs as `textbox`, and a
+search input as `searchbox`. Check the stored value. In Chromium, typing
+`" a@example.test "` into a single email field stores `"a@example.test"`.
+Use the latter for `value`. Replay does not trim your expectation.
 
 Password, hidden, file, editable HTML, custom controls and fields marked
 with `cc-*`, `current-password`, `new-password` or `one-time-code` are

@@ -170,3 +170,12 @@ it("pins five earlier byte encodings and digests before adding value", () => {
   ]);
   expect(scenarioDigest(parse({ ...ordinary, steps: [...ordinary.steps, field] })!)).not.toBe(hashes[0]);
 });
+it("preserves multiline textbox expectations byte for byte", () => {
+  const flow = (value: string, role = "textbox") =>
+    parse({ ...ordinary, steps: [{ ...field, target: { ...target, role }, value }] });
+  for (const value of ["uno\ndue", "uno\r\ndue"]) {
+    expect(flow(value)?.steps).toEqual([{ ...field, value }]);
+    expect(flow(value, "searchbox")).toBeNull();
+  }
+  for (const value of ["uno\rdue", "\r\n", "a\n\u202eb", "a\t\nb", "a".repeat(199) + "\nb"]) expect(flow(value)).toBeNull();
+});

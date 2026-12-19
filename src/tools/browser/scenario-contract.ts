@@ -109,6 +109,14 @@ function action(value: unknown, hasTarget: boolean): boolean {
     default: return false;
   }
 }
+// JSON previews escape line breaks. Validate each line separately and
+// keep the original string, including the exact separators, for replay.
+function fieldLiteral(value: unknown, target: ScenarioTarget): boolean {
+  if (typeof value !== "string" || [...value].length > 200 || /\p{Cs}/u.test(value)) return false;
+  if (!deceptiveDisplayText(value)) return true;
+  return target.role === "textbox" && value.trim().length > 0 &&
+    value.split(/\r?\n/).every(line => !deceptiveDisplayText(line));
+}
 function step(value: unknown, params: Set<string>, comparable: Set<string>): boolean {
   const s = object(value); if (!s || s.url !== undefined && !url(s.url) || s.pageDigest !== undefined && !text(s.pageDigest, 128)) return false;
   const base = ["kind", "url", "pageDigest"];
@@ -124,7 +132,7 @@ function step(value: unknown, params: Set<string>, comparable: Set<string>): boo
       ["textbox", "searchbox", "spinbutton", "combobox"].includes((s.target as ScenarioTarget).role) &&
       (s.timeoutMs === undefined || (integer(s.timeoutMs, 30000) && s.timeoutMs !== 0)) &&
       (s.param === undefined
-        ? typeof s.value === "string" && [...s.value].length <= 200 && !deceptiveDisplayText(s.value) && !/\p{Cs}/u.test(s.value)
+        ? fieldLiteral(s.value, s.target as ScenarioTarget)
         : s.value === undefined && typeof s.param === "string" && comparable.has(s.param));
     case "check": return keys(s, [...base, "target", "state", "timeoutMs"]) && target(s.target) &&
       ["checkbox", "radio", "switch", "menuitemcheckbox"].includes((s.target as ScenarioTarget).role) &&

@@ -351,6 +351,20 @@ visible option label with AX and the expectation. Prefer a nonempty `label`,
 otherwise strip and collapse ASCII whitespace in the option text. Ignore
 the submitted `value`, including for options in an optgroup.
 
+Chromium 156 and 158 exposed the group option without indentation.
+One disabled selected option qualifies. Zero selections remain unreadable.
+For a nonempty `label`, AX may omit outer U+0020 spaces. Only the cross-check
+allows that representation. Keep the whole attribute for comparison,
+including internal and outer spaces. A spaces-only label with absent AX
+remains unreadable. For single email inputs only, AX may still include the
+outer U+0020 spaces that Chromium removed from `inputValue`. Compare the
+DOM spelling. Telephone, URL and search inputs use exact string readings.
+
+Textarea `textValue` and AX both expose LF. The contract accepts LF and CRLF
+in nonblank textbox expectations and checks each line for deceptive controls.
+JSON previews escape the separators. CRLF stays distinct from LF, and
+the 200-code-point literal bound never truncates the field.
+
 An omitted AX value requires an explicitly empty DOM value. For a nonempty
 spinbutton, validate the HTML floating-point syntax and cross-check
 `inputValue` against numeric AX at float32 precision. Compare the original
