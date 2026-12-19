@@ -1,11 +1,22 @@
 # Trascrivere una singola immagine con la visione locale
 
-Status: integrazione 1/3
+Status: integrazione 1/3 non qualificata
 Owner: docs/plans/
 
 Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Il [perimetro](../user/fork-scope.md) resta invariato.
 
-**Integrazione 1/3.** Il [backend interno](../../src/tools/os/media-text/vision/transcribe.ts) riceve il PNG già ricodificato. Accetta solo la coppia da 4 B del rapporto, già residente sul server gestito con GPU e record Core del proiettore. Il controllo degli import vieta chiamanti di produzione. **Simulati** identità, policy, slot e risposte. **Non eseguite** la qualificazione con modello residente e l'integrazione nel comando. La notte 50 riguarda consenso, ammissione, riduzione a 1600 senza tasselli, controllo OCR e vista con allegato. La notte 51 riguarda prove complete, privacy e documentazione utente.
+**Integrazione 1/3 non qualificata.** Il [backend interno](../../src/tools/os/media-text/vision/transcribe.ts) riceve un PNG già ricodificato. Accetta solo la coppia da 4 B del rapporto, residente sul server gestito con GPU. Il controllo degli import vieta chiamanti di produzione. Il comando resta scollegato. Nella notte 50 la prova **eseguita** sul Core gestito ha dato risultati peggiori del banco su Linux. Su Windows la verifica del listener ha rifiutato il daemon prima dell'invio. Tenere la PR in bozza fino a qualifica completa su entrambi i sistemi.
+
+### Identità e conservazione
+
+- **Simulata** la ricezione anticipata anche frammentata. Ogni scambio verifica il peer connesso prima di inviare la chiave. Il trasporto scarta le risposte dopo il rifiuto. Il controllo della nascita usa una nuova lettura del sistema. Su Linux il confronto fra orari ammette la diversa risoluzione di `btime` solo con identici boot ID e tick di avvio.
+- **Eseguita** la sonda di `/props` sul Core gestito e su b13494. Entrambi riportano il modello e la modalità immagine, omettono il percorso del proiettore. Ci si affida a `mmproj_path` nel record di caricamento Core e allo SHA-256 del file. Il backend confronta anche un eventuale campo in `/props`. Non verifica direttamente i pesi in VRAM.
+- **Eseguita** la sonda di cancellazione. HTTP 501 senza `--slot-save-path`. Non abilitare la persistenza per cancellare. Dopo la POST si rilegge lo slot. Se il rilascio non è provato il risultato interno include `cacheRetained: true`. La cache in RAM o VRAM può contenere dati della richiesta. Nessuna garanzia di azzeramento.
+- Due istantanee di `/slots` devono indicare lo stesso slot inattivo, vuoto o riconosciuto come precedente uso della visione. Il processo ricorda per slot la generazione del server, un seed casuale per richiesta e, quando osservato, l'ID del task. Controlla anche temperatura, limite e assenza di streaming. A temperatura zero la selezione è greedy. Il seed è un indizio di correlazione, senza autorità di sicurezza. Resta possibile una collisione. Dopo riavvio del client o perdita della prova uno slot con prefisso sconosciuto resta protetto. Se tutti gli slot sono occupati, tornare alla persona. Un nuovo avvio del daemon dedicato senza sonda di velocità consente di ripartire con slot puliti.
+- **Simulata** la corsa con la chat. Il server può assegnare alla chat lo slot dopo l'ultima lettura. La richiesta visiva usa una connessione distinta e `cache_prompt: false`. In questa finestra si può perdere il riuso del prefisso. Il protocollo non offre una prenotazione atomica. La chat rimane invariata.
+- Stima di quattro byte per token, 4096 token massimi. Il controllo effettivo resta 16 KiB UTF-8 più 4096 byte per la busta JSON. La vista dovrà contare la propria cornice nei 16 KiB.
+
+**Non eseguito** il collegamento. Prima completare la qualifica e unire il backend dopo revisione. Notte 51 prevista per consenso, ammissione, riduzione a 1600 senza tasselli, controllo OCR e vista con allegato. Notte 52 per prove complete, privacy e documentazione utente.
 
 ## Dove vanno oggi i pixel
 

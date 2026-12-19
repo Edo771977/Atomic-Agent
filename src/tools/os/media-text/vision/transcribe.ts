@@ -1,9 +1,10 @@
+import { randomInt } from "node:crypto";
 import type { Socket } from "node:net";
 import { getConfig } from "../../../../config/index.js";
 import { assertProviderAllowed, hasProjectConstraints } from "../../../../llm/provider-policy.js";
 import { isLocalServerUrl } from "../../../../llm/provider/openai/local-server-url.js";
 import { resolveLlmConfig } from "../../../../llm/provider/registry/provider-types.js";
-import { digest, observeListener, readSession, sameFile } from "./host.js";
+import { digest, listenerPresent, observeListener, readSession, sameFile } from "./host.js";
 import { exchange, MAX_TEXT, Refusal, type Failure } from "./transport.js";
 
 const WEIGHTS = "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a";
@@ -14,7 +15,7 @@ const PROMPT = "Transcribe only the visible text in reading order. Preserve numb
   "If no readable text is visible, return exactly " + MARK + ".";
 
 type Input = { pixels: Uint8Array; deadline: number; signal: AbortSignal };
-type Result = { ok: true; text: string; truncated: false } | { ok: true; empty: true }
+type Result = (({ ok: true; text: string; truncated: false } | { ok: true; empty: true }) & { cacheRetained?: true })
   | { ok: false; reason: Failure; detail?: "registrazione del server attiva" };
 
 function destination() {
@@ -63,13 +64,32 @@ function reply(raw: unknown): Result {
   return { ok: true, text, truncated: false };
 }
 
-function freeSlot(slots: unknown, count: number) {
+// Four UTF-8 bytes per token is an estimate. reply and exchange enforce bytes.
+const MAX_TOKENS = MAX_TEXT / 4;
+// Erase requires disk persistence. Keep only the latest in-process claim per slot,
+// never text or image data. Greedy decoding ignores the random seed.
+const claims = new Map<number, { instance: string; seed: number; task?: number }>();
+
+function ownSlot(slot: { id: number; id_task?: number; params?: Record<string, unknown> }, instance: string) {
+  const last = claims.get(slot.id);
+  return last?.instance === instance && last.seed === slot.params?.seed &&
+    Number.isSafeInteger(slot.id_task) && (last.task === undefined || last.task === slot.id_task) &&
+    slot.params.temperature === 0 && slot.params.max_tokens === MAX_TOKENS && slot.params.stream === false;
+}
+
+function freeSlot(slots: unknown, count: number, instance: string) {
   if (!Array.isArray(slots) || slots.length !== count ||
       new Set(slots.map(s => s?.id)).size !== count ||
       slots.some(s => !Number.isSafeInteger(s?.id) || s.id < 0 || s.id >= count)) throw new Refusal("busy");
-  // A fresh slot has no task fields. Never evict even an idle chat prefix.
+  // An unrelated task (including one arriving after our POST) loses the claim.
+  for (const candidate of slots) {
+    if (claims.get(candidate.id)?.instance === instance && !ownSlot(candidate, instance) && !candidate.is_processing) {
+      claims.delete(candidate.id);
+    }
+  }
   const slot = [...slots].reverse().find(s => s.is_processing === false &&
-    (s.n_prompt_tokens === 0 || (!("n_prompt_tokens" in s) && !("id_task" in s))));
+    (s.n_prompt_tokens === 0 || (!("n_prompt_tokens" in s) && !("id_task" in s)) ||
+      ownSlot(s, instance)));
   if (!slot) throw new Refusal("busy");
   return slot.id as number;
 }
@@ -78,7 +98,9 @@ async function transcribe({ pixels, deadline, signal }: Input): Promise<Result> 
   const target = destination();
   const { dir, port, host } = target;
   const session = readSession(dir);
-  if (!session || session.awaitingExit) throw new Refusal("unavailable");
+  if (!session || session.awaitingExit) {
+    throw new Refusal(await listenerPresent(port) ? "identity" : "unavailable");
+  }
   const { pid, pidStartTimeMs: birth, model_path: model, mmproj_path: projector } = session;
   if (!Number.isSafeInteger(pid) || pid <= 0 || !birth || !Number.isFinite(birth) || birth <= 0 ||
       session.provider !== "llamacpp" || session.port !== port || session.is_embedding !== false ||
@@ -95,14 +117,14 @@ async function transcribe({ pixels, deadline, signal }: Input): Promise<Result> 
   async function verify(socket: Socket) {
     try {
       const current = await observeListener(dir, session!, socket, signal);
-      if (current.pid !== pid || current.birth !== birth) throw new Refusal("identity");
+      if (current.pid !== pid || (current.birth !== birth && (!session!.pidStartId || current.pidStartId !== session!.pidStartId))) throw new Refusal("identity");
       checkLaunch(current.command, current.gpu);
     } catch (e) { throw e instanceof Refusal ? e : new Refusal("identity"); }
     unchanged();
   }
-  const send = (path: string, body?: string) => {
+  const send = (path: string, body?: string, onSent?: () => void) => {
     unchanged();
-    return exchange({ host, port }, path, session.api_key, signal, verify, body);
+    return exchange({ host, port }, path, session.api_key, signal, verify, body, onSent);
   };
   async function verifyFiles() {
     try {
@@ -129,19 +151,34 @@ async function transcribe({ pixels, deadline, signal }: Input): Promise<Result> 
     return props.total_slots;
   }
 
+  const instance = JSON.stringify([pid, birth, port, session.instanceId, session.generation]);
   const count = await profile(false);
-  const slot = freeSlot(await send("/slots"), count);
+  const slot = freeSlot(await send("/slots"), count, instance);
   if (await profile(true) !== count) throw new Refusal("identity");
-  if (freeSlot(await send("/slots"), count) !== slot) throw new Refusal("busy");
+  if (freeSlot(await send("/slots"), count, instance) !== slot) throw new Refusal("busy");
+  const seed = randomInt(1, 0xffff_ffff);
   const body = JSON.stringify({
     messages: [{ role: "user", content: [
       { type: "image_url", image_url: { url: "data:image/png;base64," + Buffer.from(pixels).toString("base64") } },
       { type: "text", text: PROMPT },
     ] }],
-    id_slot: slot, cache_prompt: false, temperature: 0, seed: 42, stream: false,
-    max_tokens: MAX_TEXT, chat_template_kwargs: { enable_thinking: false },
+    id_slot: slot, cache_prompt: false, temperature: 0, seed, stream: false,
+    max_tokens: MAX_TOKENS, chat_template_kwargs: { enable_thinking: false },
   });
-  return reply(await send("/v1/chat/completions", body));
+  const claim: { instance: string; seed: number; task?: number } = { instance, seed };
+  // Do not lose a previous task on a pre-send refusal. Remember even a
+  // cancelled POST: the server can retain its prompt after disconnect.
+  const result = reply(await send("/v1/chat/completions", body, () => claims.set(slot, claim)));
+  // Absence of proof of release is reported only to the internal caller.
+  try {
+    const slots = await send("/slots");
+    if (Array.isArray(slots) && slots.length === count && slots.filter(s => s?.id === slot).length === 1) {
+      const current = slots.find(s => s?.id === slot);
+      if (current.is_processing === false && current.n_prompt_tokens === 0) return result;
+      if (ownSlot(current, instance)) claim.task = current.id_task;
+    }
+  } catch { /* do not drop a valid result on a failed cleanup check */ }
+  return result.ok ? { ...result, cacheRetained: true } : result;
 }
 
 /** Already admitted and re-encoded PNG. Absolute deadline in epoch milliseconds. */

@@ -124,18 +124,18 @@ for (const scenario of ["photo", "blank", "cancel", "busy"] as const) {
     const pixels = await readFile(join(corpus!, scenario === "blank" ? "blank.png" : "photo.png"));
     const expected = (await readFile(join(corpus!, "expected.txt"), "utf8")).trim();
     if (!expected || pixels.byteLength < 128) throw Error("missing test sentinel");
-    const sentinels = [expected, pixels.toString("base64").slice(64, 160), createHash("sha256").update(pixels).digest("hex")];
+    const sentinels = ["Transcribe only the visible text", "<<NESSUN TESTO>>", expected, pixels.toString("base64").slice(64, 160), createHash("sha256").update(pixels).digest("hex")];
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]);
     const deadline = Date.now() + 60_000;
     const transcribe = () => transcribeLocalVision({ pixels, deadline, signal });
-    const sent = channel("http.client.request.finish");
+    const sent = channel("http.client.request.start");
     let post: ClientRequest | undefined;
     const abort = (value: unknown) => {
       const req = (value as { request: ClientRequest }).request;
       if (req.path !== "/v1/chat/completions") return;
       post = req;
-      setTimeout(() => controller.abort(), 50);
+      setTimeout(() => controller.abort(), 1000);
     };
     try {
       if (scenario === "cancel") {

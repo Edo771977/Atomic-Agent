@@ -4,14 +4,20 @@ import { open, readFile, stat } from "node:fs/promises";
 import type { Socket } from "node:net";
 import { isAbsolute } from "node:path";
 import { coreSessionPath, readCoreBackend, readCoreJson, type CoreSessionRecord } from "../../../../local-llm/core/core-state.js";
+import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../../../../local-llm/core/core-process-identity.js";
 import { managedListenerAllowsCredentials } from "../../../../local-llm/server/managed-listener-identity.js";
 import { Refusal } from "./transport.js";
-import { readExecutablePath, runCommand } from "../../../../local-llm/server/port-holder.js";
+import { findPortHolder, readExecutablePath, runCommand } from "../../../../local-llm/server/port-holder.js";
 import { resolveLaunchFilePath } from "../../../../local-llm/backend-paths.js";
 import type { LaunchRecord } from "../../../../local-llm/server/daemon-lifecycle.js";
 
+// An absent session is cold only if there is no evidence of another listener.
+export async function listenerPresent(port: number) {
+  return !!await findPortHolder(port, { requireSingleOwner: true });
+}
+
 export function readSession(dir: string) {
-  return readCoreJson<CoreSessionRecord>(coreSessionPath(dir, "chat"));
+  return readCoreJson<CoreSessionRecord & CoreProcessIdentity>(coreSessionPath(dir, "chat"));
 }
 
 // Compare the objects, not the spelling (symlinks, case and DOS aliases).
@@ -28,7 +34,7 @@ export async function digest(path: string, birth: number, signal: AbortSignal) {
     const before = await file.stat({ bigint: true });
     if (!before.isFile() || !before.ino || Number(before.ctimeMs) > birth) throw new Refusal("identity");
     const hash = createHash("sha256");
-    for await (const chunk of file.createReadStream({ autoClose: false, signal })) hash.update(chunk);
+    for await (const chunk of file.createReadStream({ autoClose: false, highWaterMark: 1024 * 1024, signal })) hash.update(chunk);
     const after = await stat(path, { bigint: true });
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size ||
         after.ctimeNs !== before.ctimeNs || after.mtimeNs !== before.mtimeNs) throw new Refusal("identity");
@@ -79,7 +85,7 @@ async function commandOfPeer(pid: number, socket: Socket, signal: AbortSignal) {
   throw new Refusal("identity");
 }
 
-export async function observeListener(dir: string, session: CoreSessionRecord, socket: Socket, signal: AbortSignal) {
+export async function observeListener(dir: string, session: CoreSessionRecord & CoreProcessIdentity, socket: Socket, signal: AbortSignal) {
   const backend = readCoreBackend(dir, session.coreVersion);
   const launch = readCoreJson<LaunchRecord>(resolveLaunchFilePath(dir));
   if (!backend || !launch || launch.pid !== session.pid || launch.modelId !== session.model_id ||
@@ -89,6 +95,13 @@ export async function observeListener(dir: string, session: CoreSessionRecord, s
   if (!image || !await sameFile(backend.binary, image)) throw new Refusal("identity");
   const command = await commandOfPeer(session.pid, socket, signal);
   if (!await managedListenerAllowsCredentials(dir, session.port, signal, session)) throw new Refusal("identity");
-  return { pid: session.pid, birth: session.pidStartTimeMs, command,
+  const { pidStartTimeMs: birth, pidStartId } = await readCoreProcessIdentityAsync(session.pid);
+  // Core registers via uptime, whereas /proc/stat btime has second resolution.
+  // Only an exact Linux boot UUID + kernel start tick can bridge that rounding.
+  const ticks = process.platform === "linux" && !!session.pidStartId;
+  if (!birth || !Number.isFinite(birth) || birth <= 0 ||
+      (ticks ? pidStartId !== session.pidStartId || Math.abs(birth - session.pidStartTimeMs) >= 1000
+             : birth !== session.pidStartTimeMs)) throw new Refusal("identity");
+  return { pid: session.pid, birth, pidStartId, command,
     gpu: /cuda|metal|vulkan|rocm|hipblas|sycl/i.test(backend.backend) };
 }
