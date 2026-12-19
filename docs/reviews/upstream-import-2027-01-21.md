@@ -176,6 +176,6 @@ Proposta sperimentale di 60 s totali dal consenso, inclusi avvio, OCR entro 30 s
 
 **Eseguiti** lint, imports:check, typecheck:tests (659 diagnostiche note, zero nuove) e docs:check. `git merge-tree --write-tree origin/main HEAD` senza conflitti. Una sola PR direttamente su main, meno di 400 righe aggiunte al banco. Nessun ramo di prova, nessuna coppia di PR della notte da confrontare e nessun merge.
 
-1. Notte 48 · doc/test, unica PR in sequenza dopo revisione. Verificare la CI della testa pubblicata prima di unire.
+1. Notte 48 · doc/test, unica PR in sequenza dopo revisione. **Eseguita** verifica della [#642](https://github.com/Edo771977/Atomic-Agent/pull/642) alle 14:32 di Roma su `02424a6e52`. [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50493457039) con 13 job in corso e 2 in coda, [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/50493457034) con un job in corso. Il push di questo aggiornamento avvia una [CI distinta](https://github.com/Edo771977/Atomic-Agent/pull/642/checks).
 
 Fuori sequenza, [#437](https://github.com/Edo771977/Atomic-Agent/pull/437), livello non assegnato, ramo intatto. **Eseguita** verifica su `56ab053911`, 14 job verdi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493).
