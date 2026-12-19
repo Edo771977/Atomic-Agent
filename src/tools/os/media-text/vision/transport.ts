@@ -3,7 +3,7 @@ import type { Socket } from "node:net";
 
 export type Failure = "unavailable" | "not-local" | "identity" | "capability" | "busy" | "limits" | "timeout" | "malformed";
 export class Refusal extends Error {
-  constructor(readonly reason: Failure, readonly detail?: "registrazione del server attiva") {
+  constructor(readonly reason: Failure, readonly detail?: "memoria video insufficiente") {
     super(reason);
   }
 }

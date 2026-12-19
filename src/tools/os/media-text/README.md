@@ -5,7 +5,7 @@ Owner: src/tools/os/media-text/
 
 PDF: non ancora collegato.
 
-Visione locale: backend presente, non ancora collegato.
+Visione locale: backend con processo dedicato, non collegato.
 
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.

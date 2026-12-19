@@ -100,7 +100,7 @@
   {"key":"src/tools/fusion/worker-runner.ts|runOneTask|call:runTurn|1","hash":"d08c326992b335f0940877f6bf3911f8610f136e5085a79fca790ffa49b8341f"},
   {"key":"src/tools/fusion/worker-runner.ts|runOneTask|call:runTurn|2","hash":"192ee326c9b86c5d0589bb54560ed653d95dc1c92fb9af7231fd92a0b651a69d"},
   {"key":"src/tools/fusion/worker-runner.ts|selfCheck|call:runTurn|1","hash":"8fc9fd60fbc018165b7fd7b413045003c247c499036284c7a9085973469c3281"},
-  {"key":"src/tools/os/media-text/vision/transcribe.ts|transcribe|message-object|1","hash":"4b36f934f74d5be957f61d0a0b61242149a7ff511ac7b4be32681fd4295a1f5a"},
+  {"key":"src/tools/os/media-text/vision/transcribe.ts|transcribe|message-object|1","hash":"35ab86fe5343085f8f8c6be9178ada1dffbb18c9a4629191a47a2edfa115cc0a"},
   {"key":"src/tools/sessions/sessions-send.ts|run|message-object|1","hash":"2b85ae96e7d5a8545ab87189021e5d43490d4fe26fd3bba88cf0cd4f250099c6"},
   {"key":"src/tools/tasks/tasks-cron.ts|run|message-object|1","hash":"31bc7a07bdbffad3890c445b3c6f197c61ddee03966d4bbc19bfe1a9befe962e"},
   {"key":"src/tools/tasks/tasks-schedule.ts|run|message-object|1","hash":"31bc7a07bdbffad3890c445b3c6f197c61ddee03966d4bbc19bfe1a9befe962e"},

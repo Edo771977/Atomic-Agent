@@ -1,49 +1,63 @@
-import type { Socket } from "node:net";
 import { expect, it, vi } from "vitest";
-import { observeListener } from "./host.js";
-import type { CoreSessionRecord } from "../../../../local-llm/core/core-state.js";
+import { launchLinux, linuxOwner } from "./linux.js";
+import { launchWindows, windowsOwner } from "./windows.js";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 
-const { identity } = vi.hoisted(() => ({ identity: vi.fn() }));
-vi.mock("../../../../local-llm/core/core-process-identity.js", () => ({ readCoreProcessIdentityAsync: identity }));
-vi.mock("../../../../local-llm/core/core-state.js", () => ({
-  readCoreBackend: () => ({ binary: "/nested project/linked/llama-server", backend: "cuda" }),
-  readCoreJson: () => ({ pid: 123, modelId: "four", launchedAt: 5500 }),
-}));
-vi.mock("../../../../local-llm/backend-paths.js", () => ({ resolveLaunchFilePath: () => "launch" }));
-vi.mock("../../../../local-llm/server/managed-listener-identity.js", () => ({ managedListenerAllowsCredentials: async () => true }));
-vi.mock("../../../../local-llm/server/port-holder.js", () => ({
-  readExecutablePath: async () => "/nested project/llama-server", runCommand: vi.fn(),
-}));
-vi.mock("node:fs/promises", () => ({
-  stat: async () => ({ isFile: () => true, dev: 1n, ino: 2n }), readFile: async () => "",
-}));
-vi.mock("node:child_process", () => ({
-  execFile(file: string, _args: string[], _: unknown, done: (error: null, out: string) => void) {
-    const pair = "127.0.0.1:19091 127.0.0.1:54321";
-    done(null, file === "ss" ? pair + " pid=123" : file.includes("lsof") ? "n" + pair.replace(" ", "->")
-      : file === "netstat.exe" ? "TCP " + pair + " ESTABLISHED 123" : "llama-server -ngl 99");
-    return {};
-  },
-}));
+const spawn = vi.hoisted(() => vi.fn());
+vi.mock("node:child_process", () => ({ spawn }));
+const spec = { binary: "/nested project/server", args: ["--offline"], env: { LLAMA_API_KEY: "secret", CUDA_CACHE_DISABLE: "1" } };
 
-it.each([4500, 4600, undefined])("reads the OS birth for a matching PID (%s)", async start => {
-  identity.mockResolvedValue({ pidStartTimeMs: start });
-  const session = { pid: 123, pidStartTimeMs: 4500, model_id: "four" } as CoreSessionRecord;
-  const socket = { remotePort: 19091, localPort: 54321, remoteAddress: "127.0.0.1" } as Socket;
-  const observed = observeListener("dir", session, socket, new AbortController().signal);
-  if (start === 4500) await expect(observed).resolves.toMatchObject({ pid: 123, birth: start });
-  else await expect(observed).rejects.toMatchObject({ reason: "identity" });
+it("starts a private group with parent death protection and discarded stdout", async () => {
+  const mock = Object.assign(new EventEmitter(), { pid: 123, stderr: new PassThrough() });
+  spawn.mockReturnValue(mock);
+  const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+  try {
+    const child = launchLinux(spec);
+    expect(spawn).toHaveBeenCalledWith("/usr/bin/setpriv", expect.arrayContaining(["--pdeathsig", "KILL", spec.binary]),
+      expect.objectContaining({ detached: true, stdio: ["ignore", "ignore", "pipe"], env: expect.not.objectContaining({ HTTP_PROXY: expect.anything() }) }));
+    mock.stderr.write("private CUDA error: out of memory");
+    expect(child.memory()).toBe(true);
+    const stopped = child.stop();
+    expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
+    mock.emit("exit", 1);
+    mock.emit("close", 1);
+    await stopped;
+  } finally { kill.mockRestore(); }
 });
 
-it.each(["boot:123", "boot:124", undefined])("requires matching Linux start ticks (%s)", async id => {
-  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-  Object.defineProperty(process, "platform", { value: "linux", configurable: true });
-  try {
-    identity.mockResolvedValue({ pidStartTimeMs: 4400, pidStartId: id });
-    const session = { pid: 123, pidStartTimeMs: 4500, model_id: "four", pidStartId: "boot:123" } as CoreSessionRecord & { pidStartId: string };
-    const socket = { remotePort: 19091, localPort: 54321, remoteAddress: "127.0.0.1" } as Socket;
-    const observed = observeListener("dir", session, socket, new AbortController().signal);
-    if (id === "boot:123") await expect(observed).resolves.toMatchObject({ birth: 4400 });
-    else await expect(observed).rejects.toMatchObject({ reason: "identity" });
-  } finally { Object.defineProperty(process, "platform", platform); }
+it("requires both Linux socket inodes on the child", async () => {
+  const rows = "0: 0100007F:1234 00000000:0000 0A 0 0 0 0 0 33\n1: 0100007F:1234 0100007F:1235 01 0 0 0 0 0 34";
+  expect(linuxOwner(rows, new Set(["33", "34"]), 123, 4660, 4661)).toBe(123);
+  // ESTABLISHED can precede accept(2), when the socket has no inode yet.
+  expect(linuxOwner(rows.replace("0 34", "0 0"), new Set(["33"]), 123, 4660, 4661)).toBeUndefined();
+  for (const id of ["33", "34"]) expect(linuxOwner(rows, new Set([id]), 123, 4660, 4661)).not.toBe(123);
+});
+it("requires the Windows listener and accepted connection to have one owner", () => {
+  const rows = Buffer.alloc(52);
+  rows.writeUInt32LE(2);
+  for (const offset of [4, 28]) {
+    rows.writeUInt32LE(offset === 4 ? 2 : 5, offset);
+    rows.writeUInt32BE(0x7f000001, offset + 4);
+    rows.writeUInt16BE(4660, offset + 8);
+    rows.writeUInt32LE(123, offset + 20);
+  }
+  rows.writeUInt32BE(0x7f000001, 40);
+  rows.writeUInt16BE(4661, 44);
+  expect(windowsOwner(rows, 4660, 4661)).toBe(123);
+  rows.writeUInt32LE(124, 48);
+  expect(windowsOwner(rows, 4660, 4661)).not.toBe(123);
+});
+
+it("fails closed when the kill-on-close job cannot be armed", () => {
+  const api = {
+    CreateJobObjectW: vi.fn(() => 1n), SetInformationJobObject: vi.fn((..._args: unknown[]) => 0),
+    CloseHandle: vi.fn(), CreateProcessW: vi.fn()
+  };
+  expect(() => launchWindows(spec, api as never)).toThrow();
+  expect(api.SetInformationJobObject).toHaveBeenCalledWith(1n, 9, expect.any(Buffer), 144);
+  expect(api.SetInformationJobObject.mock.calls[0]?.at(2) as unknown as Buffer).toEqual(
+    Buffer.concat([Buffer.alloc(17), Buffer.of(32), Buffer.alloc(126)]));
+  expect(api.CloseHandle).toHaveBeenCalledWith(1n);
+  expect(api.CreateProcessW).not.toHaveBeenCalled();
 });
