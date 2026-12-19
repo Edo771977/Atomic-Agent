@@ -88,5 +88,8 @@ python -B scripts/vision-probe/probe.py "$CORPUS" "$OCR" "$SERVER" "$GGUF" "$MMP
 
 Stima aggiornata di **6–8 notti totali**, 5–7 residue se autorizzate. Una per ampliare foto, layout e controlli vuoti con riferimenti indipendenti e confrontare risoluzioni. Una o due per identità, logging e slot. Una per consenso e riduzione. Una per vista e allegato. Una o due per regressioni sui due sistemi e revisione. Fermarsi prima dell’integrazione se manca la prova del confinamento o l’ampliamento non conferma il beneficio.
 
-1. `night47-local-vision` · doc/test, unica PR della notte, direttamente su main. Al momento della redazione CI del nuovo ramo **non eseguita**. Nessun ramo di prova o merge.
-2. Fuori sequenza, [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) · livello non assegnato, `56ab053911`. **Eseguita** lettura GitHub, 14 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493). Ramo intatto.
+**Eseguiti** lint, imports:check, typecheck:tests (659 diagnostiche note, zero nuove), docs:check e `git merge-tree --write-tree origin/main HEAD` senza conflitti. Verificate le 72 righe contro gli hash delle fixture finali e l’uscita dei tre script senza opt-in prima delle prove. Nessun ramo di prova, nessuna coppia di PR della notte da confrontare e nessun merge.
+
+1. [#641](https://github.com/Edo771977/Atomic-Agent/pull/641) · doc/test, unica PR da valutare dopo revisione, direttamente su main. **Eseguita** lettura GitHub su `110de8a812` alle 10:02 di Roma. In corso i 15 job di [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/50468347517) e il job di [LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/50468347520). Il push di questo aggiornamento del rapporto avvia una [CI distinta](https://github.com/Edo771977/Atomic-Agent/pull/641/checks).
+
+Fuori sequenza, [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) · livello non assegnato, `56ab053911`. **Eseguita** lettura GitHub, 14 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493). Ramo intatto.
