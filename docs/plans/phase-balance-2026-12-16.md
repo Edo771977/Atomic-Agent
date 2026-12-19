@@ -3,7 +3,7 @@
 Status: proposed
 Owner: docs/plans/
 
-La [proposta iniziale](next-phase-proposal-2026-12-15.md) ha prodotto tre funzionalità utilizzabili su main. La verifica di stato ha ancora un limite sui siti con frame isolati, affrontato nella PR della notte 34. Questa pagina propone l’ordine dei seguiti al proprietario. Nessuna nuova attività è avviata.
+La [proposta iniziale](next-phase-proposal-2026-12-15.md) ha prodotto tre funzionalità utilizzabili su main. Le sezioni datate conservano le decisioni successive. Al 19 dicembre il candidato 3 è chiuso per la v1, il 4 resta sospeso e il 5 è in misura.
 
 ## Cosa si può usare
 
@@ -35,9 +35,9 @@ Propongo solo le prime tre voci come candidati. Le stime includono prove e revis
 |---|---|---|---|---:|
 | 1 | Parametri tipizzati per riusare i flussi esportati con codici e quantità validati | Valori nei log o sostituiti in URL e selettori | Nuovo trust del contratto, input privato a ogni uso, approvazione dei campi sensibili | 2–3 |
 | 2 | Lingua audio per correggere il riconoscimento su note brevi con motore locale multilingue | Modello incompatibile, lingua sbagliata, trascrizione privata | Lingua esplicita per quel file, conferma prima della lettura e scelta separata dell’allegato | 2–3 |
-| 3 | Verifica di testo o valori dopo il controllo di unicità, iniziando dal testo visibile esatto | Falso positivo su pagina cambiata, confronto o registrazione di un segreto | Trust del nuovo digest, lettura autorizzata, esclusione dei campi privati e delle eco nei risultati | 3–4 |
+| 3 | Verifica nel replay, v1 chiusa con `check`, `text` e `value` | Falso positivo su pagina cambiata, confronto o registrazione di un segreto | Trust del nuovo digest, lettura autorizzata, esclusione dei campi privati e delle eco nei risultati | 3–4 |
 | 4 | PDF di una pagina, [sospeso il 17 dicembre](pdf-one-page-2026-12-17.md) dopo le notti 42 e 43 | Decompressione, script, riferimenti esterni | Consenso monouso al file e alla rasterizzazione isolata, allegato separato | 4–6 |
-| 5 | Visione locale, rinviata in attesa di un confronto ripetibile con OCR | Testo inventato, memoria, log del provider | Scelta esplicita del file e del modello locale già disponibile, nessun invio remoto | 5–8 |
+| 5 | [Visione locale](local-vision-2026-12-19.md), prima notte di misura con OCR | Testo inventato, memoria, log del provider | Scelta esplicita del file e del modello locale già disponibile, nessun invio remoto | 5–8 |
 
 I primi due interventi riutilizzano ingressi privati o motori disponibili. Il terzo richiede prima una regola verificabile per i dati sensibili. PDF e visione aggiungono superfici di elaborazione che richiedono prove di isolamento o accuratezza proprie.
 
@@ -74,6 +74,12 @@ Su main, con gli scenari abilitati, la v1 verifica lo stato di un controllo con 
 La [#639](https://github.com/Edo771977/Atomic-Agent/pull/639) completa i casi misurati di etichette HTML, email singola e textarea su più righe. Le [prove della notte 46](../reviews/upstream-import-2027-01-19.md) distinguono host reali e simulazioni. **Propongo di chiudere il candidato 3 per la v1 dopo la revisione e l’unione della #639.** La stabilità del banco Windows sotto carico va seguita separatamente. Con cinque serie contemporanee su main sono scaduti anche giri del solo check. Quattro verifiche del valore hanno dato un esito inatteso, da approfondire.
 
 Restano fuori per scelta i confronti approssimati, il testo ottenuto concatenando nodi, i campi riservati o personalizzati, le selezioni multiple, i bersagli negli iframe, il replay a schermo e la registrazione. Nessuna interpretazione del valore atteso. Il candidato 4 resta sospeso.
+
+## Decisioni del 19 dicembre · notte 47
+
+**Candidato 3 chiuso per la v1** su decisione del proprietario. Main comprende #639 (`68a5ff75e3`) e #640 (`9bceafdf26`). Il perimetro è `check`, `text` e `value`. Restano documentate le anomalie sotto carico della notte 46.
+
+**Candidato 5 avviato, prima notte di misura.** [Confronto eseguito](../reviews/upstream-import-2027-01-20.md) su immagini pubbliche e sintetiche con Tesseract e un modello locale. L’integrazione è **non eseguita**. Il proprietario decide se proseguire dopo il rapporto. Il PDF resta sospeso.
 
 ## macOS
 
