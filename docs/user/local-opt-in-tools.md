@@ -570,6 +570,9 @@ vuoto e inattivo lo rimuovi. L’estrazione da sola non salva la trascrizione
 nella cronologia e non invia pixel al fornitore della chat. **Quando invii
 il messaggio, il testo allegato entra nella cronologia e raggiunge il
 fornitore della chat**, anche se è remoto. Il file originale resta sul disco.
+Se hai attivato le tracce di diagnosi, dopo l’invio possono conservare
+anche il testo dell’allegato nel messaggio e nella richiesta al modello.
+Prima di condividere le tracce controlla che non contengano dati privati.
 La cancellazione fisica delle copie in memoria, nei file di scambio o nelle
 diagnostiche del sistema operativo non è garantita.
 

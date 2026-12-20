@@ -88,7 +88,7 @@ scadenza. Si scarta il risultato tardivo.
 
 ## Minacce e prove di accettazione
 
-La [guida utente](../user/local-opt-in-tools.md#trascrivere-foto-di-testo-con-la-visione-locale) descrive il comando e i rifiuti. **Eseguite** prove parziali dal comando sui due sistemi. **Non eseguita** la qualifica completa dopo tre riavvii delle macchine. Restano aperte le righe della matrice prive di prova completa. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
+La [guida utente](../user/local-opt-in-tools.md#trascrivere-foto-di-testo-con-la-visione-locale) descrive il comando e i rifiuti. **Eseguite** prove parziali dal comando sui due sistemi. **Non eseguita** la qualifica completa dopo tre riavvii delle macchine. Le soglie del corpus sono rispettate anche contando come omissione il rifiuto della foto breve p04. Con le tracce locali attive, dopo l’invio l’allegato è presente anche in `turn_started.userMessage` e `prompt_captured.tail`. Definire e verificare la protezione di queste copie prima della chiusura. Restano aperte le righe della matrice prive di prova completa. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
 
 | Rischio | Difesa | Prova futura |
 |---|---|---|
