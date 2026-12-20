@@ -1,4 +1,4 @@
-export type Launch = { binary: string; args: string[]; env: Record<string, string> };
+export type Launch = { binary: string; lockedPaths?: string[]; args: string[]; env: Record<string, string> };
 export type Child = { pid: number; alive(): boolean; memory(): boolean; ready(): void; stop(): Promise<void> };
 
 export function startupOutput() {

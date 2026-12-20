@@ -19,7 +19,7 @@ export function launchLinux({ binary, args, env }: Launch): Child {
   return {
     pid: child.pid ?? 0, alive: () => live, ...output,
     async stop() {
-      if (live && child.pid) {
+      if (live && child.pid && child.exitCode == null && child.signalCode == null) {
         try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); }
       }
       await closed;

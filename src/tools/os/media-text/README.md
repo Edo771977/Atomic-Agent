@@ -30,6 +30,31 @@ then check the header again after consent. On 99-language models the token
 would collide with translation. The header check does not authenticate
 weights or prevent substitution before the CLI opens its input.
 
+## Verifica dei file della visione locale
+
+Estrarre i contenuti di server e runtime CUDA b13494 per il proprio sistema
+in una cartella dedicata `vision/b13494` sotto la radice dei modelli locali.
+Il [manifesto](vision/release.ts) distingue le librerie obbligatorie dai file
+facoltativi. Sono ammessi sia gli archivi completi sia i soli file richiesti.
+Su Linux conservare gli alias originali oppure copiare le librerie come file
+regolari con il nome SONAME. I pesi e il proiettore possono stare altrove.
+Se il server è un link, installare le librerie accanto alla destinazione.
+
+- **cartella non protetta: scrivibile da altri utenti (chmod go-w)**. Verificare
+  le directory risolte fino al primo antenato di root protetto. Togliere la
+  scrittura con `chmod go-w` sulle proprie directory o spostare i file in
+  una cartella privata. Non modificare permessi di directory di sistema.
+  La scrittura di gruppo è ammessa solo per directory proprie con gruppo
+  primario omonimo senza altri membri, verificato in /etc/group e /etc/passwd.
+  Su volumi che mostrano 0777 usare un filesystem con permessi Unix.
+- **cartella di proprietà di un altro utente**. Installare nella propria home
+  e verificare anche la destinazione dei link.
+- **file estranei nella cartella del binario**. Ripartire da una cartella
+  vuota e dai due archivi ufficiali. Anche licenze ed eseguibili accessori
+  devono corrispondere per nome e impronta.
+- **libreria diversa dall’elenco ammesso**. Ripristinare la versione esatta
+  e i suoi link. Evitare di mescolare versioni CUDA.
+
 ## Local image OCR
 
 The one-shot file prompt gives the relative name, bytes, maximum dimensions,

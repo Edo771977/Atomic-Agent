@@ -2,8 +2,14 @@ import { Agent, request } from "node:http";
 import type { Socket } from "node:net";
 
 export type Failure = "unavailable" | "not-local" | "identity" | "capability" | "busy" | "limits" | "timeout" | "malformed";
+export const identityDetails = {
+  writable: "cartella non protetta: scrivibile da altri utenti (chmod go-w)",
+  owner: "cartella di proprietà di un altro utente",
+  extra: "file estranei nella cartella del binario",
+  library: "libreria diversa dall’elenco ammesso",
+} as const;
 export class Refusal extends Error {
-  constructor(readonly reason: Failure, readonly detail?: "memoria video insufficiente") {
+  constructor(readonly reason: Failure, readonly detail?: typeof identityDetails[keyof typeof identityDetails] | "memoria video insufficiente" | "Serve /usr/bin/setpriv (util-linux).") {
     super(reason);
   }
 }
