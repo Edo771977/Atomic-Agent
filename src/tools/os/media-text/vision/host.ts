@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { constants } from "node:fs";
+import { execFile } from "node:child_process";
+import { constants, statSync } from "node:fs";
 import { access, lstat, open, readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname, isAbsolute, join } from "node:path";
@@ -85,6 +86,36 @@ async function verifyPrivateGroup(gid: bigint) {
   } catch { return undefined; }
 }
 
+const libcPaths = [
+  "/lib/x86_64-linux-gnu/libc.so.6",
+  "/usr/lib/x86_64-linux-gnu/libc.so.6",
+  "/lib64/libc.so.6",
+  "/usr/lib64/libc.so.6",
+  "/usr/lib/libc.so.6",
+];
+
+function trustedSystemFile(path: string) {
+  try {
+    const file = statSync(path);
+    return file.isFile() && file.uid === 0 && !(file.mode & 0o022);
+  } catch { return false; }
+}
+
+// Node 25.7 has no node:ffi. Accept only the complete base ACL, including
+// the final separator. A mask, named entry or default ACL fails the match.
+function baseAclOnly(path: string) {
+  const reader = "/usr/bin/getfacl";
+  if (!trustedSystemFile(reader)) return false;
+  return new Promise<boolean>(resolve => {
+    execFile(reader, ["-cpn", "--", path], {
+      env: { LC_ALL: "C" }, timeout: 1000, maxBuffer: 65536, encoding: "utf8",
+    }, (error, output, warnings) => {
+      resolve(!error && !warnings &&
+        /^user::[r-][w-][x-]\ngroup::[r-][w-][x-]\nother::[r-][w-][x-]\n\n$/.test(output));
+    });
+  });
+}
+
 // On Linux the group bits can represent an ACL mask. Never infer absence
 // from a failed lookup, an unsupported ABI or a truncated attribute list.
 function noAcl(path: string) {
@@ -93,8 +124,11 @@ function noAcl(path: string) {
     type Ffi = { dlopen(path: string, specs: object): {
       functions: { listxattr(path: Buffer, names: Buffer, size: bigint): bigint };
     } };
-    const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi;
-    const { listxattr } = ffi.dlopen("/lib/x86_64-linux-gnu/libc.so.6", {
+    const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi | undefined;
+    const libc = libcPaths.find(trustedSystemFile);
+    if (!libc) return false;
+    if (!ffi) return baseAclOnly(path);
+    const { listxattr } = ffi.dlopen(libc, {
       listxattr: { arguments: ["buffer", "buffer", "uint64"], return: "int64" },
     }).functions;
     const names = Buffer.alloc(65536);
@@ -112,7 +146,7 @@ export async function checkPermissions(path: string, s: Permissions, uid: number
   if (s.uid !== 0n && s.uid !== BigInt(uid)) throw new Refusal("identity", identityDetails.owner);
   if (s.mode & 0o002n) throw new Refusal("identity", identityDetails.writable);
   if (!(s.mode & 0o020n)) return;
-  if (!clear(path)) throw new Refusal("identity", identityDetails.acl);
+  if (!await clear(path)) throw new Refusal("identity", identityDetails.acl);
   const privateOwner = s.uid !== 0n && await verify(s.gid);
   if (privateOwner === undefined) throw new Refusal("identity", identityDetails.group);
   if (!privateOwner) throw new Refusal("identity", identityDetails.writable);

@@ -95,8 +95,11 @@ Se il server è un link, installare le librerie accanto alla destinazione.
   Su volumi che mostrano 0777 usare un filesystem con permessi Unix.
 - **cartella non protetta**. Con scrittura di gruppo Linux verifica gli
   attributi delle liste di accesso (ACL), comprese quelle predefinite.
-  Una lista presente o non verificabile (anche senza FFI di Node o senza
-  libc nel percorso previsto su Linux x64) richiede di togliere la scrittura
+  Su Linux x64 si sceglie la prima libc di sistema verificata tra i cinque
+  percorsi in [host.ts](vision/host.ts). Senza FFI, come in Node 25.7,
+  si può usare il lettore già installato in `/usr/bin/getfacl` (pacchetto
+  acl). Entrambi devono essere file di root senza scrittura di gruppo o
+  altrui. Una lista presente o non verificabile richiede di togliere la scrittura
   di gruppo o spostare i file in una posizione privata.
 - **permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello**.
   Per account di rete assenti dagli elenchi locali, applicarlo anche ai file
