@@ -228,7 +228,19 @@ fixture('agent leaves use concrete owners and public contract types', {
   'src/agent/progress/loop-fingerprints.ts': '',
 }, clean);
 
-fixture('local transcription remains disconnected', {
+fixture('only the media consumer may import the vision command', {
+  'src/tools/os/media-text/vision-command.ts': 'export const x = 1;',
+  'src/runtime/other.ts': 'import "../tools/os/media-text/vision-command.js";',
+}, rejects(/local vision command/));
+fixture('consumer may open the vision command', {
+  'src/tools/os/media-text/vision-command.ts': 'export const x = 1;',
+  'src/tools/os/media-text/media-text-consumer.ts': 'import("./vision-command.js");',
+}, clean);
+fixture('only the explicit media command can open local vision', {
+  'src/tools/os/media-text/vision/transcribe.ts': 'export const x = 1;',
+  'src/tools/os/media-text/vision-command.ts': 'import "./vision/transcribe.js";',
+}, clean);
+fixture('runtime cannot open local vision directly', {
   'src/tools/os/media-text/vision/transcribe.ts': 'export const x = 1;',
   'src/runtime/consumer.ts': 'import "../tools/os/media-text/vision/transcribe.js";',
 }, rejects(/local vision backend/));

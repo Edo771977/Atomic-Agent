@@ -35,6 +35,7 @@ export interface SlashDispatchCallbacks {
 export interface SlashDispatchResult {
   readonly scenarioCommand?: string;
   readonly mediaTextPath?: string;
+  readonly mediaTextEngine?: "vision";
   readonly mediaTextLanguages?: string;
   readonly mediaTextAttachment?: MediaTextAttachmentCommand;
   readonly skillInvocation?: { name: string; input: string };

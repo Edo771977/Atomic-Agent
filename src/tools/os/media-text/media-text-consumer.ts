@@ -18,6 +18,8 @@ import { mediaKindForPath } from "./media-text.js";
 
 type Context = Pick<ToolContext, "sessionId" | "workingDir" | "signal" | "stepIndex">;
 export interface MediaTextConsumerDependencies extends MediaAdmissionDependencies {
+  visionCurrent?: () => boolean;
+  vision?: { modelPath: string; mmprojPath: string };
   approvals: ApprovalGate;
   maskOutput: (text: string) => string;
   /** Existing host folder, canonicalized before use. Verify attests both audio
@@ -42,6 +44,7 @@ export interface MediaTextConsumerResult {
   mode: "locale";
   untrusted: true;
   file?: string;
+  vision?: true;
   audioLanguage?: string;
   image?: { width: number; height: number; languages: string };
   text?: string;
@@ -96,7 +99,9 @@ function boundedText(masked: string, source = "audio locale"): { text: string; i
 }
 
 /** One human-selected relative file and one request; never persists a transcript. */
-export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string): Promise<MediaTextConsumerResult> {
+export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string, engine?: "vision"): Promise<MediaTextConsumerResult> {
+  if (engine === "vision" && !deps.vision) return ask("visione locale non configurata");
+  if (engine === "vision" && (requested !== undefined || !/\.(png|jpe?g)$/i.test(path))) return ask("Scegli un PNG o JPEG senza --lang.");
   if (typeof path === "string" && deceptiveMediaName(path)) return ask("Nome non verificabile. Scegli un file senza caratteri di controllo o invisibili.");
   if (requested !== undefined) {
     const error = mediaLanguageError(path, requested);
@@ -106,11 +111,11 @@ export async function consumeMediaText(path: string, ctx: Context, deps: MediaTe
   // The real read guard may itself ask for a protected-state/policy decision.
   // Presentation therefore covers the entire request, not just our two prompts.
   let warning: string | undefined;
-  const result = await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps, note => { warning = note; }, requested));
+  const result = await withApprovalPresentation({ captureMask: () => deps.maskOutput, beginWait: () => () => {} }, () => consumeSelectedMedia(path, ctx, deps, note => { warning = note; }, requested, engine));
   return warning ? { ...result, reason: [warning, result.reason].filter(Boolean).join(" ") } : result;
 }
 
-async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies, warn: (note: string) => void, requested?: string): Promise<MediaTextConsumerResult> {
+async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextConsumerDependencies, warn: (note: string) => void, requested?: string, engine?: "vision"): Promise<MediaTextConsumerResult> {
   const ext = typeof path === "string" ? extname(path).toLowerCase() : "";
   const image = [".png", ".jpg", ".jpeg"].includes(ext);
   const timeout = image ? IMAGE_MS : PROCESS_MS;
@@ -127,8 +132,13 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const kind = mediaKindForPath(path);
     if (!image && kind !== "audio") return ask("Formato non ancora supportato. Scegli un file audio supportato o un’immagine PNG o JPEG statica.");
     // Metadata only. Even the read guard can prompt, so check availability first.
+    const codec = engine === "vision" ? await import("./vision-codec.js")
+      .then(module => module.loadVisionCodec()).catch(() => undefined) : undefined;
+    if (engine === "vision" && (!codec || typeof codec.loadImage !== "function" || typeof codec.createCanvas !== "function")) {
+      return ask("decodificatore immagini non disponibile. Installa il componente o scegli --engine ocr.");
+    }
     const binary = image ? deps.resolveTesseract?.() : undefined;
-    if (image && (!binary || !isAbsolute(binary))) return ask(installOcr);
+    if (!engine && image && (!binary || !isAbsolute(binary))) return ask(installOcr);
     // On 99-language models the token for yue is the translation token.
     // Check before even a read guard can prompt, then recheck after consent.
     let cantonese: Extract<ModelResolution, { kind: "ready" }> | undefined;
@@ -143,6 +153,14 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     }
     const name = resolve(ctx.workingDir, path);
     const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
+    if (engine === "vision" && deps.vision) {
+      const { runVision } = await import("./vision-command.js");
+      phase = "consenso";
+      return await runVision(pin, ctx, deps, deps.vision, codec!, binary, async preview => {
+        await consent(deps, ctx, "file", preview, name, true);
+        phase = "elaborazione";
+      });
+    }
     let binaries: ReturnType<MediaTextConsumerDependencies["resolveBinaries"]> | undefined;
     let model: Exclude<ModelResolution, { kind: "error" }> | undefined;
     const configured = image ? process.env.TESSDATA_PREFIX : undefined;
@@ -290,7 +308,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
   } catch (error) {
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
     if (processingDeadline !== undefined && performance.now() >= processingDeadline) return timedOut();
-    if (error instanceof MediaFileTooLargeError) return ask(image ? smallerImage : "File troppo grande per il limite di 25 MiB: scegline uno più corto.");
+    if (error instanceof MediaFileTooLargeError) return ask(engine === "vision" ? "File troppo grande, massimo 10 MiB." : image ? smallerImage : "File troppo grande per il limite di 25 MiB: scegline uno più corto.");
     const reasons = {
       ammissione: "Ammissione del file non verificabile o file cambiato: scegli un normale audio nelle radici della sessione.",
       consenso: "Consenso non ottenuto o scaduto: torna alla persona per una nuova scelta.",

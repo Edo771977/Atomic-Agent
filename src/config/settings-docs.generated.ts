@@ -134,6 +134,8 @@ export const SETTINGS_DOCS: Readonly<Record<string, SettingDoc>> = {
   "tools.lsp.enabled": { type: "boolean", description: "Enables the model-callable read-only `os.code.lsp` tool with explicit server consent and isolated lifecycle, and after-edit diagnostics from language servers (ATO-503): after `os.fs.write` / `edit` / `patch` change a TypeScript, JavaScript or Python file inside a git repository, the result lists the compiler and type errors the change added." },
   "tools.apps.enabled": { type: "boolean", description: "Register local app tools and the Linux isolated raster preview route. Off by default; restart to rebuild the catalog. Enabling grants neither read scope nor execution approval." },
   "tools.mediaText.enabled": { type: "boolean", description: "Human-only text extraction from local audio and images in the terminal. Disabled by default; restart after changing." },
+  "tools.mediaText.vision.modelPath": { type: "string", description: "Absolute path to the verified local vision weights for explicit /media-text requests.", optional: true },
+  "tools.mediaText.vision.mmprojPath": { type: "string", description: "Absolute path to the matching local vision projector for explicit /media-text requests.", optional: true },
   "browser.scenarios.enabled": { type: "boolean", description: "Human-only saved scenario replay. Disabled by default. Changes apply on configuration reload." },
   "browser.blockedDomains": { type: "string[]", description: "`UserConfigFile.browser.blockedDomains`: refused at every level." },
   "browser.allowedDomains": { type: "string[]", description: "`UserConfigFile.browser.allowedDomains`: non-empty ⇒ others ask." },

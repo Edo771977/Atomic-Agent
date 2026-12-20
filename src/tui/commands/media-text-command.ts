@@ -14,6 +14,17 @@ export function parseMediaTextPath(raw: string): string | null {
 }
 
 export function parseMediaTextRequest(raw: string) {
+  if (/^--engine(?:$|[\s=])/.test(raw)) {
+    const match = /^--engine[ \t]+(ocr|vision)[ \t]+(.+)$/.exec(raw);
+    if (!match || /[\r\n]/.test(raw)) return { systemMessage: MEDIA_TEXT_USAGE };
+    raw = match[2]!;
+    if (match[1] === "vision") {
+      if (/^--lang(?:$|[\s=])/.test(raw)) return { systemMessage: "--lang non è disponibile con la visione locale." };
+      const path = parseMediaTextPath(raw);
+      if (!path || !/\.(png|jpe?g)$/i.test(path)) return { systemMessage: "Per la visione scegli una sola immagine PNG o JPEG." };
+      return { mediaTextPath: path, mediaTextEngine: "vision" as const };
+    }
+  }
   if (/^--lang(?:$|[\s=])/.test(raw)) {
     const match = /^--lang[ \t]+(\S+)[ \t]+(.+)$/.exec(raw);
     const path = match && parseMediaTextPath(match[2]!);

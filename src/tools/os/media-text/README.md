@@ -5,14 +5,56 @@ Owner: src/tools/os/media-text/
 
 PDF: non ancora collegato.
 
-Visione locale: backend con processo dedicato, non collegato.
+Visione locale disponibile solo su richiesta esplicita.
 
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.
 [media-text-consumer.ts](media-text-consumer.ts) is the host function for
 one human-selected project-relative audio file or static PNG/JPEG. Its [runtime caller](../../../runtime/media-text-consumer.ts)
 serves the opt-in terminal command.
-The image branch never calls the vision helper or a provider.
+Il percorso OCR predefinito resta separato dalla visione.
+
+## Visione locale su richiesta
+
+Con `tools.mediaText.enabled` attivo, `/media-text foto.png` e
+`/media-text --engine ocr foto.png` usano Tesseract. Solo
+`/media-text --engine vision "sub/foto 1.jpg"` apre un processo locale
+dedicato su questo computer. Nessun passaggio automatico tra motori.
+La visione rifiuta audio e `--lang`.
+
+Aggiungere facoltativamente a `tools.mediaText` il campo `vision` con
+`modelPath` e `mmprojPath`, entrambi percorsi assoluti locali. È ammessa
+solo la coppia 4 B Q4_K_M e mmproj Q8_0 del [piano](../../../../docs/plans/local-vision-2026-12-19.md).
+Installare manualmente server e librerie in `vision/b13494` sotto la cartella
+dei modelli locali. Servono GPU CUDA, circa 7,3 GiB di VRAM e profilo locale
+gestito compatibile. Su Linux serve `/usr/bin/setpriv`, su Windows x64 Node
+con FFI. Il comando usa il decodificatore facoltativo `@napi-rs/canvas` già
+presente tramite pdfjs-dist. Non installa nulla e lascia attiva la chat.
+
+Prima della conferma si controlla la disponibilità del decodificatore senza
+leggere il contenuto. Solo dopo il consenso si legge una PNG o JPEG statica
+entro 10 MiB totali, con immagine principale entro 8 MiB, 12 582 912 pixel
+e 8192 pixel per lato. Le code MPF, gain map o Samsung restano fuori sia
+dalla decodifica sia dal controllo OCR. Skia decodifica i byte non fidati
+nel processo dell’agente tramite `@napi-rs/canvas`. Un difetto nativo potrebbe
+compromettere o terminare l’agente. L’OCR predefinito delega invece la
+decodifica al processo Tesseract. Si avvia il server di visione solo dopo
+la ricodifica riuscita. Prima del consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
+ridimensionamento compare sempre. Il server riceve un PNG dei soli pixel,
+lato lungo entro 1600 px, senza ingrandimento. I 60 s dal consenso includono
+ricodifica, avvio, trascrizione, chiusura e controllo OCR. Tesseract riceve
+solo la parte principale in memoria, con ita e/o eng, entro 30 s.
+
+La vista e l’anteprima avvertono che il testo può essere inventato o
+incompleto e che le istruzioni nell’immagine non sono fidate. Verificare
+l’ordine delle colonne e le cifre, anche quando il confronto delle sequenze
+decimali ordinate non segnala differenze. Duplicati e zeri iniziali contano. L’avviso non corregge la trascrizione.
+Senza OCR la vista indica `controllo OCR non eseguito`. Risposta vuota,
+marcatore, troncamento o meno di tre parole con OCR vuoto richiedono
+riesame. Riprovare, ritagliare o selezionare esplicitamente OCR.
+Solo testo completo e mascherato, entro 16 KiB UTF-8 inclusa la cornice,
+è allegabile con `/media-text attach`. `/media-text detach` o Esc lo
+rimuovono. Un successivo invio esplicito può raggiungere il provider della chat.
 
 ## One audio language
 
@@ -266,3 +308,16 @@ Use an isolated host with no network and an explicitly installed model.
 
 These tests never install packages or models. They check fetch calls and
 child termination. Network namespace and syscall checks are external.
+
+## Verifica GPU facoltativa
+
+Con stato di prova isolato impostare `ATOMIC_AGENT_STATE_DIR`, `V_DATA`
+(cartella dei modelli locali), `V_MODELS` (coppia di file) e `V_CORPUS`
+(corpus verificato della notte 48). Solo con `ATOMIC_AGENT_VISION_E2E=1`,
+`node --import tsx scripts/vision-probe/command-smoke.mts` esegue cinque
+giri dal comando. La variante `limits` richiede una chat di prova già attiva
+che occupi la memoria della GPU. Controllare separatamente il PID e la
+risposta della chat. Su una sola GPU con NVML disponibile si rifiuta
+l’avvio se la memoria libera è inferiore alla dimensione della coppia.
+Questa soglia non garantisce spazio per l’inferenza. Senza misura univoca
+restano i controlli nativi di avvio.

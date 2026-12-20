@@ -428,7 +428,7 @@ export interface TuiAppCallbacks {
   /** `/goal …`: act on the open chat's goal (ATO-451). */
   onGoalCommand?(command: import("./commands/goal-command.js").GoalCommand): void;
   onScenarioCommand?(command: string): void;
-  onMediaText?(path: string, languages?: string): void;
+  onMediaText?(path: string, languages?: string, engine?: "vision"): void;
   onMediaTextAttachment?(command: "attach" | "detach"): void;
   /** `/enhance <text>`: rewrite the draft once and hand it back to the composer. */
   onPromptEnhanceRequested?(draft: string): void;

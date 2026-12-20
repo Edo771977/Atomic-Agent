@@ -1092,7 +1092,7 @@ const SCENARIO_MENU: MenuNode = {
   };
 const MEDIA_TEXT_MENU: MenuNode = {
   kind: "action", id: "session.media-text", label: "Transcribe audio or read image text…", group: "session",
-  slash: { name: "media-text", description: "extract text from local audio, PNG or JPEG: /media-text <file> | attach | detach", rank: 46.28 },
+  slash: { name: "media-text", description: "extract text from local audio, PNG or JPEG: /media-text <file> | --engine ocr|vision <image> | attach | detach", rank: 46.28 },
 };
 
 /** Disabled options leave the menu and slash names available as before. */

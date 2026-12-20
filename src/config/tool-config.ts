@@ -123,11 +123,30 @@ export interface RuntimeToolsConfig {
    */
   lsp?: { enabled: boolean };
   apps?: { enabled: boolean };
-  mediaText?: { enabled: boolean };
+  mediaText?: { enabled: boolean; vision?: LocalVisionFiles };
+}
+
+export type LocalVisionFiles = {
+  /** Absolute path to the verified local vision weights for explicit /media-text requests. */
+  modelPath: string;
+  /** Absolute path to the matching local vision projector for explicit /media-text requests. */
+  mmprojPath: string;
+};
+
+function parseVisionFiles(value: unknown): LocalVisionFiles | undefined {
+  if (value === undefined) return;
+  const { modelPath, mmprojPath } = (value ?? {}) as Partial<LocalVisionFiles>;
+  const valid = (path: unknown): path is string => typeof path === "string" &&
+    /^(?:[a-z]:[\\/]|\/(?!\/))/i.test(path) && !/[\x00-\x1f"]|[\\/]$/.test(path);
+  if (!valid(modelPath) || !valid(mmprojPath)) {
+    throw new ConfigValidationError("tools.mediaText.vision", "Indica modelPath e mmprojPath come percorsi assoluti locali.");
+  }
+  return { modelPath, mmprojPath };
 }
 
 export interface UserToolsConfig {
   mediaText?: {
+    vision?: LocalVisionFiles;
     /** Human-only text extraction from local audio and images in the terminal. Disabled by default; restart after changing. */
     enabled: boolean;
   };
@@ -280,8 +299,9 @@ export function parseToolsConfig(
   if (enabled !== undefined && typeof enabled !== "boolean") {
     throw new ConfigValidationError("tools.mediaText.enabled", "expected a boolean");
   }
+  const vision = parseVisionFiles((rawMediaText as { vision?: unknown } | undefined)?.vision);
   return {
-    mediaText: { enabled: enabled ?? false },
+    mediaText: { enabled: enabled ?? false, ...(vision && { vision }) },
     shell: {
       // Non-negative rather than positive: `0` is "no default", the
       // behaviour every pre-v67 file had.
