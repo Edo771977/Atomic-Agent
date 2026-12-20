@@ -5,6 +5,8 @@ Owner: docs/plans/
 
 La [proposta iniziale](next-phase-proposal-2026-12-15.md) ha prodotto tre funzionalità utilizzabili su main. Le sezioni datate conservano le decisioni successive. Al 19 dicembre il candidato 3 è chiuso per la v1, il 4 resta sospeso e il 5 è in misura.
 
+Per la chiusura della fase e le nuove proposte vedi il [bilancio del 20 dicembre](phase-balance-2026-12-20.md).
+
 ## Cosa si può usare
 
 ### 1. OCR con lingua esplicita
