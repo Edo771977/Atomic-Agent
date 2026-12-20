@@ -44,6 +44,9 @@ it("requires the Windows listener and accepted connection to have one owner", ()
   }
   rows.writeUInt32BE(0x7f000001, 40);
   rows.writeUInt16BE(4661, 44);
+  rows.writeUInt32LE(1);
+  expect(windowsOwner(rows, 4660, 4661)).toBeUndefined();
+  rows.writeUInt32LE(2);
   expect(windowsOwner(rows, 4660, 4661)).toBe(123);
   rows.writeUInt32LE(124, 48);
   expect(windowsOwner(rows, 4660, 4661)).not.toBe(123);
@@ -60,4 +63,46 @@ it("fails closed when the kill-on-close job cannot be armed", () => {
     Buffer.concat([Buffer.alloc(17), Buffer.of(32), Buffer.alloc(126)]));
   expect(api.CloseHandle).toHaveBeenCalledWith(1n);
   expect(api.CreateProcessW).not.toHaveBeenCalled();
+});
+
+it.each([{exitCode:0,signalCode:null},{exitCode:null,signalCode:"SIGTERM"}])("never signals a collected group %o", async state => {
+  const mock = Object.assign(new EventEmitter(), state, { pid: 123, stderr: new PassThrough() });
+  spawn.mockReturnValue(mock);
+  const kill = vi.spyOn(process,"kill").mockImplementation(() => true);
+  try {
+    const stopped = launchLinux(spec).stop();
+    mock.emit("close");
+    await stopped;
+    expect(kill).not.toHaveBeenCalled();
+  } finally { kill.mockRestore(); }
+});
+
+function windows() {
+  return {
+    CreateJobObjectW: () => 1n, SetInformationJobObject: () => 1,
+    CreatePipe: (r:Buffer,w:Buffer) => { r.writeBigUInt64LE(2n); w.writeBigUInt64LE(3n); return 1; },
+    SetHandleInformation: vi.fn(() => 1), CloseHandle: vi.fn(),
+    InitializeProcThreadAttributeList: () => 1, UpdateProcThreadAttribute: () => 1,
+    DeleteProcThreadAttributeList: vi.fn(), address: () => 4n,
+    CreateProcessW: vi.fn((..._args:unknown[]) => 0)
+  };
+}
+it("clears inheritance on the read end before launch", () => {
+  const k = windows();
+  expect(() => launchWindows(spec,k as never)).toThrow();
+  expect(k.SetHandleInformation).toHaveBeenCalledWith(2n,1,0);
+  expect(k.CreateProcessW).toHaveBeenCalledOnce();
+});
+it("omits an absent SystemRoot", () => {
+  const k = windows();
+  vi.stubEnv("SystemRoot",undefined);
+  try {
+    expect(() => launchWindows(spec,k as never)).toThrow();
+    expect((k.CreateProcessW.mock.calls[0]![6] as Buffer).toString("utf16le")).not.toContain("SystemRoot=");
+  } finally { vi.unstubAllEnvs(); }
+});
+it.each(['bad"name',"path\\"])("rejects ambiguous quoting %s", arg => {
+  const k = windows();
+  expect(() => launchWindows({...spec,args:[arg]},k as never)).toThrow();
+  expect(k.CreateProcessW).not.toHaveBeenCalled();
 });

@@ -17,7 +17,7 @@ const PROMPT = "Transcribe only the visible text in reading order. Preserve numb
 
 type Input = { pixels: Uint8Array; deadline: number; signal: AbortSignal };
 
-type Rejection = { ok: false; reason: Failure; detail?: "memoria video insufficiente" };
+type Rejection = { ok: false; reason: Failure; detail?: "memoria video insufficiente" | "Serve /usr/bin/setpriv (util-linux)." };
 type Result = { ok: true; text: string; truncated: false } | { ok: true; empty: true } | Rejection;
 type Opening = Omit<Input, "pixels"> & { modelPath: string; mmprojPath: string };
 export type VisionSession = { ok: true; transcribe(input: Input): Promise<Result>; close(): Promise<void> };
@@ -102,7 +102,7 @@ export async function openLocalVision(input: Opening): Promise<VisionSession | R
     const args = ["-m", files.model, "--mmproj", files.projector, "--offline", "--host", target.host,
       "--port", String(port), "--parallel", "1", "-c", "4096", "-t", "6", "-tb", "6", "--no-cache-prompt",
       "--cache-ram", "0", "--no-webui", "-ngl", "99", "--device", "CUDA0", "--fit", "off", "-ctk", "f16", "-ctv", "f16"];
-    child = await launch({ binary: files.binary, args, env: { LLAMA_API_KEY: key, CUDA_CACHE_DISABLE: "1" } }, async () => {
+    child = await launch({ binary: files.binary, lockedPaths: [files.model, files.projector, ...(files.libraries ?? [])], args, env: { LLAMA_API_KEY: key, CUDA_CACHE_DISABLE: "1" } }, async () => {
       if (!await files.unchanged()) throw new Refusal("identity");
       destination();
       check(signal, input.deadline);

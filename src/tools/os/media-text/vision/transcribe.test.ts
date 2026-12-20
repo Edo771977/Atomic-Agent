@@ -52,7 +52,7 @@ vi.mock("./host.js", () => ({
     spawn(spec);
     return { pid: 321, alive: () => !f.dead && !f.oom, stop, memory: () => f.oom, ready: () => true };
   },
-  owner: async () => f.pid,
+  owner: async (_pid: number, _port: number, peer?: number) => peer && late?.length ? late.shift() : f.pid,
   sameFile: async (a: string, b: string) => a === b,
 }));
 import { Refusal } from "./transport.js";
@@ -318,4 +318,14 @@ it("does not return an exception containing the key", async () => {
   spawn.mockImplementationOnce(({ env }) => { throw Error(env.LLAMA_API_KEY); });
   expect(await open()).toEqual({ ok: false, reason: "unavailable" });
   expect(sinks).not.toHaveBeenCalled();
+});
+
+let late: (number | undefined)[] | undefined;
+it("waits for the peer row but refuses a different PID", async () => {
+  late = [undefined,321];
+  expect(await run()).toEqual(success);
+  expect(late).toEqual([]);
+  f.dead = false;
+  late = [322];
+  expect(await run()).toMatchObject({reason:"identity"});
 });

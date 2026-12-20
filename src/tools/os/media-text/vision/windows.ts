@@ -21,6 +21,7 @@ const kernel = {
   UpdateProcThreadAttribute: fn(buf, u, "uint64", buf, "uint64", ptr, ptr),
   DeleteProcThreadAttributeList: { arguments: [buf], return: "void" },
   CreateProcessW: fn(buf, buf, ptr, ptr, u, u, buf, buf, buf, buf),
+  SetHandleInformation: fn(ptr, u, u),
   CreatePipe: fn(buf, buf, buf, u), PeekNamedPipe: fn(ptr, ptr, u, ptr, buf, ptr),
   ReadFile: fn(ptr, buf, u, buf, ptr),
 };
@@ -55,6 +56,7 @@ export function windowsOwner(table: Buffer, port: number, peer?: number) {
       connected = pid;
     }
   }
+  if (peer !== undefined && connected === undefined) return undefined;
   return peer === undefined || connected === listener ? listener : 0;
 }
 
@@ -82,7 +84,8 @@ function requireSuccess(value: unknown): asserts value {
   if (!value) throw new Refusal("unavailable");
 }
 
-export function launchWindows({ binary, args, env }: Launch, k = api()): Child {
+export function launchWindows({ binary, args, env }: Launch, k = api(), observeReadHandle?: (handle: bigint) => void): Child {
+  if ([binary, ...args].some(arg => arg.includes('"') || arg.endsWith("\\") || arg.includes("\0"))) throw new Refusal("identity");
   const job = k.CreateJobObjectW(0n, 0n);
   requireSuccess(job);
   const read = Buffer.alloc(8), write = Buffer.alloc(8), size = Buffer.alloc(8);
@@ -96,6 +99,8 @@ export function launchWindows({ binary, args, env }: Launch, k = api()): Child {
     security.writeUInt32LE(24);
     security.writeUInt32LE(1, 16);
     requireSuccess(k.CreatePipe(read, write, security, 65536));
+    requireSuccess(k.SetHandleInformation(read.readBigUInt64LE(), 1, 0));
+    observeReadHandle?.(read.readBigUInt64LE());
     k.InitializeProcThreadAttributeList(0n, 2, 0, size);
     const storage = Buffer.alloc(Number(size.readBigUInt64LE()));
     requireSuccess(k.InitializeProcThreadAttributeList(k.address(storage), 2, 0, size));
@@ -110,7 +115,7 @@ export function launchWindows({ binary, args, env }: Launch, k = api()): Child {
     startup.writeUInt32LE(0x100, 60);
     write.copy(startup, 96);
     startup.writeBigUInt64LE(k.address(attrs), 104);
-    const block = wide(Object.entries({ ...env, SystemRoot: process.env.SystemRoot }).map(([key, v]) => key + "=" + v + "\0").join(""));
+    const block = wide(Object.entries({ ...env, ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }) }).map(([key, v]) => key + "=" + v + "\0").join(""));
     const command = [binary, ...args].map(arg => '"' + arg + '"').join(" ");
     requireSuccess(k.CreateProcessW(wide(binary), wide(command), 0n, 0n, 1, 0x08080400, block, wide(dirname(binary)), startup, info));
     k.CloseHandle(info.readBigUInt64LE(8));

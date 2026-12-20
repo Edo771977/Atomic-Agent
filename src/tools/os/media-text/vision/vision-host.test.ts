@@ -119,3 +119,21 @@ it.skipIf(!enabled)("never connects to a foreign process holding the candidate p
     await exit;
   }
 });
+
+import { launchWindows } from "./windows.js";
+
+it.skipIf(!enabled || process.platform !== "win32").each(rounds)("stderr reader stays private while another child starts %i", async () => {
+  let read = 0n;
+  const child = launchWindows({binary: process.execPath, args:["-e","setInterval(()=>{},1000)"],env:{}},
+    undefined, handle => { read = handle; });
+  try {
+    expect(read).not.toBe(0n);
+    expect(child.alive()).toBe(true);
+    const probe = [
+      'const kernel = require("node:ffi").dlopen("kernel32.dll",{PeekNamedPipe:{arguments:["pointer","pointer","uint32","pointer","buffer","pointer"],return:"uint32"}});',
+      'process.exitCode = kernel.functions.PeekNamedPipe(BigInt(process.argv[1]),0n,0,0n,Buffer.alloc(4),0n) ? 1 : 0;',
+    ].join("\n");
+    execFileSync(process.execPath, ["--experimental-ffi","-e",probe,String(read)], { windowsHide:true,stdio:"ignore" });
+    expect(child.alive()).toBe(true);
+  } finally { await child.stop(); }
+});
