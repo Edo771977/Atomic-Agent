@@ -2,7 +2,7 @@ import { dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { JOB_KILL_ON_CLOSE, JOB_LIST_ATTRIBUTE } from "../../../../sandbox/tool-windows-job-api.js";
 import { startupOutput, type Child, type Launch } from "./child.js";
-import { Refusal } from "./transport.js";
+import { Refusal, windowsFfiRequired } from "./transport.js";
 
 // Node builds without native FFI cannot attest the peer or contain the child.
 type Native = (...args: (Buffer | number | bigint)[]) => number;
@@ -31,7 +31,8 @@ let loaded: Api | undefined;
 function api() {
   if (loaded) return loaded;
   const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi | undefined;
-  if (!ffi || process.arch !== "x64") throw new Refusal("unavailable");
+  if (process.arch !== "x64") throw new Refusal("unavailable");
+  if (!ffi) throw new Refusal("unavailable", windowsFfiRequired);
   const lib = ffi.dlopen("kernel32.dll", kernel);
   const ip = ffi.dlopen("iphlpapi.dll", { GetExtendedTcpTable: fn(buf, buf, u, u, u, u) });
   loaded = { ...lib.functions, address: ffi.getRawPointer, tcp: ip.functions.GetExtendedTcpTable } as Api;

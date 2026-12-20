@@ -10,8 +10,9 @@ export const identityDetails = {
   extra: "file estranei nella cartella del binario",
   library: "libreria diversa dall’elenco ammesso",
 } as const;
+export const windowsFfiRequired = "La visione locale su Windows richiede Node con FFI (verificato con 26.13.1 x64).";
 export class Refusal extends Error {
-  constructor(readonly reason: Failure, readonly detail?: typeof identityDetails[keyof typeof identityDetails] | "memoria video insufficiente" | "Serve /usr/bin/setpriv (util-linux).") {
+  constructor(readonly reason: Failure, readonly detail?: typeof windowsFfiRequired | typeof identityDetails[keyof typeof identityDetails] | "memoria video insufficiente" | "Serve /usr/bin/setpriv (util-linux).") {
     super(reason);
   }
 }

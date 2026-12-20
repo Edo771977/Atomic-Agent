@@ -104,8 +104,8 @@ function trustedSystemFile(path: string) {
 // Node 25.7 has no node:ffi. Accept only the complete base ACL, including
 // the final separator. A mask, named entry or default ACL fails the match.
 function baseAclOnly(path: string) {
-  const reader = "/usr/bin/getfacl";
-  if (!trustedSystemFile(reader)) return false;
+  const reader = ["/usr/bin/getfacl", "/bin/getfacl"].find(trustedSystemFile);
+  if (!reader) return false;
   return new Promise<boolean>(resolve => {
     execFile(reader, ["-cpn", "--", path], {
       env: { LC_ALL: "C" }, timeout: 1000, maxBuffer: 65536, encoding: "utf8",
@@ -125,9 +125,9 @@ function noAcl(path: string) {
       functions: { listxattr(path: Buffer, names: Buffer, size: bigint): bigint };
     } };
     const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi | undefined;
+    if (!ffi) return baseAclOnly(path);
     const libc = libcPaths.find(trustedSystemFile);
     if (!libc) return false;
-    if (!ffi) return baseAclOnly(path);
     const { listxattr } = ffi.dlopen(libc, {
       listxattr: { arguments: ["buffer", "buffer", "uint64"], return: "int64" },
     }).functions;
