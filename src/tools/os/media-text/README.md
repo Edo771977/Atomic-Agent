@@ -337,3 +337,30 @@ risposta della chat. Su una sola GPU con NVML disponibile si rifiuta
 l’avvio se la memoria libera è inferiore alla dimensione della coppia.
 Questa soglia non garantisce spazio per l’inferenza. Senza misura univoca
 restano i controlli nativi di avvio.
+
+### Matrice dal comando
+
+Vedi la [guida utente](../../../../docs/user/local-opt-in-tools.md#trascrivere-foto-di-testo-con-la-visione-locale).
+Usare solo stato e temporanei di prova. Con le stesse variabili del banco
+GPU, impostare `TSX_DISABLE_CACHE=1` e `V_PRIVATE_TEMP` uguale alla cartella
+privata indicata da `TMPDIR` o `TEMP`. La cache di compilazione può contenere
+le costanti del programma. Nella radice del progetto eseguire a turno
+`node --import tsx scripts/vision-probe/command-matrix.mts` e
+`node --import tsx scripts/vision-probe/command-refusals.mts`.
+Il primo misura gli errori su tutto il corpus, conta anche i rifiuti e
+cerca tracce nello stato e nei temporanei. Il secondo conta aperture del
+file, avvii osservabili da Node e richieste HTTP. Su Linux usare un utente
+ordinario con gruppo privato, umask 002 e setfacl. I controlli non coprono
+il riavvio della macchina. Entrambi richiedono `ATOMIC_AGENT_VISION_E2E=1`.
+
+Per la verifica della privacy eseguire
+`node --import tsx scripts/vision-probe/command-matrix.mts privacy`.
+Nella copia del corpus aggiungere [symbols.png](../../../../scripts/vision-probe/symbols.png) della prova supplementare
+della notte 54. Il banco verifica le impronte, crea sottocartelle isolate
+e usa un processo per fase, con provider chat simulato. Controlla successo,
+risposta vuota e interruzione, ciascuno seguito dal riavvio del runtime.
+Verifica poi i soli segni nella vista e nell’anteprima di allegato,
+l’invio esplicito di una trascrizione e un ulteriore riavvio.
+Prima dell’invio nessuna copia è ammessa. Dopo, la sola eccezione riguarda
+il messaggio inviato nella sessione, nella traccia di quel turno e nella
+richiesta al provider. I dati della prova restano nella cartella isolata.
