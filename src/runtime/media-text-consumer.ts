@@ -10,7 +10,7 @@ import { isOfflineNetwork } from "../llm/offline-network.js";
 import { resolveFfmpegBinary, resolveWhisperBinary } from "../tools/audio/whisper-binary.js";
 import { managedWhisperBinary } from "../tools/audio/whisper-release.js";
 import { isWhisperModelDownloadOrigin, resolveWhisperModel, whisperModelsDir } from "../tools/audio/whisper-models.js";
-import { consumeMediaText, type MediaTextConsumerResult } from "../tools/os/media-text/media-text-consumer.js";
+import { consumeMediaText, type MediaTextConsumerDependencies, type MediaTextConsumerResult } from "../tools/os/media-text/media-text-consumer.js";
 import type { ReadTargetCheck } from "../tools/read-scope/confine-reads.js";
 import type { ToolContext } from "../tools/tool-registry.js";
 import { maskToolOutputText } from "../tools/tool-output-secrets.js";
@@ -39,6 +39,7 @@ export function resolveTesseract(project: string, stateDir: string): string | nu
 }
 
 interface Dependencies {
+  vision?: () => MediaTextConsumerDependencies["vision"];
   stateDir: string;
   localModelsDataDir: string;
   approvals: ApprovalGate;
@@ -55,11 +56,25 @@ export const mediaTextUnavailable = (reason: string): MediaTextConsumerResult =>
 
 export function createMediaTextConsumer(deps: Dependencies) {
   return {
-    async execute(path: string, ctx: ToolContext, languages?: string): Promise<MediaTextConsumerResult> {
+    async execute(path: string, ctx: ToolContext, languages?: string, engine?: "vision"): Promise<MediaTextConsumerResult> {
+      const vision = engine === "vision" ? deps.vision?.() : undefined;
+      if (engine === "vision") {
+        if (!vision) return mediaTextUnavailable("visione locale non configurata");
+        if (languages !== undefined || !/\.(png|jpe?g)$/i.test(path)) return mediaTextUnavailable("Scegli un PNG o JPEG senza --lang.");
+      }
       // Reject before directory probes and audio staging maintenance.
       if (languages !== undefined) {
         const error = mediaLanguageError(path, languages);
         if (error) return mediaTextUnavailable(error);
+      }
+      if (vision) {
+        const file = (path: string) => {
+          try { return isAbsolute(path) && statSync(path).isFile(); } catch { return false; }
+        };
+        if (!file(vision.modelPath) || !file(vision.mmprojPath))
+          return mediaTextUnavailable("Indica i file locali 4 B Q4_K_M e mmproj Q8_0 in tools.mediaText.vision.");
+        if (!file(join(deps.localModelsDataDir, "vision", "b13494", process.platform === "win32" ? "llama-server.exe" : "llama-server")))
+          return mediaTextUnavailable("Inserisci il server e le librerie in vision/b13494 nella cartella dei modelli locali.");
       }
       const models = whisperModelsDir(deps.localModelsDataDir);
       const directories = mediaTextDirectories(deps.stateDir, models, ctx.workingDir, ctx.signal);
@@ -70,7 +85,10 @@ export function createMediaTextConsumer(deps: Dependencies) {
         }
         if (mediaKindForPath(path) === "audio") await removeOldMediaModelStages(models, ctx.workingDir, ctx.signal);
         result = await consumeMediaText(path, ctx, {
-          approvals: deps.approvals,
+          approvals: deps.approvals, vision, visionCurrent: () => {
+            const now = deps.vision?.();
+            return !!now && now.modelPath === vision?.modelPath && now.mmprojPath === vision?.mmprojPath;
+          },
           checkRead: deps.checkRead,
           readRoots: () => deps.readRoots(ctx),
           protectedInputs: () => deps.protectedInputs(ctx),
@@ -87,7 +105,7 @@ export function createMediaTextConsumer(deps: Dependencies) {
           },
           networkAllowed: () => !deps.offline() && !isOfflineNetwork(),
           allowedDownloadOrigin: isWhisperModelDownloadOrigin,
-        }, languages);
+        }, languages, engine);
       } catch {
         result = mediaTextUnavailable("Preparazione non verificabile: scegli un normale file audio o chiedi assistenza alla persona.");
       }

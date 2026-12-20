@@ -12,3 +12,12 @@ it("enables media text only with a boolean opt-in", () => {
 it.each([null, [], true, { enabled: "true" }, { enabled: null }].map(mediaText => ({ mediaText })))("rejects malformed opt-in $mediaText", ({ mediaText }) => {
   expect(() => parse({ mediaText })).toThrow(/tools.mediaText/);
 });
+
+it("keeps local vision opt-in and validates both file paths", () => {
+  const vision = {modelPath:"D:/my models/weights.gguf",mmprojPath:"E:/MODEL~1/proj.gguf"};
+  expect(parse().mediaText).not.toHaveProperty("vision");
+  expect(parse({mediaText:{vision}}).mediaText).toHaveProperty("vision",vision);
+  for (const invalid of [null, [], {}, {...vision,modelPath:"relative"}, {...vision,mmprojPath:42}]) {
+    expect(() => parse({mediaText:{vision:invalid}})).toThrow(/tools.mediaText.vision/);
+  }
+});

@@ -141,6 +141,7 @@ export function createRuntimeMediaTextConsumer(
   protectedSessionInputs: (sessionId: string) => readonly string[],
 ) {
   return createMediaTextConsumer({
+    vision: () => getConfig().tools.mediaText?.vision,
     stateDir: config.paths.stateDir,
     localModelsDataDir: config.paths.localModelsDataDir,
     approvals: approval.approvals,

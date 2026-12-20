@@ -50,6 +50,7 @@ describe("config shape map (ATO-764)", () => {
       "",
       ...listDefaultConfigBranches(),
       // Emitted only when set, so absent from the defaults.
+      "tools.mediaText.vision",
       "llm",
       "llm.fallback",
       "llm.runMode",

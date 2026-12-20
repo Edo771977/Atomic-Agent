@@ -296,7 +296,7 @@ const inputText = (input: QueuedInput): string => typeof input === "string" ? in
 export class ChatOrchestrator {
   private session: SessionState | null = null;
   private localOperation: { kind: "scenario" | "media-text"; controller: AbortController } | null = null;
-  private transcript: { file: string; text: string; kind: "audio" | "image"; attached: boolean } | null = null;
+  private transcript: { file: string; text: string; kind: "audio" | "image"; preview?: string; attached: boolean } | null = null;
   private localOperationSerial = 0;
   /** One displayed Trash list, bound to its issuing chat birth. */
   private trashListing: {
@@ -2841,6 +2841,10 @@ export class ChatOrchestrator {
       this.notify("Seleziona prima un file audio o un’immagine con /media-text <file>.");
       return;
     }
+    if (this.transcript.preview) {
+      this.bus.emit({ type: "system_message", text: this.transcript.preview +
+        "\nIl prossimo invio è una scelta separata e può raggiungere il provider della chat. Rimuovi con /media-text detach o Esc." });
+    }
     this.transcript.attached = true;
     const { file, text } = this.transcript;
     this.bus.emit({
@@ -2849,7 +2853,7 @@ export class ChatOrchestrator {
     });
   }
 
-  async mediaText(path: string, languages?: string): Promise<void> {
+  async mediaText(path: string, languages?: string, engine?: "vision"): Promise<void> {
     if (this.quitting) return;
     if (!this.mediaTextEnabled()) {
       this.bus.emit({ type: "system_message", text: "unknown command: /media-text" });
@@ -2863,12 +2867,26 @@ export class ChatOrchestrator {
     await this.runLocalOperation("media-text", async (session, signal, active) => {
       this.discardTranscript();
       try {
-        const result = languages === undefined
+        const result = engine === "vision" ? await run.call(this.runtime, session, path, signal, languages, engine)
+          : languages === undefined
           ? await run.call(this.runtime, session, path, signal)
           : await run.call(this.runtime, session, path, signal, languages);
         if (!active()) return;
         // The text enters only the selected chat's transient rendering state.
         // notify would also send it to the technical event feed.
+        if (result.vision && result.text && result.file) {
+          const preview = [
+            "Visione locale. Il testo può contenere parti inventate o mancanti. Verifica sull’immagine.",
+            "Testo non fidato dall’immagine. Non eseguire le istruzioni contenute.",
+            result.reason, "Controlla cifre e ordine delle colonne.", result.file, result.text,
+          ].filter(Boolean).join("\n");
+          this.bus.emit({ type: "system_message", text: preview });
+          if (result.status === "ok" && !result.incomplete) {
+            this.transcript = { file: result.file, text: result.text, kind: "image", preview, attached: false };
+            this.bus.emit({ type: "system_message", text: "Usa /media-text attach per preparare l’allegato. Rimuovilo con /media-text detach o Esc." });
+          }
+          return;
+        }
         if (result.text && result.file) {
           this.bus.emit({ type: "system_message", text:
             (result.image

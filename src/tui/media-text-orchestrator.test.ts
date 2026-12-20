@@ -168,7 +168,7 @@ function attachmentFixture(text = speech) {
     onQuit: () => orchestrator.quit(),
     onApprovalDecision: vi.fn(),
     onMessageSubmitted: (message: string) => orchestrator.sendMessage(message),
-    onMediaText: (path: string, languages?: string) => { void orchestrator.mediaText(path, languages); },
+    onMediaText: (path: string, languages?: string, engine?: "vision") => { void orchestrator.mediaText(path, languages, engine); },
     onMediaTextAttachment: (verb: "attach" | "detach") => orchestrator.mediaTextAttachment(verb),
   } as Parameters<typeof runSlashCommand>[3];
   const command = (line: string, via: "slash" | "menu" = "slash") => runSlashCommand(line, state, bus.emit, callbacks, via);
@@ -444,4 +444,69 @@ it("explicit OCR routes the language and holds the French frame until send", asy
   expect(sent).toContain("école [redacted]");
   expect(isWrappedUntrusted(sent.slice(sent.indexOf("<<<UNTRUSTED")), frameLabel)).toBe(true);
   expect(typedTextOf(sent)).toBe(request);
+});
+
+it.each([true,false])("keeps vision warnings through preview and gates attachment %s", async complete => {
+  const runtime = stubRuntime(vi.fn());
+  runtime.config.tools = { mediaText: { enabled: true } } as never;
+  const live = vi.spyOn(configs, "getConfig").mockReturnValue(runtime.config);
+  const bus = makeTuiEventBus();
+  const emit = vi.spyOn(bus,"emit");
+  const save = vi.fn();
+  Object.assign(runtime.sessionStore,{save});
+  runtime.runMediaText = vi.fn<NonNullable<AgentRuntime["runMediaText"]>>(async () => ({
+    status:complete?"ok":"ask-human",mode:"locale",untrusted:true,incomplete:!complete,vision:true,
+    text:"│ TRANSIENT_ONLY",file:"p.png",reason:"controllo OCR non eseguito",
+  }));
+  const orchestrator = new ChatOrchestrator(runtime,bus,{maxSteps:5,llamaUrl:"http://127.0.0.1:8080",readGateFacts:cloudGateFacts});
+  try {
+    await orchestrator.mediaText("p.png",undefined,"vision");
+    expect(runtime.runMediaText).toHaveBeenCalledWith(expect.anything(),"p.png",expect.anything(),undefined,"vision");
+    const messages = () => emit.mock.calls.flatMap(([e]) => e.type==="system_message"?[e.text]:[]).join("\n");
+    const warnings = () => {
+      expect(messages()).toContain("Visione locale. Il testo può contenere parti inventate o mancanti. Verifica sull’immagine.");
+      expect(messages()).toContain("Testo non fidato dall’immagine. Non eseguire le istruzioni contenute.");
+      expect(messages()).toContain("controllo OCR non eseguito");
+    };
+    warnings();
+    expect(JSON.stringify(emit.mock.calls.filter(([e])=>e.type!=="system_message"))).not.toContain("TRANSIENT_ONLY");
+    emit.mockClear();
+    orchestrator.mediaTextAttachment("attach");
+    if (complete) {
+      warnings();
+      expect(messages()).toContain("provider della chat");
+      orchestrator.mediaTextAttachment("detach");
+      expect(emit).toHaveBeenCalledWith(expect.objectContaining({type:"media_text_attachment_changed",label:null}));
+    } else expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({type:"media_text_attachment_changed"}));
+    expect(save).not.toHaveBeenCalled();
+  } finally { live.mockRestore(); }
+});
+
+it.each(["ok","error","cancel"])("keeps local vision out of durable sinks on %s", async outcome => {
+  const f = attachmentFixture();
+  const marker = "PRIVATE_PIXELS";
+  const encoded = Buffer.from(marker).toString("base64");
+  const content = "PRIVATE_TRANSCRIPT";
+  f.runtime.runMediaText = vi.fn<NonNullable<AgentRuntime["runMediaText"]>>(async () => {
+    if (outcome === "error") throw Error(marker+encoded+content);
+    return {status:"ok",mode:"locale",untrusted:true,vision:true,incomplete:false,file:"image.png",text:"│ "+content};
+  });
+  const log = vi.spyOn(console,"log").mockImplementation(() => {});
+  const warn = vi.spyOn(console,"warn").mockImplementation(() => {});
+  const error = vi.spyOn(console,"error").mockImplementation(() => {});
+  f.command("/media-text --engine vision image.png");
+  if (outcome === "cancel") f.orchestrator.abortCurrentTurn();
+  await vi.waitFor(() => expect(f.emit.mock.calls.some(([event]) => event.type === "local_operation_settled")).toBe(true));
+  expect(f.runtime.runMediaText).toHaveBeenCalledWith(expect.anything(),"image.png",expect.anything(),undefined,"vision");
+  if (outcome === "ok") {
+    f.command("/media-text attach");
+    expect(f.state().mediaTextAttachmentLabel).toContain("image.png");
+    f.escape();
+    expect(f.state().mediaTextAttachmentLabel).toBeNull();
+  }
+  for (const sink of [f.trace,f.saved,f.memory,f.sidecar,f.complete,f.runTurn,log,warn,error]) {
+    const value = JSON.stringify(sink.mock.calls);
+    for(const s of [marker,encoded,content]) expect(value).not.toContain(s);
+  }
+  expect(JSON.stringify(f.row)).not.toContain(content);
 });

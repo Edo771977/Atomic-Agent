@@ -100,7 +100,8 @@ export function violation(edge) {
   if (['src/config/config-values.ts', 'src/config/mcp-server-config.ts'].includes(source) && ['src/config/config-schema.ts', 'src/config/index.ts'].includes(target)) return 'config value/MCP owner depends on composition';
   if (source === 'src/config/config-values.ts' && target === 'src/config/mcp-server-config.ts') return 'config values depends on MCP configuration';
   const isolatedVision = 'src/tools/os/media-text/vision/';
-  if (target.startsWith(isolatedVision) && !source.startsWith(isolatedVision)) return 'production depends on disconnected local vision backend';
+  if (target.startsWith(isolatedVision) && !source.startsWith(isolatedVision) &&
+      !(source === 'src/tools/os/media-text/vision-command.ts' && target === isolatedVision + 'transcribe.ts')) return 'unauthorized caller of local vision backend';
   if (source === 'src/tools/os/fs/fs-hash-contract.ts' && target.startsWith('src/')) return 'hash contract depends on another source owner';
   if (['src/tools/os/fs/fs-locate-project-test-helpers.ts', 'src/local-llm/catalog/gguf-metadata.fixtures.ts', 'src/privacy/auxiliary-isolation-test-helpers.ts', 'src/privacy/auxiliary-caller-test-helpers.ts'].includes(target)) return 'production depends on a test helper';
   if (domains.has(area) && (target.startsWith('src/tui/') || target.startsWith('src/channels/'))) return 'domain depends on an interface';

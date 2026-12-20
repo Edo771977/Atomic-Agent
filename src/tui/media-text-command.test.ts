@@ -99,3 +99,15 @@ it.each(["\t", "   ", " \t "])("OCR separators %j", sep => {
   expect(dispatchSlashCommand('/media-text --lang' + sep + 'fra' + sep + '"sub/été ici.png"'))
     .toMatchObject({ mediaTextPath: "sub/été ici.png", mediaTextLanguages: "fra" });
 });
+
+it("selects vision only on explicit request", () => {
+  enable(true);
+  const run = (args:string) => dispatchSlashCommand("/media-text "+args);
+  expect(run("photo.png")).not.toHaveProperty("mediaTextEngine");
+  expect(run("--engine ocr photo.png")).toEqual(run("photo.png"));
+  expect(run('--engine vision "sub/photo 1.jpg"')).toMatchObject({mediaTextPath:"sub/photo 1.jpg",mediaTextEngine:"vision"});
+  expect(run("--engine vision --lang eng a.png").systemMessage).toContain("--lang");
+  for (const arg of ["--engine vision x.wav","--engine unknown a.png","--lang eng --engine vision a.png","--engine vision --lang ita x.jpg"]) {
+    expect(run(arg)).not.toHaveProperty("mediaTextPath");
+  }
+});

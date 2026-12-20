@@ -5,14 +5,50 @@ Owner: src/tools/os/media-text/
 
 PDF: non ancora collegato.
 
-Visione locale: backend con processo dedicato, non collegato.
+Visione locale disponibile solo su richiesta esplicita.
 
 [media-text.ts](media-text.ts) is the existing opt-in extraction helper for photos
 and audio, with its original defaults and behavior. It has no new caller.
 [media-text-consumer.ts](media-text-consumer.ts) is the host function for
 one human-selected project-relative audio file or static PNG/JPEG. Its [runtime caller](../../../runtime/media-text-consumer.ts)
 serves the opt-in terminal command.
-The image branch never calls the vision helper or a provider.
+Il percorso OCR predefinito resta separato dalla visione.
+
+## Visione locale su richiesta
+
+Con `tools.mediaText.enabled` attivo, `/media-text foto.png` e
+`/media-text --engine ocr foto.png` usano Tesseract. Solo
+`/media-text --engine vision "sub/foto 1.jpg"` apre un processo locale
+dedicato su questo computer. Nessun passaggio automatico tra motori.
+La visione rifiuta audio e `--lang`.
+
+Aggiungere facoltativamente a `tools.mediaText` il campo `vision` con
+`modelPath` e `mmprojPath`, entrambi percorsi assoluti locali. È ammessa
+solo la coppia 4 B Q4_K_M e mmproj Q8_0 del [piano](../../../../docs/plans/local-vision-2026-12-19.md).
+Installare manualmente server e librerie in `vision/b13494` sotto la cartella
+dei modelli locali. Servono GPU CUDA, circa 7,3 GiB di VRAM e profilo locale
+gestito compatibile. Su Linux serve `/usr/bin/setpriv`, su Windows x64 Node
+con FFI. Il comando usa il decodificatore facoltativo `@napi-rs/canvas` già
+presente tramite pdfjs-dist. Non installa nulla e lascia attiva la chat.
+
+La conferma monouso precede la lettura. Una sola immagine statica PNG o JPEG
+senza dati in coda, 8 MiB totali, 12 MP e 8192 pixel per lato. Prima del
+consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
+ridimensionamento compare sempre. Il server riceve un PNG dei soli pixel,
+lato lungo entro 1600 px, senza ingrandimento. I 60 s dal consenso includono
+avvio, ricodifica, trascrizione, chiusura e controllo OCR. Tesseract riceve
+la stessa lettura originale in memoria, con ita e/o eng, entro 30 s.
+
+La vista e l’anteprima avvertono che il testo può essere inventato o
+incompleto e che le istruzioni nell’immagine non sono fidate. Verificare
+l’ordine delle colonne e le cifre, anche quando il confronto delle sequenze
+decimali non segnala differenze. L’avviso non corregge la trascrizione.
+Senza OCR la vista indica `controllo OCR non eseguito`. Risposta vuota,
+marcatore, troncamento o meno di tre parole con OCR vuoto richiedono
+riesame. Riprovare, ritagliare o selezionare esplicitamente OCR.
+Solo testo completo e mascherato, entro 16 KiB UTF-8 inclusa la cornice,
+è allegabile con `/media-text attach`. `/media-text detach` o Esc lo
+rimuovono. Un successivo invio esplicito può raggiungere il provider della chat.
 
 ## One audio language
 

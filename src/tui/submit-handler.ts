@@ -536,7 +536,8 @@ export function runSlashCommand(
   if (result.goalCommand) callbacks.onGoalCommand?.(result.goalCommand);
   if (result.scenarioCommand !== undefined) callbacks.onScenarioCommand?.(result.scenarioCommand);
   if (result.mediaTextPath !== undefined) {
-    if (result.mediaTextLanguages === undefined) callbacks.onMediaText?.(result.mediaTextPath);
+    if (result.mediaTextEngine === "vision") callbacks.onMediaText?.(result.mediaTextPath, undefined, "vision");
+    else if (result.mediaTextLanguages === undefined) callbacks.onMediaText?.(result.mediaTextPath);
     else callbacks.onMediaText?.(result.mediaTextPath, result.mediaTextLanguages);
   }
   if (result.mediaTextAttachment !== undefined) callbacks.onMediaTextAttachment?.(result.mediaTextAttachment);

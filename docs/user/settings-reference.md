@@ -186,6 +186,8 @@ In the TUI, `/settings <words>` searches the same list. The desktop app shows it
 | `tools.lsp.enabled` | `boolean` | `false` | Enables the model-callable read-only `os.code.lsp` tool with explicit server consent and isolated lifecycle, and after-edit diagnostics from language servers (ATO-503): after `os.fs.write` / `edit` / `patch` change a TypeScript, JavaScript or Python file inside a git repository, the result lists the compiler and type errors the change added. |
 | `tools.apps.enabled` | `boolean` | `false` | Register local app tools and the Linux isolated raster preview route. Off by default; restart to rebuild the catalog. Enabling grants neither read scope nor execution approval. |
 | `tools.mediaText.enabled` | `boolean` | `false` | Human-only text extraction from local audio and images in the terminal. Disabled by default; restart after changing. |
+| `tools.mediaText.vision.modelPath` | `string` | `unset` | Absolute path to the verified local vision weights for explicit /media-text requests. |
+| `tools.mediaText.vision.mmprojPath` | `string` | `unset` | Absolute path to the matching local vision projector for explicit /media-text requests. |
 
 ## browser
 
