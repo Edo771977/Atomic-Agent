@@ -1,3 +1,4 @@
+import { loadVisionCodec } from "./vision-codec.js";
 import { extname, isAbsolute, relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { ToolContext } from "../../tool-registry.js";
@@ -36,7 +37,7 @@ export async function visionPixels(bytes: Buffer, ext: string) {
   if (typeof shape === "string" || shape.end !== bytes.length || bytes.length > 8388608 ||
       shape.width * shape.height > 12_000_000) throw Error("image");
   // Optional native codec already locked by pdfjs-dist. Never pass a URL or filename.
-  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { createCanvas, loadImage } = await loadVisionCodec();
   const image = await loadImage(bytes);
   if (!(image.width === shape.width && image.height === shape.height) &&
       !(image.width === shape.height && image.height === shape.width)) throw Error("dimensions");

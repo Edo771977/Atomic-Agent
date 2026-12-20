@@ -977,6 +977,8 @@ describe("OCR simulated", () => {
   });
 });
 
+const codec = vi.hoisted(() => vi.fn());
+vi.mock("./vision-codec.js", () => ({ loadVisionCodec: codec }));
 const localOpen = vi.hoisted(() => vi.fn());
 vi.mock("./vision/transcribe.js", () => ({openLocalVision:localOpen}));
 describe("explicit vision, simulated host", () => {
@@ -985,13 +987,26 @@ describe("explicit vision, simulated host", () => {
   const vision = {modelPath:resolve("D:/models/m.gguf"),mmprojPath:resolve("E:/MODEL~1/p.gguf")};
   const command = (name=path) => consumeMediaText(name,ctx,deps,undefined,"vision");
   beforeEach(async () => {
-    const {createCanvas} = await import("@napi-rs/canvas");
-    put(join(root,path),Buffer.from(createCanvas(16,12).toBuffer("image/png")));
+    codec.mockResolvedValue({
+      loadImage: async () => ({width:16,height:12}),
+      createCanvas: () => ({getContext: () => ({fillRect:vi.fn(),drawImage:vi.fn()}),encode:async () => png(16,12)}),
+    });
+    put(join(root,path),png(16,12));
     deps.vision = vision;
     deps.resolveTesseract = () => resolve("D:/bin/tesseract.exe");
     localOpen.mockResolvedValue({ok:true,transcribe,close});
     transcribe.mockResolvedValue({ok:true,text:"Ordine 001 2 2 "+sentinel});
     fake.run.mockImplementation(async (_cmd,args) => ({code:0,stdout:args[0]==="--list-langs"?"eng":"001 2 2 "+sentinel}));
+  });
+  it("asks the person and closes when the optional codec is missing", async () => {
+    codec.mockRejectedValueOnce(Error(sentinel));
+    const result = await command();
+    expect(result.status).toBe("ask-human");
+    expect(result.reason).toContain("decodificatore");
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(fake.run).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
   });
   it("does not read or spawn without configuration",async () => {
     delete deps.vision;
