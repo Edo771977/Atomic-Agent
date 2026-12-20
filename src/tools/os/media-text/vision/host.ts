@@ -76,20 +76,53 @@ export function privateGroup(gid: bigint, primary: number, user: string, groups:
 
 async function verifyPrivateGroup(gid: bigint) {
   try {
-    return privateGroup(gid, process.getgid!(), userInfo().username,
-      await readFile("/etc/group", "utf8"), await readFile("/etc/passwd", "utf8"));
+    const groups = await readFile("/etc/group", "utf8");
+    const passwd = await readFile("/etc/passwd", "utf8");
+    const user = userInfo().username;
+    if (!groups.split("\n").some(row => row.split(":")[2] === String(gid)) ||
+        !passwd.split("\n").some(row => row.startsWith(user + ":"))) return undefined;
+    return privateGroup(gid, process.getgid!(), user, groups, passwd);
+  } catch { return undefined; }
+}
+
+// On Linux the group bits can represent an ACL mask. Never infer absence
+// from a failed lookup, an unsupported ABI or a truncated attribute list.
+function noAcl(path: string) {
+  try {
+    if (process.platform !== "linux" || process.arch !== "x64") return false;
+    type Ffi = { dlopen(path: string, specs: object): {
+      functions: { listxattr(path: Buffer, names: Buffer, size: bigint): bigint };
+    } };
+    const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi;
+    const { listxattr } = ffi.dlopen("/lib/x86_64-linux-gnu/libc.so.6", {
+      listxattr: { arguments: ["buffer", "buffer", "uint64"], return: "int64" },
+    }).functions;
+    const names = Buffer.alloc(65536);
+    const size = listxattr(Buffer.from(path + "\0"), names, BigInt(names.length));
+    return size >= 0n && size <= BigInt(names.length) &&
+      !names.toString("latin1", 0, Number(size)).split("\0").some(name =>
+        name === "system.posix_acl_access" || name === "system.posix_acl_default");
   } catch { return false; }
 }
 
+type Permissions = {uid: bigint; gid: bigint; mode: bigint};
+
+export async function checkPermissions(path: string, s: Permissions, uid: number,
+  verify = verifyPrivateGroup, clear = noAcl) {
+  if (s.uid !== 0n && s.uid !== BigInt(uid)) throw new Refusal("identity", identityDetails.owner);
+  if (s.mode & 0o002n) throw new Refusal("identity", identityDetails.writable);
+  if (!(s.mode & 0o020n)) return;
+  if (!clear(path)) throw new Refusal("identity", identityDetails.acl);
+  const privateOwner = s.uid !== 0n && await verify(s.gid);
+  if (privateOwner === undefined) throw new Refusal("identity", identityDetails.group);
+  if (!privateOwner) throw new Refusal("identity", identityDetails.writable);
+}
+
 export async function checkParents(dir: string, uid: number,
-  inspect: (path: string) => Promise<{uid: bigint; gid: bigint; mode: bigint}>,
-  verify = verifyPrivateGroup) {
+  inspect: (path: string) => Promise<Permissions>, verify = verifyPrivateGroup, clear = noAcl) {
   for (let path = dir; ; path = dirname(path)) {
     const s = await inspect(path);
-    if (s.uid !== 0n && s.uid !== BigInt(uid)) throw new Refusal("identity", identityDetails.owner);
-    if ((s.mode & 0o002n) || ((s.mode & 0o020n) && (s.uid === 0n || !await verify(s.gid)))) {
-      throw new Refusal("identity", identityDetails.writable);
-    }
+    await checkPermissions(path, s, uid, verify, clear);
     if (s.uid === 0n) return;
     if (dirname(path) === path) throw new Refusal("identity", identityDetails.owner);
   }
@@ -135,6 +168,8 @@ export async function prepare(modelPath: string, mmprojPath: string, dir: string
         if (!Object.hasOwn(manifest, target) || !s.ino) throw invalidFile(name);
       } else if (!s.isFile() || !s.ino) {
         throw name ? invalidFile(name) : new Refusal("identity");
+      } else if (!win) {
+        await checkPermissions(path, s, process.getuid!());
       }
       return [s.dev, s.ino, s.ctimeNs, s.mtimeNs, s.size].join("/");
     }));

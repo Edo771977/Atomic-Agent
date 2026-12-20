@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { checkDirectory, checkLibraries, checkParents, privateGroup, installedFiles, checkAlias, requireSetpriv, lockFiles } from "./host.js";
+import { checkPermissions, checkDirectory, checkLibraries, checkParents, privateGroup, installedFiles, checkAlias, requireSetpriv, lockFiles } from "./host.js";
 
 it("hashes every installed library and rejects changed bytes", async () => {
   const hash = vi.fn(async () => "bad");
@@ -29,7 +29,7 @@ it.each([
   ["/home/u/llm", {...user, uid: 13n}, foreign],
   ["/mnt/c", {...user, mode: 0o777n}, writable],
 ] as const)("rejects an unsafe ancestor of %s without disclosing paths", async (dir, ancestor, detail) => {
-  await expect(checkParents(dir, 42, async p => p === dir ? user : ancestor, async () => true))
+  await expect(checkParents(dir, 42, async p => p === dir ? user : ancestor, async () => true, () => true))
     .rejects.toMatchObject({reason:"identity", detail});
 });
 it.each([
@@ -38,7 +38,7 @@ it.each([
 ])("verifies private membership in %s", async (groups, ok) => {
   const verify = async () => privateGroup(17n, 17, "u", String(groups), "u:x:42:17::/home/u:/bin/sh");
   expect(await verify()).toBe(ok);
-  const check = checkParents("/home/u", 42, async p => p === "/home" ? root : {...user, mode: 0o775n}, verify);
+  const check = checkParents("/home/u", 42, async p => p === "/home" ? root : {...user, mode: 0o775n}, verify, () => true);
   if (ok) await expect(check).resolves.toBeUndefined();
   else await expect(check).rejects.toMatchObject({reason:"identity", detail:writable});
 });
@@ -66,4 +66,24 @@ it("holds weights and projector through ready or stop", async () => {
   expect(release).not.toHaveBeenCalled();
   unlock();
   expect(release).toHaveBeenCalledTimes(3);
+});
+
+it("rejects ACLs even on a private directory", async () => {
+  const inspect = async (path: string) => path === "/home" ? root : {...user, mode:0o775n};
+  await expect(checkParents("/home/u", 42, inspect, async () => true, () => false))
+    .rejects.toMatchObject({detail:"cartella non protetta"});
+});
+it("explains unverifiable group membership", async () => {
+  await expect(checkParents("/home/u", 42, async () => ({...user, mode:0o775n}), async () => undefined, () => true))
+    .rejects.toMatchObject({detail:"permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello"});
+});
+it("checks file ownership, group membership and ACLs", async () => {
+  const file = (mode: bigint, uid = user.uid, group = true, clear = true) =>
+    checkPermissions("/home/u/my model", {...user, uid, mode}, 42, async () => group, () => clear);
+  await expect(file(0o666n)).rejects.toMatchObject({detail:writable});
+  await expect(file(0o664n)).resolves.toBeUndefined();
+  await expect(file(0o644n, 0n)).resolves.toBeUndefined();
+  await expect(file(0o644n, 13n)).rejects.toMatchObject({detail:foreign});
+  await expect(file(0o664n, 42n, false)).rejects.toMatchObject({detail:writable});
+  await expect(file(0o664n, 42n, true, false)).rejects.toMatchObject({detail:"cartella non protetta"});
 });

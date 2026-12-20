@@ -232,6 +232,10 @@ fixture('only the media consumer may import the vision command', {
   'src/tools/os/media-text/vision-command.ts': 'export const x = 1;',
   'src/runtime/other.ts': 'import "../tools/os/media-text/vision-command.js";',
 }, rejects(/local vision command/));
+fixture('runtime cannot dynamically import the vision command', {
+  'src/tools/os/media-text/vision-command.ts': 'export const x = 1;',
+  'src/runtime/other.ts': 'import("../tools/os/media-text/vision-command.js");',
+}, rejects(/local vision command/));
 fixture('consumer may open the vision command', {
   'src/tools/os/media-text/vision-command.ts': 'export const x = 1;',
   'src/tools/os/media-text/media-text-consumer.ts': 'import("./vision-command.js");',
