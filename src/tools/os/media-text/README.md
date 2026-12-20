@@ -277,3 +277,16 @@ Use an isolated host with no network and an explicitly installed model.
 
 These tests never install packages or models. They check fetch calls and
 child termination. Network namespace and syscall checks are external.
+
+## Verifica GPU facoltativa
+
+Con stato di prova isolato impostare `ATOMIC_AGENT_STATE_DIR`, `V_DATA`
+(cartella dei modelli locali), `V_MODELS` (coppia di file) e `V_CORPUS`
+(corpus verificato della notte 48). Solo con `ATOMIC_AGENT_VISION_E2E=1`,
+`node --import tsx scripts/vision-probe/command-smoke.mts` esegue cinque
+giri dal comando. La variante `limits` richiede una chat di prova già attiva
+che occupi la memoria della GPU. Controllare separatamente il PID e la
+risposta della chat. Su una sola GPU con NVML disponibile si rifiuta
+l’avvio se la memoria libera è inferiore alla dimensione della coppia.
+Questa soglia non garantisce spazio per l’inferenza. Senza misura univoca
+restano i controlli nativi di avvio.

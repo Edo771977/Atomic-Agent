@@ -1,3 +1,4 @@
+import { freeVideoBytes } from "./capacity.js";
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { getConfig } from "../../../../config/index.js";
@@ -96,6 +97,9 @@ export async function openLocalVision(input: Opening): Promise<VisionSession | R
     const files = await prepare(input.modelPath, input.mmprojPath, destination(), signal);
     if (files.weights !== WEIGHTS || files.projection !== PROJECTOR) throw new Refusal("identity");
     if (files.binaryHash !== files.expected) throw new Refusal("unavailable");
+    // The pinned pair alone occupies this many bytes, before working memory.
+    const free = freeVideoBytes();
+    if (free !== undefined && free < 2_497_281_664n + 453_974_304n) throw new Refusal("limits", "memoria video insufficiente");
     const key = randomBytes(32).toString("hex");
     const port = await choosePort();
     const target = { host: "127.0.0.1", port };

@@ -7,6 +7,8 @@ import { makeProviderPolicy, runWithProviderPolicy } from "../../../../llm/provi
 import { openLocalVision } from "./transcribe.js";
 import { buildVisionDescribeTool } from "../../../vision/describe.js";
 
+const capacity = vi.hoisted(() => vi.fn<() => bigint | undefined>());
+vi.mock("./capacity.js", () => ({ freeVideoBytes: capacity }));
 const pixels = Buffer.from("PIXEL_SENTINEL");
 const encoded = pixels.toString("base64");
 const text = "TEXT_SENTINEL";
@@ -129,6 +131,20 @@ async function run(signal = new AbortController().signal, deadline = Date.now() 
   try { return await session.transcribe({ pixels, deadline, signal }); }
   finally { await session.close(); }
 }
+
+it("refuses insufficient dedicated VRAM before spawn and leaves the chat alone", async () => {
+  capacity.mockReturnValueOnce(1932n * 1024n * 1024n);
+  const attempt = await open();
+  if (attempt.ok) await attempt.close();
+  expect(attempt).toEqual({ok:false,reason:"limits",detail:"memoria video insufficiente"});
+  expect(spawn).not.toHaveBeenCalled();
+  expect(chatStop).not.toHaveBeenCalled();
+});
+it("accepts a card with space for the qualified profile", async () => {
+  capacity.mockReturnValueOnce(8n * 1024n ** 3n);
+  expect(await run()).toEqual(success);
+});
+
 it("keeps a single child across images and awaits one shutdown", async () => {
   const session = await open();
   if (!session.ok) throw Error("expected session");
