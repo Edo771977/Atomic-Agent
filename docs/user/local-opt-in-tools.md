@@ -519,7 +519,10 @@ root. Devono appartenere a te o a root. Nessun altro deve poter scrivere.
 Per i tuoi file e le tue cartelle puoi usare `chmod go-w "percorso"`.
 La scrittura del gruppo è ammessa solo per il tuo gruppo primario privato
 omonimo, verificabile localmente, senza liste di accesso aggiuntive (ACL).
-Contano anche quelle predefinite. Se usi un account aziendale o un disco
+Contano anche quelle predefinite. Su Linux senza FFI, per esempio con
+Node 25.7, il controllo può usare `/usr/bin/getfacl` del pacchetto `acl`.
+Se manca, togli la scrittura di gruppo dai tuoi file e cartelle.
+Se usi un account aziendale o un disco
 che non mostra i permessi, scegli una cartella privata su Linux.
 Lascia invariati i permessi delle cartelle di sistema.
 
@@ -566,15 +569,37 @@ Tesseract e i dati per italiano o inglese.
 
 Usa `/media-text attach` per vedere l’anteprima e allegare il testo
 completo al prossimo messaggio. Con `/media-text detach` o Esc nel campo
-vuoto e inattivo lo rimuovi. L’estrazione da sola non salva la trascrizione
-nella cronologia e non invia pixel al fornitore della chat. **Quando invii
-il messaggio, il testo allegato entra nella cronologia e raggiunge il
-fornitore della chat**, anche se è remoto. Il file originale resta sul disco.
-Se hai attivato le tracce di diagnosi, dopo l’invio possono conservare
-anche il testo dell’allegato nel messaggio e nella richiesta al modello.
-Prima di condividere le tracce controlla che non contengano dati privati.
-La cancellazione fisica delle copie in memoria, nei file di scambio o nelle
-diagnostiche del sistema operativo non è garantita.
+vuoto e inattivo lo rimuovi. Prima dell’invio la visione non conserva copie
+del testo, dei pixel, della codifica base64, delle istruzioni per la
+trascrizione, della chiave temporanea o dei percorsi. L’originale e i
+percorsi che hai scritto nella configurazione restano sul disco.
+
+### Dopo l'invio
+
+**Il testo che alleghi e invii diventa un normale messaggio di chat.**
+Entra nella cronologia della sessione e raggiunge il provider della chat,
+anche se remoto. Il provider riceve il testo allegato, senza i pixel.
+Se le tracce sono attive, registrano anche il testo del messaggio
+(`turn_started.userMessage`) e la richiesta al modello (`prompt_captured`).
+Controllale prima di condividerle.
+
+Per disattivare le tracce locali prima di inviare, imposta
+[`tracing.trace.enabled`](settings-reference.md) su `false` in `config.json`
+e riavvia l’agente. L’impostazione riguarda le nuove registrazioni.
+Se usi anche [OpenTelemetry](../../src/tracing/README.md#opentelemetry-export),
+disattiva separatamente l’esportazione con `tracing.otel.enabled` su `false`.
+
+Per cancellare la sessione, attendi la fine del turno. Selezionala nella
+barra laterale delle sessioni, premi `x` o Canc e conferma con `y`.
+La cancellazione locale non ritira il messaggio dal provider.
+
+### Limiti delle verifiche
+
+**Non eseguiti** i riavvii delle macchine. Linux condivide l’host con Windows
+e un riavvio interromperebbe anche le applicazioni aperte. **Non eseguita**
+la verifica di swap e paging. Il contenitore non accede allo swap dell’host
+e il file di paging di Windows non era leggibile con i permessi disponibili.
+Non è garantita la cancellazione fisica dei dati in memoria.
 
 ### Se la visione si ferma
 
@@ -593,5 +618,5 @@ diagnostiche del sistema operativo non è garantita.
 | Consenso non ottenuto, scaduto o richiesta annullata | Se vuoi ancora procedere, avvia una nuova richiesta e conferma. |
 | Visione occupata o memoria video insufficiente | Attendi la fine dell’altro comando o libera memoria video chiudendo altre applicazioni. |
 | Tempo di 60 s esaurito, lettura o risposta non verificabile | Controlla che il file sia rimasto invariato. Riprova con un ritaglio o con `--engine ocr`. |
-| Risposta vuota, marcatore di testo assente o meno di tre parole con OCR vuoto | Verifica che il testo sia leggibile. Ritaglia la zona interessata. |
+| Risposta vuota, marcatore di testo assente o meno di tre parole con OCR vuoto | Una foto breve può richiedere un riesame anche se è leggibile. Riprova, ritaglia il testo o usa `/media-text --engine ocr "foto/cartello 1.jpg"`. |
 | Risposta troncata o limite superato | Dividi la pagina in parti. Il testo incompleto non si può allegare. |

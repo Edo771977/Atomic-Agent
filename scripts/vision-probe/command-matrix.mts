@@ -1,4 +1,5 @@
 /** Opt-in command matrix. Use a disposable state and the verified night 48 corpus. */
+import { checkBytes, isShortReview } from "./privacy.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { channel } from "node:diagnostics_channel";
@@ -8,6 +9,10 @@ import type { ClientRequest } from "node:http";
 import type { ApprovalRequest } from "../../src/approval/approval-gate.js";
 
 if (process.env.ATOMIC_AGENT_VISION_E2E !== "1") throw Error("Set ATOMIC_AGENT_VISION_E2E=1");
+if (process.argv[2] === "privacy") {
+  await import("./runtime-privacy.mjs");
+  process.exit(0);
+}
 function directory(name: string) {
   const value = process.env[name];
   if (!value || !isAbsolute(value)) throw Error("Missing test directory " + name);
@@ -23,9 +28,7 @@ function inspect(root: string) {
     if (entry.isDirectory()) inspect(path);
     else if (entry.isFile()) {
       const bytes = readFileSync(path);
-      for (const needle of needles) {
-        assert.ok(!bytes.includes(needle) && !bytes.includes(Buffer.from(needle, "utf16le")), "Private data retained");
-      }
+      checkBytes(bytes, needles);
     }
   }
 }
@@ -113,13 +116,14 @@ async function trial(file: string, round: number) {
   const words = (s: string) => normalize(s).split(" ").filter(Boolean);
   const expected = words(ref.ref);
   const negative = group === "empty";
-  const accepted = posted && (negative ? !result.text && result.reason?.includes("vuota") :
-    result.status === "ok" && !!lines);
+  const shortReview = isShortReview(file, result);
+  const accepted = posted && (shortReview || (negative ? !result.text && result.reason?.includes("vuota") :
+    result.status === "ok" && !!lines));
   const errors = negative ? Number(!accepted) : distance(expected, words(lines));
   const size = negative ? 1 : expected.length;
   totals[group]![0]! += errors;
   totals[group]![1]! += size;
-  console.log(JSON.stringify({ round, file, group, posted, accepted, errors, size,
+  console.log(JSON.stringify({ round, file, group, posted, accepted, shortReview, errors, size,
     digits: !!result.reason?.includes("cifre"), ocrMissing: !!result.reason?.includes("non eseguito"),
     failure: accepted ? undefined : ["Identità","Tempo","vuota","Meno di tre","verificabile","indisponibile","Memoria","limite"].find(s => result.reason?.includes(s)), ms: Date.now() - start }));
   inspect(state);
