@@ -211,13 +211,14 @@ PR. 659 diagnostiche note, zero nuove. **Eseguito** il controllo
 Rami `n52-host`, `n52-command` e `n53-report` con base main. Nessun ramo di
 prova. Nessuna PR unita.
 
-**Eseguita** la lettura GitHub alle 13:54:57 di Roma il 20 dicembre 2026.
+**Eseguita** la lettura GitHub alle 13:56:23 di Roma il 20 dicembre 2026.
 Attesa comprende coda ed esecuzione. La fotografia riguarda i commit indicati.
 
 | Ordine | PR e livello | CI |
 |---|---|---|
 | 1 | [#647](https://github.com/Edo771977/Atomic-Agent/pull/647) [sicurezza] `d0def58eb9` | 1 SKIPPED, 10 SUCCESS, 11 attesa  |
 | 2 | [#648](https://github.com/Edo771977/Atomic-Agent/pull/648) [sicurezza] `04890cd949` | 1 SKIPPED, 12 SUCCESS, 11 attesa  |
+| 3 | [#650](https://github.com/Edo771977/Atomic-Agent/pull/650) [doc/test] `d00dd708fd` | 16 attesa  |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente `56ab053911` | 1 FAILURE, 14 SUCCESS [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
 
 **Non eseguite** la suite locale integrale, la matrice manuale della TUI e
