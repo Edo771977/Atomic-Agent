@@ -5,7 +5,7 @@ import type { ToolContext } from "../../tool-registry.js";
 import { frameUntrustedText } from "../../untrusted-tool-output.js";
 import { admitMediaFile, inspectTessdata, readMediaDescriptor, type MediaAdmission } from "./media-text-admission.js";
 import type { MediaTextConsumerDependencies, MediaTextConsumerResult } from "./media-text-consumer.js";
-import { inspectImage } from "./media-text-image.js";
+import { primaryImage, IMAGE_BYTES } from "./media-text-image.js";
 import { runMediaProcess } from "./media-text-process.js";
 import { openLocalVision } from "./vision/transcribe.js";
 
@@ -29,16 +29,35 @@ function refused(result: { reason: keyof typeof failures; detail?: string }) {
   if (result.reason === "limits" && result.detail === "memoria video insufficiente")
     return ask("Memoria video insufficiente. Libera spazio sulla GPU. La chat resta attiva.");
   if (result.reason === "unavailable" && result.detail === "Serve /usr/bin/setpriv (util-linux).") return ask(result.detail);
+  // The host can report only these fixed messages. Never echo arbitrary errors.
+  if (result.reason === "identity" && result.detail && [
+    "cartella non protetta: scrivibile da altri utenti (chmod go-w)",
+    "cartella di proprietà di un altro utente",
+    "file estranei nella cartella del binario",
+    "libreria diversa dall’elenco ammesso",
+  ].includes(result.detail)) return ask(result.detail + ".");
   return ask(failures[result.reason]);
 }
 
+type Codec = Awaited<ReturnType<typeof loadVisionCodec>>;
+function primary(bytes: Buffer, ext: string) {
+  if (bytes.length > IMAGE_BYTES) return "File troppo grande, massimo 10 MiB.";
+  const shape = primaryImage(bytes, ext);
+  if (!shape?.width || !shape.height) return "Immagine in formato non ammesso. Scegli PNG o JPEG statico.";
+  if (shape.end > 8 * 1024 * 1024) return "Immagine principale troppo grande, massimo 8 MiB.";
+  if (Math.max(shape.width, shape.height) > 8192) return "Lato massimo di 8192 pixel superato.";
+  if (shape.width * shape.height > 12 * 2 ** 20) return "Troppi megapixel, massimo 12 582 912 pixel.";
+  return { shape, input: bytes.subarray(0, shape.end) };
+}
+
 export async function visionPixels(bytes: Buffer, ext: string) {
-  const shape = inspectImage(bytes, ext);
-  if (typeof shape === "string" || shape.end !== bytes.length || bytes.length > 8388608 ||
-      shape.width * shape.height > 12_000_000) throw Error("image");
-  // Optional native codec already locked by pdfjs-dist. Never pass a URL or filename.
-  const { createCanvas, loadImage } = await loadVisionCodec();
-  const image = await loadImage(bytes);
+  const photo = primary(bytes, ext);
+  if (typeof photo === "string") throw Error(photo);
+  return recode(photo, await loadVisionCodec());
+}
+
+async function recode({shape, input}: Exclude<ReturnType<typeof primary>, string>, {loadImage, createCanvas}: Codec) {
+  const image = await loadImage(input);
   if (!(image.width === shape.width && image.height === shape.height) &&
       !(image.width === shape.height && image.height === shape.width)) throw Error("dimensions");
   const ratio = Math.min(1, 1600 / Math.max(image.width, image.height));
@@ -96,19 +115,19 @@ async function checkOcr(binary: string, bytes: Buffer, ctx: Context, deps: Media
   if (languages) return run(["stdin", "stdout", "-l", languages], bytes);
 }
 
-const digits = (s: string) => JSON.stringify(s.match(/\p{Nd}+/gu) ?? []);
+const digits = (s: string) => JSON.stringify((s.match(/\p{Nd}+/gu) ?? []).sort());
 
 export async function runVision(pin: MediaAdmission, ctx: Context, deps: MediaTextConsumerDependencies,
-  files: Files, binary: string | null | undefined, consent: (preview: string) => Promise<void>): Promise<MediaTextConsumerResult> {
+  files: Files, codec: Codec, binary: string | null | undefined, consent: (preview: string) => Promise<void>): Promise<MediaTextConsumerResult> {
   const file = relative(ctx.workingDir, pin.name);
   const ocr = binary && isAbsolute(binary) ? binary : undefined;
   await consent([
-    file, pin.info.size + " byte", "PNG o JPEG statico, 8 MiB, 12 MP, 8192 pixel per lato.",
+    file, pin.info.size + " byte", "PNG o JPEG statico, file entro 10 MiB, immagine principale entro 8 MiB e 12 582 912 pixel, 8192 pixel per lato. Dati in coda esclusi.",
     "Ricodifica senza metadati fino a 1600 px. Se ridotta, i caratteri piccoli possono perdersi, valuta un ritaglio manuale.",
     "Profilo 4 B Q4_K_M e mmproj Q8_0, processo locale dedicato su questo computer, 60 s dal consenso.",
     "Servono circa 7,3 GiB di VRAM. La chat non viene fermata.",
     "Nessun invio al provider della chat. Il testo resta nella vista transitoria e va allegato a mano.",
-    ...(ocr ? ["Tesseract controllerà anche l’originale in memoria, ita+eng o la sola lingua disponibile."] : []),
+    ...(ocr ? ["Tesseract controllerà anche l’immagine principale in memoria, ita+eng o la sola lingua disponibile."] : []),
   ].join("\n"));
   const deadline = Date.now() + 60_000;
   const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(60_000)]);
@@ -121,19 +140,22 @@ export async function runVision(pin: MediaAdmission, ctx: Context, deps: MediaTe
   try {
     await admitMediaFile(pin.name, active, deps, pin);
     check();
+    bytes = await readMediaDescriptor(pin, active, deps);
+    check();
+    const photo = primary(bytes, extname(pin.name).toLowerCase());
+    if (typeof photo === "string") return ask(photo);
+    try { pixels = await recode(photo, codec); }
+    catch { return ask("Immagine non leggibile, decodifica fallita."); }
+    await admitMediaFile(pin.name, active, deps, pin);
+    check();
     const session = await openLocalVision({ ...files, deadline, signal });
     if (!session.ok) return refused(session);
-    const read = async () => {
-      try {
-        check();
-        bytes = await readMediaDescriptor(pin, active, deps);
-        pixels = await visionPixels(bytes, extname(pin.name).toLowerCase());
-        await admitMediaFile(pin.name, active, deps, pin);
-        check();
-        return await session.transcribe({ pixels, deadline, signal });
-      } finally { await session.close(); }
-    };
-    const result = await read();
+    let result;
+    try {
+      await admitMediaFile(pin.name, active, deps, pin);
+      check();
+      result = await session.transcribe({ pixels, deadline, signal });
+    } finally { await session.close(); }
     check();
     if (!result.ok) return refused(result);
     if ("empty" in result || !clean(result.text).trim() || result.text.trim() === "<<NESSUN TESTO>>") return ask("Risposta vuota o marcatore di testo assente.");
@@ -144,7 +166,7 @@ export async function runVision(pin: MediaAdmission, ctx: Context, deps: MediaTe
     else {
       await admitMediaFile(pin.name, active, deps, pin);
       check();
-      const control = ocr ? await checkOcr(ocr, bytes!, active, deps, deadline) : undefined;
+      const control = ocr ? await checkOcr(ocr, photo.input, active, deps, deadline) : undefined;
       check();
       if (control === undefined) reason = "controllo OCR non eseguito";
       else if (!control && result.text.trim().split(/\s+/).length < 3) return ask("Meno di tre parole e controllo OCR vuoto.");
@@ -155,7 +177,7 @@ export async function runVision(pin: MediaAdmission, ctx: Context, deps: MediaTe
     return { status: output.incomplete ? "ask-human" : "ok", vision: true, mode: "locale", untrusted: true,
       file: safeFile, ...output, reason };
   } catch {
-    return ask("Immagine o elaborazione non verificabile. Controlla formato, dimensioni e disponibilità del decodificatore.");
+    return ask("Lettura o elaborazione non verificabile.");
   } finally {
     pixels?.fill(0);
     bytes?.fill(0);

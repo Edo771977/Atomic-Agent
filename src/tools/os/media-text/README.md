@@ -31,18 +31,24 @@ gestito compatibile. Su Linux serve `/usr/bin/setpriv`, su Windows x64 Node
 con FFI. Il comando usa il decodificatore facoltativo `@napi-rs/canvas` già
 presente tramite pdfjs-dist. Non installa nulla e lascia attiva la chat.
 
-La conferma monouso precede la lettura. Una sola immagine statica PNG o JPEG
-senza dati in coda, 8 MiB totali, 12 MP e 8192 pixel per lato. Prima del
-consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
+Prima della conferma si controlla la disponibilità del decodificatore senza
+leggere il contenuto. Solo dopo il consenso si legge una PNG o JPEG statica
+entro 10 MiB totali, con immagine principale entro 8 MiB, 12 582 912 pixel
+e 8192 pixel per lato. Le code MPF, gain map o Samsung restano fuori sia
+dalla decodifica sia dal controllo OCR. Skia decodifica i byte non fidati
+nel processo dell’agente tramite `@napi-rs/canvas`. Un difetto nativo potrebbe
+compromettere o terminare l’agente. L’OCR predefinito delega invece la
+decodifica al processo Tesseract. Si avvia il server di visione solo dopo
+la ricodifica riuscita. Prima del consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
 ridimensionamento compare sempre. Il server riceve un PNG dei soli pixel,
 lato lungo entro 1600 px, senza ingrandimento. I 60 s dal consenso includono
-avvio, ricodifica, trascrizione, chiusura e controllo OCR. Tesseract riceve
-la stessa lettura originale in memoria, con ita e/o eng, entro 30 s.
+ricodifica, avvio, trascrizione, chiusura e controllo OCR. Tesseract riceve
+solo la parte principale in memoria, con ita e/o eng, entro 30 s.
 
 La vista e l’anteprima avvertono che il testo può essere inventato o
 incompleto e che le istruzioni nell’immagine non sono fidate. Verificare
 l’ordine delle colonne e le cifre, anche quando il confronto delle sequenze
-decimali non segnala differenze. L’avviso non corregge la trascrizione.
+decimali ordinate non segnala differenze. Duplicati e zeri iniziali contano. L’avviso non corregge la trascrizione.
 Senza OCR la vista indica `controllo OCR non eseguito`. Risposta vuota,
 marcatore, troncamento o meno di tre parole con OCR vuoto richiedono
 riesame. Riprovare, ritagliare o selezionare esplicitamente OCR.

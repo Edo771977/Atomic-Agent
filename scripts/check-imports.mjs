@@ -99,6 +99,8 @@ export function violation(edge) {
   if (source === 'src/config/local-models/local-models-parser.ts' && target.startsWith('src/') && (!localModelParserOwners.has(target) || (edge.runtime && target === 'src/config/local-models/local-models-types.ts'))) return 'local models parser depends outside concrete configuration helpers';
   if (['src/config/config-values.ts', 'src/config/mcp-server-config.ts'].includes(source) && ['src/config/config-schema.ts', 'src/config/index.ts'].includes(target)) return 'config value/MCP owner depends on composition';
   if (source === 'src/config/config-values.ts' && target === 'src/config/mcp-server-config.ts') return 'config values depends on MCP configuration';
+  if (target === 'src/tools/os/media-text/vision-command.ts' &&
+      source !== 'src/tools/os/media-text/media-text-consumer.ts') return 'unauthorized caller of local vision command';
   const isolatedVision = 'src/tools/os/media-text/vision/';
   if (target.startsWith(isolatedVision) && !source.startsWith(isolatedVision) &&
       !(source === 'src/tools/os/media-text/vision-command.ts' && target === isolatedVision + 'transcribe.ts')) return 'unauthorized caller of local vision backend';

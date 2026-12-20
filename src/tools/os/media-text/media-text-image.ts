@@ -10,9 +10,13 @@ type Dimensions = { width: number; height: number };
 type PrimaryImage = Dimensions & { end: number };
 const signature = Buffer.from("89504e470d0a1a0a", "hex");
 
+export function primaryImage(bytes: Buffer, ext: string): PrimaryImage | undefined {
+  return ext === ".png" ? pngSize(bytes) : ext === ".jpg" || ext === ".jpeg" ? jpegSize(bytes) : undefined;
+}
+
 /** Walk container boundaries, without inflating pixel data or trusting a suffix. */
 export function inspectImage(bytes: Buffer, ext: string): PrimaryImage | string {
-  const size = ext === ".png" ? pngSize(bytes) : jpegSize(bytes);
+  const size = primaryImage(bytes, ext);
   if (!size || !size.width || !size.height) return unsupportedImage;
   if (size.width > 8192 || size.height > 8192 || size.width * size.height > 20_000_000) return smallerImage;
   return size;

@@ -132,6 +132,11 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
     const kind = mediaKindForPath(path);
     if (!image && kind !== "audio") return ask("Formato non ancora supportato. Scegli un file audio supportato o un’immagine PNG o JPEG statica.");
     // Metadata only. Even the read guard can prompt, so check availability first.
+    const codec = engine === "vision" ? await import("./vision-codec.js")
+      .then(module => module.loadVisionCodec()).catch(() => undefined) : undefined;
+    if (engine === "vision" && (!codec || typeof codec.loadImage !== "function" || typeof codec.createCanvas !== "function")) {
+      return ask("decodificatore immagini non disponibile. Installa il componente o scegli --engine ocr.");
+    }
     const binary = image ? deps.resolveTesseract?.() : undefined;
     if (!engine && image && (!binary || !isAbsolute(binary))) return ask(installOcr);
     // On 99-language models the token for yue is the translation token.
@@ -147,11 +152,11 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
       phase = "ammissione";
     }
     const name = resolve(ctx.workingDir, path);
-    const pin = await admitMediaFile(name, ctx, deps, undefined, engine === "vision" ? 8 * 1024 * 1024 : image ? IMAGE_BYTES : undefined);
+    const pin = await admitMediaFile(name, ctx, deps, undefined, image ? IMAGE_BYTES : undefined);
     if (engine === "vision" && deps.vision) {
       const { runVision } = await import("./vision-command.js");
       phase = "consenso";
-      return await runVision(pin, ctx, deps, deps.vision, binary, async preview => {
+      return await runVision(pin, ctx, deps, deps.vision, codec!, binary, async preview => {
         await consent(deps, ctx, "file", preview, name, true);
         phase = "elaborazione";
       });
@@ -303,7 +308,7 @@ async function consumeSelectedMedia(path: string, ctx: Context, deps: MediaTextC
   } catch (error) {
     if (ctx.signal.aborted) return ask("Richiesta annullata: torna alla persona per una nuova scelta.");
     if (processingDeadline !== undefined && performance.now() >= processingDeadline) return timedOut();
-    if (error instanceof MediaFileTooLargeError) return ask(engine === "vision" ? "Scegli un’immagine entro 8 MiB." : image ? smallerImage : "File troppo grande per il limite di 25 MiB: scegline uno più corto.");
+    if (error instanceof MediaFileTooLargeError) return ask(engine === "vision" ? "File troppo grande, massimo 10 MiB." : image ? smallerImage : "File troppo grande per il limite di 25 MiB: scegline uno più corto.");
     const reasons = {
       ammissione: "Ammissione del file non verificabile o file cambiato: scegli un normale audio nelle radici della sessione.",
       consenso: "Consenso non ottenuto o scaduto: torna alla persona per una nuova scelta.",
