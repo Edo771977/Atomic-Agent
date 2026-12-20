@@ -195,8 +195,9 @@ con main e fra ogni coppia senza conflitti.
 |---|---|---|---|
 | 1 | [#651](https://github.com/Edo771977/Atomic-Agent/pull/651) [sicurezza] | `d1ffa0ca0a` | 24 SUCCESS, 1 SKIPPED |
 | 2 | [#652](https://github.com/Edo771977/Atomic-Agent/pull/652) [doc/test] | `913865e889` | 26 SUCCESS, 1 SKIPPED |
-| 3 | Questo rapporto [doc/test] | Da pubblicare | Nessun controllo avviato prima del push |
+| 3 | [#654](https://github.com/Edo771977/Atomic-Agent/pull/654) [doc/test] | `e8248fee2b` | 16 QUEUED |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente, invariata | `56ab053911` | 14 SUCCESS, 1 FAILURE su [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
 
-**Eseguita** la lettura delle PR aperte alle 17:51:58 di Roma del
+**Eseguita** la lettura delle PR aperte alle 17:56:20 di Roma del
 20 dicembre 2026. La tabella riguarda i commit indicati.
+L’aggiornamento della tabella avvia una nuova serie di controlli sulla #654.
