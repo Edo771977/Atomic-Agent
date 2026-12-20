@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { checkDirectory, checkLibraries, checkParents, requireSetpriv, lockFiles } from "./host.js";
+import { checkDirectory, checkLibraries, checkParents, privateGroup, installedFiles, checkAlias, requireSetpriv, lockFiles } from "./host.js";
 
 it("hashes every installed library and rejects changed bytes", async () => {
   const hash = vi.fn(async () => "bad");
@@ -10,10 +10,50 @@ it.each(["extra.so.2","foreign.DLL","other.exe","tool"])("rejects unlisted %s", 
   expect(() => checkDirectory([name],["server"])).toThrow();
   expect(() => checkDirectory(["server"],["server"])).not.toThrow();
 });
-it.each([{uid:1n,mode:0o755n},{uid:2n,mode:0o775n}])("checks parents %o", async unsafe => {
-  const safe = {uid:2n,mode:0o755n};
-  await expect(checkParents("/models/vision/release","/models",2,async () => safe)).resolves.toBeUndefined();
-  await expect(checkParents("/models/vision/release","/models",2,async path => path.endsWith("vision") ? unsafe : safe)).rejects.toMatchObject({reason:"identity"});
+const user = {uid: 42n, gid: 17n, mode: 0o755n};
+const root = {...user, uid: 0n};
+const writable = "cartella non protetta: scrivibile da altri utenti (chmod go-w)";
+const foreign = "cartella di proprietà di un altro utente";
+const extra = "file estranei nella cartella del binario";
+const mismatch = "libreria diversa dall’elenco ammesso";
+
+it.each(["/home/u/llm", "/opt/vision with spaces"])("stops at the trusted ancestor of %s", async dir => {
+  const inspect = vi.fn(async (p: string) => p === "/home" || p === "/opt" ? root : user);
+  await checkParents(dir, 42, inspect, async () => false);
+  expect(inspect.mock.calls.at(-1)?.[0]).toBe(dir.split("/").slice(0, 2).join("/"));
+  expect(inspect).not.toHaveBeenCalledWith("/");
+});
+it.each([
+  ["/tmp/x", {...root, mode: 0o1777n}, writable],
+  ["/home/u/llm", {...root, mode: 0o775n}, writable],
+  ["/home/u/llm", {...user, uid: 13n}, foreign],
+  ["/mnt/c", {...user, mode: 0o777n}, writable],
+] as const)("rejects an unsafe ancestor of %s without disclosing paths", async (dir, ancestor, detail) => {
+  await expect(checkParents(dir, 42, async p => p === dir ? user : ancestor, async () => true))
+    .rejects.toMatchObject({reason:"identity", detail});
+});
+it.each([
+  ["u:x:17:", true], ["u:x:17:u", true], ["u:x:18:", false], ["users:x:17:", false],
+  ["u:x:17:u,other", false], ["u:x:17:\nalias:x:17:", false], ["", false],
+])("verifies private membership in %s", async (groups, ok) => {
+  const verify = async () => privateGroup(17n, 17, "u", String(groups), "u:x:42:17::/home/u:/bin/sh");
+  expect(await verify()).toBe(ok);
+  const check = checkParents("/home/u", 42, async p => p === "/home" ? root : {...user, mode: 0o775n}, verify);
+  if (ok) await expect(check).resolves.toBeUndefined();
+  else await expect(check).rejects.toMatchObject({reason:"identity", detail:writable});
+});
+it("denies a different process gid and another primary member", () => {
+  expect(privateGroup(17n, 15, "u", "u:x:17:", "u:x:42:17:::")).toBe(false);
+  expect(privateGroup(17n, 17, "u", "u:x:17:", "u:x:42:17:::\nv:x:43:17:::")).toBe(false);
+});
+it("checks optional archive bytes and exact link targets", async () => {
+  const files = installedFiles(["server","LICENSE"], "server", {}, {LICENSE:"known"});
+  await expect(checkLibraries("/private", files, async () => "changed")).rejects.toMatchObject({detail:extra});
+  await expect(checkLibraries("/private", files, async () => "known")).resolves.toBeUndefined();
+  expect(() => installedFiles(["server","constructor"], "server", {}, {})).toThrow(expect.objectContaining({detail:extra}));
+  expect(() => checkAlias("libggml.so.1","libggml.so.1.3.0")).not.toThrow();
+  expect(() => checkAlias("libggml.so.1","../secret")).toThrow(expect.objectContaining({detail:mismatch}));
+  await expect(checkLibraries("/private", {"a.dll":"ok"}, async () => "bad")).rejects.toMatchObject({detail:mismatch});
 });
 it("explains missing setpriv", async () => {
   await expect(requireSetpriv(async () => { throw Error(); })).rejects.toMatchObject({reason:"unavailable",detail:expect.stringContaining("setpriv")});

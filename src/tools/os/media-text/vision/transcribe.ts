@@ -17,7 +17,7 @@ const PROMPT = "Transcribe only the visible text in reading order. Preserve numb
 
 type Input = { pixels: Uint8Array; deadline: number; signal: AbortSignal };
 
-type Rejection = { ok: false; reason: Failure; detail?: "memoria video insufficiente" | "Serve /usr/bin/setpriv (util-linux)." };
+type Rejection = { ok: false; reason: Failure; detail?: Refusal["detail"] };
 type Result = { ok: true; text: string; truncated: false } | { ok: true; empty: true } | Rejection;
 type Opening = Omit<Input, "pixels"> & { modelPath: string; mmprojPath: string };
 export type VisionSession = { ok: true; transcribe(input: Input): Promise<Result>; close(): Promise<void> };

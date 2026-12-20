@@ -1,4 +1,4 @@
-// Official b13494 server and CUDA runtime archives. Install Linux SONAMEs as regular files.
+// Official b13494 server and CUDA runtime archives. Required libraries, including Linux SONAMEs.
 export const release = {
   "linux": {
     "libcublas.so.12": "18a5df540d156e9aff0363776fefab7884b614f122847b51c3eb1da772048e5c",
@@ -56,3 +56,92 @@ export const release = {
     "mtmd.dll": "0fbdc041237ae070987f9b39a9ca67308f2c040bb058d1116f9414ef0e190314"
   }
 } as const;
+
+// Additional members of the complete archives.
+export const optionalFiles = {
+  "linux": {
+    "LICENSE": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+    "ggml-rpc-server": "7f8f4a788f8c2fee8d2ead139d1a0d97e2336051dff0115f2847229da1dbb156",
+    "libggml-base.so": "2d8f442ae1ef15cc82cbcfef48f2ee93a5c4a3439433a09fb1d721e84042264d",
+    "libggml-base.so.1.3.0": "2d8f442ae1ef15cc82cbcfef48f2ee93a5c4a3439433a09fb1d721e84042264d",
+    "libggml.so": "9793733fafb658222f073e551128f2f5b5862070f063fcb401f4c2e5421cf108",
+    "libggml.so.1.3.0": "9793733fafb658222f073e551128f2f5b5862070f063fcb401f4c2e5421cf108",
+    "libllama-batched-bench-impl.so": "01d1b89122cc098a1f49caa0a6f0c8b1937fca2c725ad15c1a70bbec4ea9505b",
+    "libllama-bench-impl.so": "935b95dc647250809aafe6c4d3273fa28aba6271e474313345bc35fd5ae46f92",
+    "libllama-cli-impl.so": "0d75d0f6f775b7d5f221033e185b7a2c3dd7bb9f98ba447e68abc64045a58ecd",
+    "libllama-common.so": "41872fd007579b2e05a21260bd7434ecc0f43fa3ec3091f45e4e2df39b5e156b",
+    "libllama-common.so.1.2.0": "41872fd007579b2e05a21260bd7434ecc0f43fa3ec3091f45e4e2df39b5e156b",
+    "libllama-completion-impl.so": "eeddd02252e8e268d7686c23884441e22cf9f8880fff7fc83b5d4b645137db51",
+    "libllama-fit-params-impl.so": "59eda7973abc15893ec50f3148572be158a125e95a9519b03a95ebffbe3eaa5d",
+    "libllama-perplexity-impl.so": "568321303a8777287d5c2f77ddfe8a6b35c2bc931eb89eb95f38d352296fdc6c",
+    "libllama-quantize-impl.so": "5b97231504a57c4a2bcc0eeb92e69378d0ac9c0b4b4eed4ec56bf65e4f0c2abc",
+    "libllama.so": "6ad647b40951a5bdf47d1bc2b1f2c9f9e767ffe055f4798e1a5d9198cc66126a",
+    "libllama.so.1.2.0": "6ad647b40951a5bdf47d1bc2b1f2c9f9e767ffe055f4798e1a5d9198cc66126a",
+    "libmtmd.so": "ec93808ee0215f3a15e8aa30a815a9a829e4da5989080b7b431dbb454f5616b5",
+    "libmtmd.so.1.2.0": "ec93808ee0215f3a15e8aa30a815a9a829e4da5989080b7b431dbb454f5616b5",
+    "llama": "e86921d15fb930a0b6a02d185ca0fd07933250d5870519375719eb367c7f6382",
+    "llama-batched-bench": "7859f175883f9c37443f6e5f1e07425f4b5885031d90ebacb4c1e97e60d8788c",
+    "llama-bench": "ad6f072737fb65884ddbeb9837146f18cad726188d5b4542ea24ddfdad65b036",
+    "llama-cli": "8dd3a7d8203ef609b708960bed95ee5b81db00e641d8018aa82738b77238d77e",
+    "llama-completion": "15472995c69d23fd6350f84b1fb73156698bab77b20438b617bcd8e1e9a9a11f",
+    "llama-connect": "d4c647c6315f018ff4c0d74dc7cae824b60d8c43234a10bdf42154b70c9a507a",
+    "llama-fit-params": "140a1326c0556d44fb96fad5fed3d1910e28525911c57676f5ff0fd11923265e",
+    "llama-gemma3-cli": "b97e6722bf5d263b68e0f25dd6480d44f2e12ec752fc80204600a82e2d773372",
+    "llama-gguf-split": "33331b1bf9e5cc366d4152c8d3f83ee8b03462fc0f17d36cb4590fe8d892f49e",
+    "llama-imatrix": "9d417fe38e9d3a818ad21253c952a1a3f0d9518faa3390e2244e674c4b1370a9",
+    "llama-llava-cli": "b97e6722bf5d263b68e0f25dd6480d44f2e12ec752fc80204600a82e2d773372",
+    "llama-minicpmv-cli": "b97e6722bf5d263b68e0f25dd6480d44f2e12ec752fc80204600a82e2d773372",
+    "llama-mtmd-cli": "36380476c23b210987f385b3e1b16332996386968b953b80a7fab1f7af6c1f16",
+    "llama-mtmd-debug": "38691e7cc96b6bcaf361f82abfda25a7943f9cac7a36e09f03c3110472e5ce08",
+    "llama-perplexity": "92594986686a4bbe23a2834695792ce32f8b18b9d57bf3c50e0ac87aba715fdd",
+    "llama-quantize": "23612bace4efa639c6cafc2c2f5282d3ef17f6655e71b37cde431017522b35d3",
+    "llama-qwen2vl-cli": "b97e6722bf5d263b68e0f25dd6480d44f2e12ec752fc80204600a82e2d773372",
+    "llama-results": "8b7181b3c79a4f281334dd734adb2fbda9411d99cc9af05097821ed0b5c5b176",
+    "llama-tokenize": "8c34fc36fc95240f9cdca286f12900a524d6e5470f2109a831a875c776062f87",
+    "llama-tts": "f56e2ffa3f989775055346eb9339b4d8fdbe58633af6d6a06c29d8da4dafb9b7"
+  },
+  "win32": {
+    "LICENSE-LLVM-OpenMP": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+    "ggml-rpc-server.exe": "58508add3007b5ebd9a7b0f16fc275b08dfe5b9c3573425428d197438e853c33",
+    "llama-batched-bench-impl.dll": "b05dd2af3d3f19813dd92422d75ed1f99a2c743204f8919c623f57c3aa701ee6",
+    "llama-batched-bench.exe": "98bde271ea817dec5e42903516938bbe71e0197108921d24c6dce1a15a8b8a9e",
+    "llama-bench-impl.dll": "e65d4ab02867a71d7733e2b494f449dab56774a68c51d5a440334a4d4f2334fb",
+    "llama-bench.exe": "30491c66ee00ad5ca0dac0fd05e407b488679bfe2f09f7475fbf2a52f8be752e",
+    "llama-cli-impl.dll": "7d73ecfae56fc4b4f48a3c209f819f46b976524a65519239c635643d54a6ec18",
+    "llama-cli.exe": "61fc2e3286b48fe8f014db662df04043ca6e1da1041fa62314de9dec1b7566f5",
+    "llama-completion-impl.dll": "a922be1f0419d497d6f68e85b9920daeba6ec1bdf2c62afefde47619df7d0a13",
+    "llama-completion.exe": "c9f805df41afa51e578fe6287c9cc67d2f1bbf6029c4e48e06e6ffea478e66ed",
+    "llama-connect.exe": "b3d08d4e2fdc4e27722903bf7716c47b2caad6fa9790d211f172acaf0055a82b",
+    "llama-fit-params-impl.dll": "762a1e41bca2222fcfe59e2306ef8514757da3fc76e00877ff5d25b81b2bc9f1",
+    "llama-fit-params.exe": "698b0801490ae0ada754a75e368165028a636e248bb7972735dba9b0b360708a",
+    "llama-gemma3-cli.exe": "b160de688e9517105487fc3e111c268296d2c4e55772e5e46d0cf8e62d8a8ac0",
+    "llama-gguf-split.exe": "2e8058f5b36e2ce11a35402a30c8d84038f4a06eeb0afb20719673ba9675d9fe",
+    "llama-imatrix.exe": "c8779c3f21b56bb2373872ac4cf7660a455796a132b58576cf0931fc06242c78",
+    "llama-llava-cli.exe": "b160de688e9517105487fc3e111c268296d2c4e55772e5e46d0cf8e62d8a8ac0",
+    "llama-minicpmv-cli.exe": "b160de688e9517105487fc3e111c268296d2c4e55772e5e46d0cf8e62d8a8ac0",
+    "llama-mtmd-cli.exe": "f1d2844fbe8f7d37a8920a907ec4084189f6f56b2b0b4366ebf9c785c59f3541",
+    "llama-mtmd-debug.exe": "c52b0a7e0400cbc284747ba028f055e0e596866c6b4a9d3a7cf6e95e14ad0623",
+    "llama-perplexity-impl.dll": "03df934ea431d15610b9bfa7dcf634d58abd478bfdb1b42dd31cec3d1ff3a0b0",
+    "llama-perplexity.exe": "c25dfd821aa25d24294b1c7f24607c72ea4a8f2808f9354af175053bc626d791",
+    "llama-quantize-impl.dll": "48f1c99f4e47e4be5b371794be989870dece9dd3d5be3ab40c0a7e8e78eb2371",
+    "llama-quantize.exe": "3299f783fb1162b51703914370cf5b7edf26189af94511e2291e2130dfd44750",
+    "llama-qwen2vl-cli.exe": "b160de688e9517105487fc3e111c268296d2c4e55772e5e46d0cf8e62d8a8ac0",
+    "llama-results.exe": "f0477e3c1b3d604c0bad83d5425d005e09dfd512577d068ad0ec469a1177fc5a",
+    "llama-tokenize.exe": "6e47fdf5ba9397604e6a7c0109875fd12c5a3765fcea4143564563542b5de578",
+    "llama-tts.exe": "6fccc883dd01e67d31c105a120944daa00adad9073959d76817645401be9a0a3",
+    "llama.exe": "7d35d4abe107cae70e687abacfb75b4d5f8b4db6eb9b20fb0679f7f209f1fdd3"
+  }
+} as const;
+
+export const aliases: Readonly<Record<string, string>> = {
+  "libggml-base.so": "libggml-base.so.1",
+  "libggml-base.so.1": "libggml-base.so.1.3.0",
+  "libggml.so": "libggml.so.1",
+  "libggml.so.1": "libggml.so.1.3.0",
+  "libllama-common.so": "libllama-common.so.1",
+  "libllama-common.so.1": "libllama-common.so.1.2.0",
+  "libllama.so": "libllama.so.1",
+  "libllama.so.1": "libllama.so.1.2.0",
+  "libmtmd.so": "libmtmd.so.1",
+  "libmtmd.so.1": "libmtmd.so.1.2.0"
+};
