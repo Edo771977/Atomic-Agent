@@ -33,13 +33,15 @@ presente tramite pdfjs-dist. Non installa nulla e lascia attiva la chat.
 
 Prima della conferma si controlla la disponibilità del decodificatore senza
 leggere il contenuto. Solo dopo il consenso si legge una PNG o JPEG statica
-entro 10 MiB totali, con immagine principale entro 8 MiB, 12 582 912 pixel
+entro 10 MiB totali, con immagine principale entro 8 MiB, 20 000 000 pixel
 e 8192 pixel per lato. Le code MPF, gain map o Samsung restano fuori sia
 dalla decodifica sia dal controllo OCR. Skia decodifica i byte non fidati
 nel processo dell’agente tramite `@napi-rs/canvas`. Un difetto nativo potrebbe
 compromettere o terminare l’agente. L’OCR predefinito delega invece la
 decodifica al processo Tesseract. Si avvia il server di visione solo dopo
-la ricodifica riuscita. Prima del consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
+la ricodifica riuscita. Il comando azzera il PNG completo dopo la copia
+dei blocchi necessari, anche in caso di errore. Non può azzerare la memoria
+interna di Skia. Prima del consenso le dimensioni in pixel sono ignote, perciò l’avviso sul possibile
 ridimensionamento compare sempre. Il server riceve un PNG dei soli pixel,
 lato lungo entro 1600 px, senza ingrandimento. I 60 s dal consenso includono
 ricodifica, avvio, trascrizione, chiusura e controllo OCR. Tesseract riceve
@@ -86,9 +88,23 @@ Se il server è un link, installare le librerie accanto alla destinazione.
   le directory risolte fino al primo antenato di root protetto. Togliere la
   scrittura con `chmod go-w` sulle proprie directory o spostare i file in
   una cartella privata. Non modificare permessi di directory di sistema.
-  La scrittura di gruppo è ammessa solo per directory proprie con gruppo
+  Anche pesi, proiettore, server e librerie devono appartenere all’utente o
+  a root. Verificare anche i file con lo stesso criterio delle cartelle.
+  La scrittura di gruppo è ammessa solo per file e cartelle propri con gruppo
   primario omonimo senza altri membri, verificato in /etc/group e /etc/passwd.
   Su volumi che mostrano 0777 usare un filesystem con permessi Unix.
+- **cartella non protetta**. Con scrittura di gruppo Linux verifica gli
+  attributi delle liste di accesso (ACL), comprese quelle predefinite.
+  Su Linux x64 si sceglie la prima libc di sistema verificata tra i cinque
+  percorsi in [host.ts](vision/host.ts). Senza FFI, come in Node 25.7,
+  si può usare il lettore già installato in `/usr/bin/getfacl` (pacchetto
+  acl). Entrambi devono essere file di root senza scrittura di gruppo o
+  altrui. Una lista presente o non verificabile richiede di togliere la scrittura
+  di gruppo o spostare i file in una posizione privata.
+- **permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello**.
+  Per account di rete assenti dagli elenchi locali, applicarlo anche ai file
+  propri interessati. Per le prove su Linux con gruppo privato, setfacl e
+  umask 002 usare `ATOMIC_AGENT_VISION_E2E=1 node --import tsx scripts/vision-probe/permissions.mts`.
 - **cartella di proprietà di un altro utente**. Installare nella propria home
   e verificare anche la destinazione dei link.
 - **file estranei nella cartella del binario**. Ripartire da una cartella

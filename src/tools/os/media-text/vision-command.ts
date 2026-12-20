@@ -31,6 +31,8 @@ function refused(result: { reason: keyof typeof failures; detail?: string }) {
   if (result.reason === "unavailable" && result.detail === "Serve /usr/bin/setpriv (util-linux).") return ask(result.detail);
   // The host can report only these fixed messages. Never echo arbitrary errors.
   if (result.reason === "identity" && result.detail && [
+    "cartella non protetta",
+    "permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello",
     "cartella non protetta: scrivibile da altri utenti (chmod go-w)",
     "cartella di proprietà di un altro utente",
     "file estranei nella cartella del binario",
@@ -45,8 +47,8 @@ function primary(bytes: Buffer, ext: string) {
   const shape = primaryImage(bytes, ext);
   if (!shape?.width || !shape.height) return "Immagine in formato non ammesso. Scegli PNG o JPEG statico.";
   if (shape.end > 8 * 1024 * 1024) return "Immagine principale troppo grande, massimo 8 MiB.";
+  if (shape.width * shape.height > 20_000_000) return "Troppi megapixel, massimo 20 000 000 pixel.";
   if (Math.max(shape.width, shape.height) > 8192) return "Lato massimo di 8192 pixel superato.";
-  if (shape.width * shape.height > 12 * 2 ** 20) return "Troppi megapixel, massimo 12 582 912 pixel.";
   return { shape, input: bytes.subarray(0, shape.end) };
 }
 
@@ -69,13 +71,15 @@ async function recode({shape, input}: Exclude<ReturnType<typeof primary>, string
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(image, 0, 0, width, height);
   const png = await canvas.encode("png");
-  const chunks = [png.subarray(0, 8)];
-  for (let at = 8; at < png.length;) {
-    const end = at + png.readUInt32BE(at) + 12;
-    if (["IHDR", "IDAT", "IEND"].includes(png.toString("ascii", at + 4, at + 8))) chunks.push(png.subarray(at, end));
-    at = end;
-  }
-  return Buffer.concat(chunks);
+  try {
+    const chunks = [png.subarray(0, 8)];
+    for (let at = 8; at < png.length;) {
+      const end = at + png.readUInt32BE(at) + 12;
+      if (["IHDR", "IDAT", "IEND"].includes(png.toString("ascii", at + 4, at + 8))) chunks.push(png.subarray(at, end));
+      at = end;
+    }
+    return Buffer.concat(chunks);
+  } finally { png.fill(0); }
 }
 
 const clean = (text: string) => stripVTControlCharacters(text.replace(/\r\n/g, "\n"))
@@ -122,7 +126,7 @@ export async function runVision(pin: MediaAdmission, ctx: Context, deps: MediaTe
   const file = relative(ctx.workingDir, pin.name);
   const ocr = binary && isAbsolute(binary) ? binary : undefined;
   await consent([
-    file, pin.info.size + " byte", "PNG o JPEG statico, file entro 10 MiB, immagine principale entro 8 MiB e 12 582 912 pixel, 8192 pixel per lato. Dati in coda esclusi.",
+    file, pin.info.size + " byte", "PNG o JPEG statico, file entro 10 MiB, immagine principale entro 8 MiB e 20 000 000 pixel, 8192 pixel per lato. Dati in coda esclusi.",
     "Ricodifica senza metadati fino a 1600 px. Se ridotta, i caratteri piccoli possono perdersi, valuta un ritaglio manuale.",
     "Profilo 4 B Q4_K_M e mmproj Q8_0, processo locale dedicato su questo computer, 60 s dal consenso.",
     "Servono circa 7,3 GiB di VRAM. La chat non viene fermata.",

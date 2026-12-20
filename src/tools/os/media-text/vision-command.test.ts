@@ -8,6 +8,7 @@ import { visionPixels, visionFrame } from "./vision-command.js";
 it.each([13,1601])("recodes only pixels at width %i", async width => {
   const jpeg = Buffer.from("ffd8ffc0000b08000a000001011100ffda0008010100003f0001ffd9", "hex");
   jpeg.writeUInt16BE(width, 9);
+  let full!: Buffer;
   const drawImage = vi.fn();
   const chunk = (name:string, bytes:Buffer) => {
     const data = Buffer.alloc(12+bytes.length);
@@ -24,7 +25,7 @@ it.each([13,1601])("recodes only pixels at width %i", async width => {
       encode: async () => {
         const hdr = Buffer.alloc(13);
         hdr.writeUInt32BE(w); hdr.writeUInt32BE(h,4); hdr[8]=8; hdr[9]=2;
-        return Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),chunk("IHDR",hdr),
+        return full = Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),chunk("IHDR",hdr),
           chunk("eXIf",metadata),chunk("IDAT",Buffer.of(1)),chunk("IEND",Buffer.alloc(0))]);
       },
     }),
@@ -32,6 +33,7 @@ it.each([13,1601])("recodes only pixels at width %i", async width => {
   const metadata = Buffer.from("Exif\0\0PIXEL_SENTINEL");
   const input = Buffer.concat([jpeg.subarray(0,2),Buffer.of(255,225,0,metadata.length+2),metadata,jpeg.subarray(2)]);
   const pixels = await visionPixels(input,".jpg");
+  expect(full.every(byte => byte === 0)).toBe(true);
   expect(drawImage).toHaveBeenCalledWith(expect.anything(),0,0,Math.min(width,1600),10);
   expect(inspectImage(pixels,".png")).toMatchObject({width:Math.min(width,1600)});
   expect(pixels.includes(metadata)).toBe(false);
@@ -45,4 +47,15 @@ it.each([16383,16384,16385])("respects whole framed lines at %i bytes", bytes =>
   expect(Buffer.byteLength(result.text)).toBe(bytes>16384 ? Buffer.byteLength(visionFrame(start.trim()).text) : bytes);
   expect(result.text).not.toMatch(/[\u202e\u001b]/);
   expect(result.text).toContain("│ <<<END>>>");
+});
+
+it("wipes the complete PNG when chunk parsing fails", async () => {
+  const full = Buffer.alloc(9, 42);
+  codec.mockResolvedValueOnce({
+    loadImage: async () => ({width:1,height:10}),
+    createCanvas: () => ({getContext: () => ({drawImage:vi.fn(),fillRect:vi.fn()}), encode: async () => full}),
+  });
+  const input = Buffer.from("ffd8ffc0000b08000a000101011100ffda0008010100003f0001ffd9", "hex");
+  await expect(visionPixels(input,".jpg")).rejects.toThrow(RangeError);
+  expect(full.every(byte => byte === 0)).toBe(true);
 });

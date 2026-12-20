@@ -1029,7 +1029,7 @@ describe("explicit vision, simulated host", () => {
     expect(result.reason).toContain("cifre");
     expect(result.reason).not.toMatch(/\d/);
   });
-  it.each([[4032,3024],[4080,3072],[4096,3072]])("decodes just the phone primary %ix%i before launching",async (width,height) => {
+  it.each([[4032,3024],[4080,3072],[4096,3072],[5120,2880],[7680,2160],[5000,4000]])("decodes just the phone primary %ix%i before launching",async (width,height) => {
     const photo = jpeg(width,height);
     const primary = Buffer.concat([photo.subarray(0,2),Buffer.from("ffe200064d504600","hex"),photo.subarray(2)]);
     const trailer = Buffer.concat([jpeg(),Buffer.from(sentinel)]);
@@ -1057,7 +1057,8 @@ describe("explicit vision, simulated host", () => {
   }
   it.each([
     ["8 MiB", () => padded(8388609)],
-    ["12 582 912", () => png(2191,5743)],
+    ["20 000 000", () => png(3,6_666_667)],
+    ["20 000 000", () => png(5000,4001)],
     ["8192", () => png(8193,10)],
     ["formato non ammesso", () => png(1,1,chunk("acTL",Buffer.alloc(8)))],
   ] as const)("refuses before launch with %s", async (message, make) => {
@@ -1065,8 +1066,8 @@ describe("explicit vision, simulated host", () => {
     expect(await command()).toMatchObject({status:"ask-human",reason:expect.stringContaining(message)});
     noProcesses();
   });
-  it("passes on only fixed host details", async () => {
-    const detail = "cartella di proprietà di un altro utente";
+  it.each(["cartella di proprietà di un altro utente", "cartella non protetta",
+    "permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello"])("passes on fixed detail %s", async detail => {
     localOpen.mockResolvedValueOnce({ok:false, reason:"identity", detail});
     expect((await command()).reason).toContain(detail);
   });
@@ -1080,7 +1081,7 @@ describe("explicit vision, simulated host", () => {
   it.each(["deny","abort"])("no early read or process on %s",async which => {
     answer = req => { if(which==="abort")controller.abort(); else gate.resolve({approvalId:req.approvalId,approved:false}); };
     expect((await command()).status).toBe("ask-human");
-    for(const s of [path.replaceAll("/",process.platform==="win32"?"\\":"/"),"byte","10 MiB","8 MiB","12 582 912","1600","senza metadati","4 B","processo locale dedicato su questo computer","60 s","vista transitoria","7,3 GiB","Tesseract","ritaglio manuale"]) expect(prompts[0]?.preview).toContain(s);
+    for(const s of [path.replaceAll("/",process.platform==="win32"?"\\":"/"),"byte","10 MiB","8 MiB","20 000 000","1600","senza metadati","4 B","processo locale dedicato su questo computer","60 s","vista transitoria","7,3 GiB","Tesseract","ritaglio manuale"]) expect(prompts[0]?.preview).toContain(s);
     for(const spy of [fake.opened,fake.reads,fake.spawn,fake.run,localOpen]) expect(spy).not.toHaveBeenCalled();
   });
   it("requires fresh consent, masks whole text and checks one admitted read",async () => {

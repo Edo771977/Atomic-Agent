@@ -3,6 +3,8 @@ import type { Socket } from "node:net";
 
 export type Failure = "unavailable" | "not-local" | "identity" | "capability" | "busy" | "limits" | "timeout" | "malformed";
 export const identityDetails = {
+  acl: "cartella non protetta",
+  group: "permessi di gruppo non verificabili: usa chmod g-w sulle cartelle del modello",
   writable: "cartella non protetta: scrivibile da altri utenti (chmod go-w)",
   owner: "cartella di proprietà di un altro utente",
   extra: "file estranei nella cartella del binario",
