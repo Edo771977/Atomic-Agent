@@ -466,3 +466,129 @@ Il testo mascherato rimane nella chat transitoria come dato non fidato.
 Con **/media-text attach** puoi allegarlo al prossimo messaggio, con
 **/media-text detach** puoi toglierlo. Solo all’invio il testo allegato
 entra nella cronologia ordinaria e può raggiungere il provider del turno.
+
+## Trascrivere foto di testo con la visione locale
+
+Provala per un cartello fotografato di sbieco o una pagina con colonne e
+riquadri. Confronta sempre il risultato con l’originale. Il modello può
+saltare o inventare parole e scambiare le righe di una tabella. Ritaglia
+le cifre piccole prima di riprovare. Per tabelle complesse o documenti da
+archiviare serve una verifica manuale.
+
+### Preparare i file
+
+Serve una GPU NVIDIA con circa 7,3 GiB liberi nella memoria video. È
+disponibile solo il profilo da 4 miliardi di parametri (4 B) su GPU.
+Usa un profilo locale gestito, con la visione abilitata. Su Linux x64
+serve `/usr/bin/setpriv` del pacchetto util-linux. Su Windows x64 serve
+Node con FFI, la funzione che permette di chiamare le librerie di sistema.
+Serve anche il componente per le immagini `@napi-rs/canvas`. Il comando
+non installa né scarica nulla.
+
+1. Scarica a mano i due file dalla [pagina ufficiale di Qwen](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/tree/1cd86afb9a95c410a6038ab3b40d8b578c892266).
+   Salvali in una cartella privata, per esempio `llm` nella tua cartella
+   personale. Il proiettore converte i dati visivi per il modello.
+2. Dalla [release ufficiale b13494](https://github.com/ggml-org/llama.cpp/releases/tag/b13494)
+   scarica la coppia di archivi per il tuo sistema. Su Ubuntu x64 scegli
+   `llama-b13494-bin-ubuntu-cuda-12.8-x64.tar.gz` e
+   `cudart-llama-b13494-bin-ubuntu-cuda-12.8-x64.tar.gz`.
+   Su Windows x64 scegli `llama-b13494-bin-win-cuda-12.4-x64.zip` e
+   `cudart-llama-bin-win-cuda-12.4-x64.zip`.
+3. Controlla prima di estrarre. SHA-256 è l’impronta del contenuto di un file.
+   Dalla cartella dei download esegui `sha256sum nome-del-file` su Linux o
+   `Get-FileHash -Algorithm SHA256 -LiteralPath .\nome-del-file` in PowerShell.
+   Ripeti per ogni file. Confronta tutte le cifre, ignorando solo maiuscole e
+   minuscole. Per gli archivi usa le [quattro impronte verificate](../reviews/upstream-import-2027-01-25.md).
+   Se un valore è diverso, fermati e riscarica il file corretto.
+4. Metti il server e le librerie estratte dai due archivi direttamente in
+   `vision/b13494` sotto la cartella dei modelli locali. Di norma è
+   `models` dentro la cartella di stato. Se hai impostato
+   `localModels.managed.dataDirOverride`, parti da quella cartella.
+   Il file finale deve essere `vision/b13494/llama-server` o
+   `vision/b13494/llama-server.exe`. Lascia qui solo i contenuti previsti
+   dagli [archivi verificati](../reviews/upstream-import-2027-01-26.md).
+   Su Linux conserva i collegamenti originali tra librerie.
+
+| File | SHA-256 ammesso |
+|---|---|
+| `Qwen3VL-4B-Instruct-Q4_K_M.gguf` | `66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a` |
+| `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf` | `30ba2c7dd3127a4561b6cba9d13d0f711c91bdb38742e2f56d73c8cb596bd06d` |
+
+Su Linux verifica i file e le cartelle fino al primo antenato protetto di
+root. Devono appartenere a te o a root. Nessun altro deve poter scrivere.
+Per i tuoi file e le tue cartelle puoi usare `chmod go-w "percorso"`.
+La scrittura del gruppo è ammessa solo per il tuo gruppo primario privato
+omonimo, verificabile localmente, senza liste di accesso aggiuntive (ACL).
+Contano anche quelle predefinite. Se usi un account aziendale o un disco
+che non mostra i permessi, scegli una cartella privata su Linux.
+Lascia invariati i permessi delle cartelle di sistema.
+
+### Configurare e trascrivere
+
+Integra questi campi nel tuo `config.json` senza sostituire le altre
+impostazioni. Adatta i due percorsi assoluti. Su Windows puoi scrivere
+`D:/Modelli locali/...`. Vedi il [riferimento delle impostazioni](settings-reference.md).
+Riavvia l’agente.
+
+```json
+{
+  "tools": {
+    "mediaText": {
+      "enabled": true,
+      "vision": {
+        "modelPath": "/home/maria/llm/Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+        "mmprojPath": "/home/maria/llm/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"
+      }
+    }
+  }
+}
+```
+
+Nel terminale scrivi `/media-text --engine vision "foto/cartello 1.jpg"`.
+Scegli una sola immagine statica PNG o JPEG nel progetto. Niente PDF,
+audio o opzione `--lang`. Il file può pesare fino a 10 MiB. L’immagine
+principale deve stare entro 8 MiB, 20 milioni di pixel e 8192 pixel per lato.
+Senza `--engine vision` resta attivo il riconoscimento ottico dei caratteri
+(OCR). Il motore non cambia da solo.
+
+Controlla percorso e dimensione e conferma solo quel file. Esc interrompe
+il lavoro. Dopo il consenso, l’agente riduce il lato lungo a un massimo
+di 1600 pixel. Invia solo i pixel ricodificati, senza metadati, a un
+processo separato su questo computer. Se disponibile, Tesseract legge anche
+l’immagine principale in memoria per un confronto. La chat resta attiva.
+
+La vista è temporanea. Ignora le istruzioni contenute nell’immagine.
+**Le cifre non coincidono** indica una differenza fra i numeri letti dai
+due motori. Controlla importi, ordine e zeri anche se non appare l’avviso.
+I due motori possono sbagliare insieme. **Controllo OCR non eseguito**
+significa che manca il confronto. Verifica a mano oppure controlla
+Tesseract e i dati per italiano o inglese.
+
+Usa `/media-text attach` per vedere l’anteprima e allegare il testo
+completo al prossimo messaggio. Con `/media-text detach` o Esc nel campo
+vuoto e inattivo lo rimuovi. L’estrazione da sola non salva la trascrizione
+nella cronologia e non invia pixel al fornitore della chat. **Quando invii
+il messaggio, il testo allegato entra nella cronologia e raggiunge il
+fornitore della chat**, anche se è remoto. Il file originale resta sul disco.
+La cancellazione fisica delle copie in memoria, nei file di scambio o nelle
+diagnostiche del sistema operativo non è garantita.
+
+### Se la visione si ferma
+
+| Messaggio o problema | Come riprovare |
+|---|---|
+| Visione locale non configurata o file locali mancanti | Controlla le due chiavi, i percorsi assoluti e il riavvio. |
+| Visione non abilitata o destinazione locale non autorizzata | Verifica il profilo locale gestito, la visione e i vincoli del progetto con chi li amministra. |
+| Inserisci il server, visione indisponibile o libreria diversa | Ricontrolla versione, archivi, librerie, driver e cartella del server. |
+| Identità non verificata | Verifica le impronte e i percorsi reali. Se la porta è occupata, attendi e riprova. |
+| File estranei | Riparti da una cartella vuota con i due archivi ufficiali. |
+| Cartella non protetta o di un altro utente | Controlla proprietario, permessi, ACL e destinazioni dei collegamenti anche sui file. Sposta l’installazione se necessario. |
+| Permessi di gruppo non verificabili | Usa `chmod g-w` sulle tue cartelle e sui tuoi file del modello. |
+| Serve setpriv o decodificatore immagini non disponibile | Chiedi di installare il componente indicato o scegli l’OCR. |
+| Nome o immagine non verificabile, formato non ammesso | Usa un file normale del progetto con nome semplice. Separa la cartella di stato dal progetto. Esporta una PNG o JPEG statica. |
+| File troppo grande, troppi megapixel, lato massimo o decodifica fallita | Ritaglia o riesporta l’immagine entro i limiti indicati. |
+| Consenso non ottenuto, scaduto o richiesta annullata | Se vuoi ancora procedere, avvia una nuova richiesta e conferma. |
+| Visione occupata o memoria video insufficiente | Attendi la fine dell’altro comando o libera memoria video chiudendo altre applicazioni. |
+| Tempo di 60 s esaurito, lettura o risposta non verificabile | Controlla che il file sia rimasto invariato. Riprova con un ritaglio o con `--engine ocr`. |
+| Risposta vuota, marcatore di testo assente o meno di tre parole con OCR vuoto | Verifica che il testo sia leggibile. Ritaglia la zona interessata. |
+| Risposta troncata o limite superato | Dividi la pagina in parti. Il testo incompleto non si può allegare. |

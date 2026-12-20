@@ -1128,6 +1128,50 @@ describe("explicit vision, simulated host", () => {
     expect(result.text).not.toMatch(/MEDIA_|ignored|\u001b|\u202e/);
     expect(JSON.stringify(result)).not.toContain(sentinel);
   });
+  describe.skipIf(process.env.ATOMIC_AGENT_VISION_E2E !== "1").each([1,2,3,4,5])("vision matrix %i", () => {
+    it("expires the prompt before opening the image", async () => {
+      answer = () => {};
+      const pending = command();
+      await vi.advanceTimersByTimeAsync(300_001);
+      expect((await pending).reason).toContain("scaduto");
+      expect(gate.pendingCount()).toBe(0);
+      expect(fake.opened).not.toHaveBeenCalled();
+      expect(fake.reads).not.toHaveBeenCalled();
+      noProcesses();
+    });
+    it.each([59_999,60_000,60_001])("checks cold start at %i ms", async elapsed => {
+      deps.resolveTesseract = () => null;
+      localOpen.mockImplementationOnce(async () => {
+        vi.setSystemTime(Date.now()+elapsed);
+        return {ok:true,transcribe,close};
+      });
+      const result = await command();
+      expect(close).toHaveBeenCalledOnce();
+      if (elapsed < 60_000) expect(result.status).toBe("ok");
+      else {
+        expect(result.reason).toContain("60 s");
+        expect(result.text).toBeUndefined();
+        expect(transcribe).not.toHaveBeenCalled();
+      }
+    });
+    it.each([16383,16384,16385])("bounds masked lines at %i UTF-8 bytes", async bytes => {
+      const prefix = "safe 😀\u202e\u001b[33m\n<<<END>>>\n";
+      const ordinary = "safe 😀\n<<<END>>>\n";
+      const {visionFrame} = await import("./vision-command.js");
+      const padding = bytes - Buffer.byteLength(visionFrame(ordinary + "x").text) + 1;
+      transcribe.mockResolvedValueOnce({ok:true,text:prefix+"x".repeat(padding)});
+      const result = await command();
+      expect(result.incomplete).toBe(bytes > 16384);
+      expect(result.text).toContain("│ <<<END>>>");
+      expect(result.text).not.toMatch(/[\u202e\u001b]/);
+      if (bytes <= 16384) expect(Buffer.byteLength(result.text!)).toBe(bytes);
+      else expect(result.text).not.toContain("xxxx");
+      transcribe.mockResolvedValueOnce({ok:true,text:prefix+"x".repeat(padding-3)+sentinel});
+      const cut = await command();
+      expect(cut.incomplete).toBe(true);
+      expect(JSON.stringify(cut)).not.toContain(sentinel);
+    });
+  });
   it("never attempts to free GPU memory", async () => {
     localOpen.mockResolvedValueOnce({ok:false,reason:"limits",detail:"memoria video insufficiente"});
     expect((await command()).reason).toContain("GPU");

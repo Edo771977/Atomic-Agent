@@ -1,6 +1,6 @@
 # Trascrivere una singola immagine con la visione locale
 
-Status: comando esplicito su Linux e Windows x64, integrazione 2/3
+Status: comando esplicito su Linux e Windows x64, integrazione 2/3, qualifica finale incompleta
 Owner: docs/plans/
 
 Il 19 dicembre 2026 il proprietario ha circoscritto il candidato 5 alle **foto di testo e ai layout**. La persona sceglie esplicitamente la visione. OCR resta il motore predefinito e non cambia mai automaticamente. **Eseguite** la lettura iniziale a `9bceafdf26`, le [misure della notte 47](../reviews/upstream-import-2027-01-20.md) e la [seconda misura](../reviews/upstream-import-2027-01-21.md) a `dedddead23`. Il [perimetro](../user/fork-scope.md) resta invariato.
@@ -88,7 +88,7 @@ scadenza. Si scarta il risultato tardivo.
 
 ## Minacce e prove di accettazione
 
-Le prove complete attraverso il comando sono **non eseguite**. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
+La [guida utente](../user/local-opt-in-tools.md#trascrivere-foto-di-testo-con-la-visione-locale) descrive il comando e i rifiuti. **Eseguite** prove parziali dal comando sui due sistemi. **Non eseguita** la qualifica completa dopo tre riavvii delle macchine. Restano aperte le righe della matrice prive di prova completa. In caso di dubbio indicare come correggere e riprovare, senza ritentare altrove.
 
 | Rischio | Difesa | Prova futura |
 |---|---|---|
