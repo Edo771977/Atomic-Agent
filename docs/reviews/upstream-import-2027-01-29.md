@@ -166,7 +166,7 @@ l’elenco chiuso nel comando, senza eccezioni. **Eseguito** il controllo
 Tre rami diretti da main, nessun ramo di prova. Copia senza ramo per le
 mutazioni. Nessuna PR unita.
 
-**Eseguita** la lettura delle PR aperte il 20 dicembre 2026 alle 21:35:07
+**Eseguita** la lettura delle PR aperte il 20 dicembre 2026 alle 21:36:20
 di Roma. La tabella fotografa i commit indicati. Un aggiornamento del
 rapporto avvia una nuova serie di controlli.
 
@@ -174,5 +174,5 @@ rapporto avvia una nuova serie di controlli.
 |---|---|---|---|---|
 | 1 | [#655](https://github.com/Edo771977/Atomic-Agent/pull/655) [sicurezza] | night56/vision-permissions | `9d2fc8e0bf` | 10 SUCCESS, 11 IN_PROGRESS |
 | 2 | [#656](https://github.com/Edo771977/Atomic-Agent/pull/656) [doc/test] | night56/b-docs | `3e2d877dd8` | 5 SUCCESS, 11 IN_PROGRESS |
-| 3 | Rapporto [doc/test] | night56/d-docs | in preparazione | **Non eseguita** prima del push |
+| 3 | [#657](https://github.com/Edo771977/Atomic-Agent/pull/657) [doc/test] | night56/d-docs | `807a18eaa8` | 15 IN_PROGRESS, 1 QUEUED |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente, invariata | codex/w301-cloud-favorites | `56ab053911` | 14 SUCCESS, 1 FAILURE su [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
