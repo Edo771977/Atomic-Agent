@@ -329,15 +329,16 @@ del comando girano venti volte. La richiesta di consenso reale è stata
 lasciata scadere venti volte in parallelo, senza ridurre l’attesa di
 cinque minuti.
 
-**Eseguita** la lettura delle PR aperte del fork alle 15:49:38 di Roma,
+**Eseguita** la lettura delle PR aperte del fork alle 15:52:32 di Roma,
 20 dicembre 2026. La coda e i lavori in corso contano come attesa.
 La tabella riguarda i commit indicati. Un aggiornamento del rapporto
 avvia controlli ulteriori.
 
 | Ordine | PR e livello | Commit | CI GitHub |
 |---|---|---|---|
-| 1 | [#651](https://github.com/Edo771977/Atomic-Agent/pull/651) [sicurezza] | `86872895e2` | 15 SUCCESS, 6 attesa |
+| 1 | [#651](https://github.com/Edo771977/Atomic-Agent/pull/651) [sicurezza] | `86872895e2` | 17 SUCCESS, 4 attesa |
 | 2 | [#652](https://github.com/Edo771977/Atomic-Agent/pull/652) [doc/test], bozza | `660127ecb9` | 1 SKIPPED, 12 SUCCESS, 11 attesa |
+| 3 | [#653](https://github.com/Edo771977/Atomic-Agent/pull/653) [doc/test] | `8e42903ed3` | 16 attesa |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente | `56ab053911` | 1 FAILURE, 14 SUCCESS [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
 
 Tre rami direttamente da main, `night54/vision-security`,
