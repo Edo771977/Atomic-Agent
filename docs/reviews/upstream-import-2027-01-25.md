@@ -135,7 +135,7 @@ Banco con opt-in esplicito. Dal dispatcher slash al consumer runtime con guardia
 
 **Eseguita** la diagnosi della [prima build senza canvas](https://github.com/Edo771977/Atomic-Agent/actions/runs/50597176675/job/156123736907) su `070655a473`. L’import letterale richiedeva i tipi anche nell’installazione ridotta. Corretto il caricamento facoltativo e isolata la sua interfaccia. **Eseguiti** compilazione di produzione e 377 test su copia Linux senza canvas. **Eseguiti** su Windows 20 giri di ricodifica in memoria di JPEG da 13 e 1601 pixel con sentinel EXIF, ridotti rispettivamente a 13 e 1600 senza sentinel. **Eseguita** la serie mirata finale sul ramo B, 634 verdi e 324 casi dietro variabile non attivati.
 
-**Eseguita** anche la composizione A + B con `git merge-tree --write-tree` a `b1d60540ac` e `a0de17c9f1`, prima della correzione del caricamento facoltativo. 546 test verdi, 41 dietro variabile. Cinque giri aggiuntivi su ciascun sistema per foto, layout, bianco e annullamento tramite `node --import tsx scripts/vision-probe/command-smoke.mts` con `ATOMIC_AGENT_VISION_E2E=1`. La variante `limits` richiede una chat di prova già attiva. Le misure di pressione della tabella usano il banco separato che avvia e interroga Core. **Non eseguita** un’ulteriore serie GPU dopo la sola modifica del caricamento del codec.
+**Eseguita** anche la composizione A + B con `git merge-tree --write-tree` a `b1d60540ac` e `a0de17c9f1`, prima della correzione del caricamento facoltativo. 546 test verdi, 41 dietro variabile. Cinque giri aggiuntivi su ciascun sistema per foto, layout, bianco e annullamento tramite `node --import tsx scripts/vision-probe/command-smoke.mts` con `ATOMIC_AGENT_VISION_E2E=1`. La variante `limits` richiede una chat di prova già attiva. Le misure di pressione della tabella usano il banco separato che avvia e interroga Core. Dopo la correzione del codec, **eseguita** una nuova composizione di `b1d60540ac` e `2a7e433db1`, albero `f1127e21a7`. Passati 555 test mirati, 41 dietro variabile non attivati. **Eseguiti** altri cinque giri ordinari per sistema su Windows e Linux GPU, tutti superati. Il controllo della memoria con chat attiva rimane quello della tabella, eseguito prima del caricamento del codec.
 
 ## C · Upstream
 
@@ -149,11 +149,11 @@ Banco con opt-in esplicito. Dal dispatcher slash al consumer runtime con guardia
 
 **Eseguiti** lint, imports:check, typecheck:tests e docs:check su A, B e D. 659 diagnostiche note e nessuna nuova. Su B anche imports:self-test con 251 fixture. Rami `n52-host`, `n52-command` e `n52-report` direttamente da `origin/main`. Nessun ramo di prova. **Eseguiti** controlli `git merge-tree --write-tree` contro main e a coppie senza conflitti. Nessuna PR unita.
 
-**Eseguita** lettura della CI GitHub alle 08:43 del 20 dicembre 2026, ora di Roma, prima del push di D. I controlli senza esito comprendono coda ed esecuzione. Il rapporto registra una fotografia, non il verdetto finale.
+**Eseguita** lettura della CI GitHub alle 08:47:59 del 20 dicembre 2026, ora di Roma, dopo il primo push di D. I controlli senza esito comprendono coda ed esecuzione. La CI è ancora in corso.
 
 | Ordine | PR e livello | Stato al controllo |
 |---|---|---|
 | 1 | [#647](https://github.com/Edo771977/Atomic-Agent/pull/647) [sicurezza] `b1d60540ac` | 11 successi e 10 senza esito |
-| 2 | [#648](https://github.com/Edo771977/Atomic-Agent/pull/648) [sicurezza] `2a7e433db1` | 23 senza esito e 1 saltato da GitHub |
-| 3 | D [doc/test] `n52-report` | CI non ancora avviata al momento della stesura |
+| 2 | [#648](https://github.com/Edo771977/Atomic-Agent/pull/648) [sicurezza] `2a7e433db1` | 12 successi, incluso test (no canvas), 11 senza esito e 1 saltato da GitHub |
+| 3 | [#649](https://github.com/Edo771977/Atomic-Agent/pull/649) [doc/test] `e94cfb1bab` | 5 successi e 11 senza esito |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente, invariata | 14 successi, Windows core reliability fallito |
