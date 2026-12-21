@@ -1203,6 +1203,16 @@ describe("explicit vision, simulated host", () => {
     expect(fake.reads).toHaveBeenCalledOnce();
     expect(fake.run).not.toHaveBeenCalled();
   });
+  it("offers a manual alternative only with the exact Windows FFI detail", async () => {
+    const detail = "La visione locale su Windows richiede Node con FFI (verificato con 26.13.1 x64).";
+    localOpen.mockResolvedValueOnce({ok:false, reason:"unavailable", detail});
+    expect(await command()).toMatchObject({status:"ask-human", reason:expect.stringContaining(detail)});
+    localOpen.mockResolvedValueOnce({ok:false, reason:"unavailable", detail:detail + sentinel});
+    const result = await command();
+    expect(result.reason).not.toContain(detail);
+    expect(JSON.stringify(result)).not.toContain(sentinel);
+    expect(fake.run).not.toHaveBeenCalled();
+  });
   it("closes on transcription error",async () => {
     transcribe.mockRejectedValueOnce(Error(sentinel));
     expect(JSON.stringify(await command())).not.toContain(sentinel);

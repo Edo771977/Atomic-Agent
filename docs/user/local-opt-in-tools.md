@@ -481,7 +481,12 @@ Serve una GPU NVIDIA con circa 7,3 GiB liberi nella memoria video. È
 disponibile solo il profilo da 4 miliardi di parametri (4 B) su GPU.
 Usa un profilo locale gestito, con la visione abilitata. Su Linux x64
 serve `/usr/bin/setpriv` del pacchetto util-linux. Su Windows x64 serve
-Node con FFI, la funzione che permette di chiamare le librerie di sistema.
+un Node che esponga `node:ffi` senza flag, per verificare il processo e
+chiuderlo in sicurezza. La prova è riuscita con Node 26.13.1 x64.
+Il Node 25.7.0 incorporato dalla build Windows del fork non offre FFI.
+Installare un altro Node sul PC non cambia quello incorporato. Per usare
+la visione avvia il fork dai sorgenti con un Node compatibile. Puoi
+anche scegliere esplicitamente `--engine ocr` per l’immagine.
 Serve anche il componente per le immagini `@napi-rs/canvas`. Il comando
 non installa né scarica nulla.
 
@@ -520,8 +525,10 @@ Per i tuoi file e le tue cartelle puoi usare `chmod go-w "percorso"`.
 La scrittura del gruppo è ammessa solo per il tuo gruppo primario privato
 omonimo, verificabile localmente, senza liste di accesso aggiuntive (ACL).
 Contano anche quelle predefinite. Su Linux senza FFI, per esempio con
-Node 25.7, il controllo può usare `/usr/bin/getfacl` del pacchetto `acl`.
-Se manca, togli la scrittura di gruppo dai tuoi file e cartelle.
+Node 25.7, il controllo cerca `/usr/bin/getfacl` e poi `/bin/getfacl`.
+Il pacchetto `acl` è incluso in Ubuntu Desktop 24.04.4 amd64. Se manca,
+su Ubuntu puoi installarlo con `sudo apt install acl` oppure togliere la
+scrittura di gruppo dai tuoi file e cartelle con `chmod g-w "percorso"`.
 Se usi un account aziendale o un disco
 che non mostra i permessi, scegli una cartella privata su Linux.
 Lascia invariati i permessi delle cartelle di sistema.

@@ -106,3 +106,14 @@ it.each(['bad"name',"path\\"])("rejects ambiguous quoting %s", arg => {
   expect(() => launchWindows({...spec,args:[arg]},k as never)).toThrow();
   expect(k.CreateProcessW).not.toHaveBeenCalled();
 });
+
+it("explains missing FFI before opening a Windows binary", () => {
+  vi.stubGlobal("process", Object.create(process, {
+    arch: { value: "x64" }, getBuiltinModule: { value: () => undefined },
+  }));
+  try {
+    expect(() => launchWindows(spec)).toThrow(expect.objectContaining({
+      reason: "unavailable", detail: "La visione locale su Windows richiede Node con FFI (verificato con 26.13.1 x64).",
+    }));
+  } finally { vi.unstubAllGlobals(); }
+});

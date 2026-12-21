@@ -28,7 +28,9 @@ const failures = {
 function refused(result: { reason: keyof typeof failures; detail?: string }) {
   if (result.reason === "limits" && result.detail === "memoria video insufficiente")
     return ask("Memoria video insufficiente. Libera spazio sulla GPU. La chat resta attiva.");
-  if (result.reason === "unavailable" && result.detail === "Serve /usr/bin/setpriv (util-linux).") return ask(result.detail);
+  if (result.reason === "unavailable" &&
+      (result.detail === "Serve /usr/bin/setpriv (util-linux)." ||
+       result.detail === "La visione locale su Windows richiede Node con FFI (verificato con 26.13.1 x64).")) return ask(result.detail);
   // The host can report only these fixed messages. Never echo arbitrary errors.
   if (result.reason === "identity" && result.detail && [
     "cartella non protetta",

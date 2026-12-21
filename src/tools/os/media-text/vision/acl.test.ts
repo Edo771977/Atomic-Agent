@@ -69,3 +69,40 @@ it("never runs an untrusted ACL reader", async () => {
   await expect(check()).rejects.toMatchObject(denied);
   expect(getfacl).not.toHaveBeenCalled();
 });
+
+it.each(["/usr/bin/getfacl", "/bin/getfacl"])("uses %s without FFI or a known libc", async reader => {
+  simulate(new Map([[reader, safe]]), false);
+  getfacl.mockImplementation((_bin, _args, _options, done) => done(null, simple, ""));
+  await expect(check()).resolves.toBeUndefined();
+  expect(inspect.mock.calls.flat()).not.toContainEqual(expect.stringContaining("libc"));
+  expect(getfacl).toHaveBeenCalledExactlyOnceWith(reader, ["-cpn", "--", file],
+    { env: { LC_ALL: "C" }, timeout: 1000, maxBuffer: 65536, encoding: "utf8" }, expect.any(Function));
+});
+
+it.each([{ uid: 42 }, { mode: 0o775 }, { mode: 0o757 }, { isFile: () => false }])(
+  "never runs an unsafe /bin/getfacl %#", async invalid => {
+    simulate(new Map([["/bin/getfacl", { ...safe, ...invalid }]]), false);
+    getfacl.mockImplementation((_bin, _args, _options, done) => done(null, simple, ""));
+    await expect(check()).rejects.toMatchObject(denied);
+    expect(getfacl).not.toHaveBeenCalled();
+  });
+
+it("accepts a private file without a reader after removing group write", async () => {
+  simulate(new Map(), false);
+  await expect(check()).rejects.toMatchObject(denied);
+  await expect(checkPermissions(file, { uid: 42n, gid: 42n, mode: 0o644n }, 42)).resolves.toBeUndefined();
+  expect(getfacl).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["nonzero exit", { code: 1 }, ""],
+  ["stderr", null, "PRIVATE_SENTINEL"],
+  ["timeout at 1 s", { killed: true, signal: "SIGTERM" }, ""],
+  ["stdout over 64 KiB", { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }, ""],
+] as const)("rejects %s even with plausible partial stdout", async (_, error, warning) => {
+  simulate(new Map([[paths[0]!, safe], ["/usr/bin/getfacl", safe], ["/bin/getfacl", safe]]), false);
+  getfacl.mockImplementation((_bin, _args, _options, done) => done(error, simple, warning));
+  await expect(check()).rejects.toMatchObject(denied);
+  expect(getfacl).toHaveBeenCalledExactlyOnceWith("/usr/bin/getfacl", ["-cpn", "--", file],
+    expect.objectContaining({ timeout: 1000, maxBuffer: 65536 }), expect.any(Function));
+});
