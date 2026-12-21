@@ -3,6 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readCoreProcessIdentity, readCoreProcessIdentityAsync, readCoreProcessIdentitySync, withCoreProcessIdentity } from "./core-process-identity.js";
 
 const probe = vi.hoisted(() => ({ stdinEnd: vi.fn(), raw: "", error: null as Error | null, hold: false, finish: undefined as ((error: Error | null, stdout: string, stderr: string) => void) | undefined }));
+// Exercise the existing Node 25 probes even on an FFI-capable host.
+vi.mock("../../native/windows-process.js", () => ({
+  windowsCore: () => undefined, windowsProcess: () => undefined, windowsListeners: () => undefined,
+}));
 vi.mock("node:child_process", () => ({
   execFileSync: vi.fn(),
   execFile: vi.fn((_file: unknown, _args: unknown, _options: unknown, callback: NonNullable<typeof probe.finish>) => {

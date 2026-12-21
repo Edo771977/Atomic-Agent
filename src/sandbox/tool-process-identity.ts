@@ -1,3 +1,4 @@
+import { windowsProcessTable } from "../native/windows-process.js";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { runWindowsProbe } from "./tool-windows-job.js";
@@ -69,6 +70,8 @@ export function readProcessTable(options: { /** Host-only synthetic snapshot sea
     if (probe.error || probe.status !== 0) throw probe.error ?? new Error("Process identity probe failed");
     return parseMacProcessTable(probe.stdout, probe.pid);
   } else if (process.platform === "win32") {
+    const native = windowsProcessTable();
+    if (native) return native;
     const data: unknown = JSON.parse(runWindowsProbe(`$ErrorActionPreference='Stop'
 ${WINDOWS_JSON_API}
 ${WINDOWS_PROCESS_API}

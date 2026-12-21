@@ -1,3 +1,4 @@
+import { windowsProcess } from "../../native/windows-process.js";
 import { readWindowsEngineIdentity } from "./windows-engine-identity.js";
 import { remainingStopMs, withinStopDeadline } from "./engine-stop-budget.js";
 import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
@@ -201,7 +202,7 @@ export function recordedEngineHolderIdentity(pid: number, dataDir: string): Engi
 }
 /** Shared by reclaim and stop diagnostics: previous paths need recorded proof. */
 export function findRegisteredEnginePortHolder(port: number, deadlineMs?: number, requireSingleOwner = false): Promise<PortHolder | null> {
-  return withinStopDeadline(() => findPortHolder(port, { requireSingleOwner, run: (file, args) => runCommand(file, args, remainingStopMs(deadlineMs, 3000)), verifyRelocation: async (pid, dataDir) => {
+  return withinStopDeadline(() => findPortHolder(port, { requireSingleOwner, timeoutMs: () => remainingStopMs(deadlineMs, 3000), verifyRelocation: async (pid, dataDir) => {
     const identity = recordedEngineHolderIdentity(pid, dataDir);
     return identity !== null && (await judgeEnginePid(pid, { ...identity, deadlineMs })).signal;
   } }), deadlineMs, null);
@@ -309,6 +310,8 @@ export async function readProcessImage(
   run: RunCommand = runCommand,
 ): Promise<string | null> {
   if (platform === "win32") {
+    const row = run === runCommand ? windowsProcess(pid) : undefined;
+    if (row !== undefined) return row ? basename(row.pidExecutable) : null;
     const out = await run("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"]);
     const name = out && out.code === 0 ? parseTasklistImage(out.stdout, pid) : null;
     if (name) return name;

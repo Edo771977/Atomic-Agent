@@ -420,6 +420,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/native/windows-process.test.ts',
   // Session visibility must distinguish preferred workers from worker identity.
   'src/session/session-worker-preference-visibility.test.ts',
   // #1819: real bootstrap live-session metadata lookup.

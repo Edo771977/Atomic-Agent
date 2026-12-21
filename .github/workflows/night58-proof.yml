@@ -1,0 +1,136 @@
+name: Windows combined smoke
+on:
+  push:
+    branches: [night58/probe-windows]
+permissions:
+  contents: read
+jobs:
+  windows-sea:
+    name: SEA (${{ matrix.slug }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { slug: win32-arm64, arch: arm64, os: windows-11-arm, machine: 0xaa64 }
+          - { slug: win32-x64, arch: x64, os: windows-2022, machine: 0x8664 }
+    runs-on: ${{ matrix.os }}
+    # As in desktop.yml, keep pwsh's Archive module out of Windows PowerShell.
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    env:
+      ATOMIC_AGENT_STATE_DIR: ${{ github.workspace }}/.sea-test
+      ATOMIC_AGENT_OFFLINE: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          architecture: ${{ matrix.arch }}
+      - run: npm ci
+      - run: npm run build
+      - run: npm run bundle:sea
+      - run: npm run bundle:fetch-assets
+      - run: npm run bundle:build-binary
+      - run: npx tsx scripts/package-bundle.ts ${{ matrix.slug }}
+      - run: node node_modules/vitest/vitest.mjs run scripts/windows-sea.test.ts
+      - name: Verify native process evidence on this architecture
+        env:
+          ATOMIC_AGENT_WINDOWS_PROCESS_E2E: "1"
+        run: node node_modules/vitest/vitest.mjs run src/native/windows-process-host.test.ts
+      - name: Check native images and run SQLite from the package
+        shell: pwsh
+        run: |
+          Set-Location bundle/${{ matrix.slug }}
+          node -e "const fs=require('node:fs'); for(const f of process.argv.slice(1)){ const b=fs.readFileSync(f); if(b.readUInt16LE(b.readUInt32LE(60)+4)!==${{ matrix.machine }}) throw Error(f); }" atomic-agent.exe vendor/rg.exe node_modules/better-sqlite3/prebuilds/${{ matrix.slug }}.node
+          if ($LASTEXITCODE) { exit 1 }
+          Get-AuthenticodeSignature ./atomic-agent.exe | Select-Object Status
+          ./atomic-agent.exe --version
+          if ($LASTEXITCODE) { exit 1 }
+          # No model server is installed on these offline runners.
+          $raw = ./atomic-agent.exe doctor --json
+          $code = $LASTEXITCODE
+          $checks = $raw | ConvertFrom-Json
+          $sqlite = @($checks | Where-Object check -eq sqlite)
+          if ($sqlite.Count -ne 1 -or $sqlite[0].status -ne 'ok' -or
+              !$sqlite[0].message.Contains('prebuilds/${{ matrix.slug }}.node')) { throw 'Wrong SQLite binding' }
+          $sqlite[0].message
+          $failed = @($checks | Where-Object status -eq fail)
+          if ($code -eq 0 -and !$failed.Count) { exit 0 }
+          if ($code -eq 1 -and $failed.Count -eq 1 -and $failed[0].check -eq 'engine' -and
+              $failed[0].message.StartsWith('nothing answers at http://127.0.0.1:9931;')) {
+            Write-Host 'Offline engine absent as expected'
+            exit 0
+          }
+          throw 'Unexpected doctor failure'
+
+  windows-runner-diagnosis:
+    name: Windows inert runner diagnosis
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          cache: npm
+      - run: npx --yes npm@12.2.2 ci --strict-allow-scripts
+      - run: node scripts/run-tests.mjs src/sandbox/tool-runner-windows-cost.test.ts
+
+  windows-core:
+    name: Windows core reliability
+    runs-on: windows-latest
+    # The single-worker native gate plus setup exceeded 30 minutes on main
+    # after #354, while tests were still completing successfully.
+    # Per-test/hook limits remain 60 seconds in run-windows-core-tests.mjs.
+    timeout-minutes: 45
+    env:
+      # Apply to checkout and every child Git process without changing machine configuration.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
+    defaults:
+      run:
+        # Every step is one command; pwsh stops on cmdlet errors, and a
+        # failing native command fails its step through its exit code.
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          check-latest: true
+          cache: npm
+
+      # npm 12 (what a fresh Windows install gets) blocks dependency install
+      # scripts that package.json `allowScripts` does not decide; strict mode
+      # turns an undecided one into a failed install, so a new native
+      # dependency fails here rather than on a contributor's machine.
+      - name: Install dependencies (npm 12, strict install-script policy)
+        run: npx --yes npm@12.2.2 ci --strict-allow-scripts
+
+      - name: Check production types
+        run: npm run lint
+
+      - name: Check test type debt
+        run: npm run typecheck:tests
+
+      - name: Build
+        run: npm run build
+
+      - name: Build private TypeScript SDK
+        run: npm run build --prefix sdk/typescript
+
+      - name: Check SDK test types
+        run: npm run typecheck:tests --prefix sdk/typescript
+
+      - name: Run native core and pure harness tests
+        env:
+          ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT: "1"
+        run: node scripts/run-windows-core-tests.mjs

@@ -1,3 +1,4 @@
+import { windowsCore, windowsProcess } from "../../native/windows-process.js";
 import { execFile, execFileSync } from "node:child_process";
 import { readFileSync, readlinkSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -15,6 +16,8 @@ export interface CoreProcessIdentity {
 export async function readCoreProcessIdentity(pid: number, platform = process.platform): Promise<CoreProcessIdentity> {
   if (!Number.isSafeInteger(pid) || pid <= 0) return {};
   if (platform === "win32") {
+    const native = windowsCore(pid);
+    if (native !== undefined) return native ?? {};
     try {
       const raw = await new Promise<string>((resolve, reject) => {
         const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
@@ -39,6 +42,8 @@ export async function readCoreProcessIdentity(pid: number, platform = process.pl
 export function readCoreProcessIdentitySync(pid: number, platform = process.platform): CoreProcessIdentity {
   if (!Number.isSafeInteger(pid) || pid <= 0) return {};
   if (platform === "win32") {
+    const native = windowsCore(pid);
+    if (native !== undefined) return native ?? {};
     try {
       const raw = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
         `Get-Process -Id ${pid} -ErrorAction Stop | ForEach-Object { $start = $null; try { $start = ([DateTimeOffset]$_.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch {}; [pscustomobject]@{ start = $start; executable = $_.ProcessName } } | ConvertTo-Json -Compress`,
@@ -84,6 +89,10 @@ export async function readCoreProcessIdentityAsync(pid: number, platform = proce
       const bootSeconds = Number(/^btime (\d+)$/m.exec(system)?.[1]);
       return { pidStartId: linuxStartId(stat, boot),
         ...(Number.isFinite(ticks) && bootSeconds > 0 ? { pidStartTimeMs: bootSeconds * 1000 + ticks * 10 } : {}) };
+    }
+    if (platform === "win32") {
+      const row = windowsProcess(pid, 2000);
+      if (row !== undefined) return row ? { pidStartTimeMs: row.pidStartTimeMs } : {};
     }
     const raw = await new Promise<string>((resolve, reject) => {
       const windows = platform === "win32";
