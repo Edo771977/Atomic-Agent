@@ -73,3 +73,12 @@ jobs:
       - name: NDJSON
         if: ${{ !cancelled() }}
         run: node docs/reviews/w401-sidecar-startup-probe.mjs
+      - name: TUI on Windows x64
+        if: ${{ matrix.arch == 'x64' }}
+        shell: pwsh
+        run: |
+          python -m pip install --only-binary=:all: pywinpty==3.1.2
+          if ($LASTEXITCODE) { throw 'ConPTY setup' }
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP/sea" -Filter atomic-agent.exe -Recurse).FullName
+          $env:ATOMIC_AGENT_STATE_DIR = "$env:RUNNER_TEMP/terminal"
+          python scripts/night57-tui.py $exe 20
