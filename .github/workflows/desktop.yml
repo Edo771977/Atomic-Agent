@@ -721,7 +721,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           check-latest: true
 
       - name: Download the arm64 agent bundle

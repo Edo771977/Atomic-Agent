@@ -24,6 +24,7 @@ browser.
 | `darwin-x64`   | darwin   | x64    | `macos-15-intel`   | `tar.gz` |
 | `linux-x64`    | linux    | x64    | `ubuntu-22.04`     | `tar.gz` |
 | `linux-arm64`  | linux    | arm64  | `ubuntu-24.04-arm` | `tar.gz` |
+| `win32-arm64`  | win32    | arm64  | `windows-11-arm`   | `zip`    |
 | `win32-x64`    | win32    | x64    | `windows-2022`     | `zip`    |
 
 Run `npm run bundle:matrix -- --json` to get the JSON input for a GitHub

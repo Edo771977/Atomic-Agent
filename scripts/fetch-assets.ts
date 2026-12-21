@@ -16,6 +16,7 @@
  *   npx tsx scripts/fetch-assets.ts --all     # fetch for every target
  *   npx tsx scripts/fetch-assets.ts --force   # re-download even if cached
  */
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { chmod, mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
@@ -34,7 +35,9 @@ import {
 // downstream path op. `fileURLToPath` returns a native `C:\...` path.
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RIPGREP_VERSION = "14.1.1";
-const RIPGREP_BASE_URL = `https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}`;
+// 14.1.1 ships no Windows ARM64 executable.
+const ripgrepVersion = (target: BundleTarget) => target.slug === "win32-arm64" ? "16.0.0" : RIPGREP_VERSION;
+const RIPGREP_BASE_URL = "https://github.com/BurntSushi/ripgrep/releases/download";
 
 interface RipgrepAsset {
   archive: string;
@@ -44,7 +47,7 @@ interface RipgrepAsset {
 }
 
 function ripgrepAssetFor(target: BundleTarget): RipgrepAsset {
-  const v = RIPGREP_VERSION;
+  const v = ripgrepVersion(target);
   switch (target.slug) {
     case "darwin-arm64":
       return {
@@ -69,6 +72,12 @@ function ripgrepAssetFor(target: BundleTarget): RipgrepAsset {
         archive: `ripgrep-${v}-aarch64-unknown-linux-gnu.tar.gz`,
         innerPath: `ripgrep-${v}-aarch64-unknown-linux-gnu/rg`,
         format: "tar.gz",
+      };
+    case "win32-arm64":
+      return {
+        archive: `ripgrep-${v}-aarch64-pc-windows-msvc.zip`,
+        innerPath: `ripgrep-${v}-aarch64-pc-windows-msvc/rg.exe`,
+        format: "zip",
       };
     case "win32-x64":
       return {
@@ -174,7 +183,12 @@ async function fetchRipgrepForTarget(
   await mkdir(tmpDir, { recursive: true });
 
   const archivePath = join(tmpDir, asset.archive);
-  await downloadFile(`${RIPGREP_BASE_URL}/${asset.archive}`, archivePath);
+  await downloadFile(`${RIPGREP_BASE_URL}/${ripgrepVersion(target)}/${asset.archive}`, archivePath);
+  if (target.slug === "win32-arm64" &&
+      createHash("sha256").update(await readBinary(archivePath)).digest("hex") !==
+        "3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a") {
+    throw new Error("Windows ARM64 ripgrep archive digest mismatch");
+  }
 
   if (asset.format === "tar.gz") {
     await extractTarGz(archivePath, tmpDir);
@@ -207,7 +221,7 @@ async function main(): Promise<number> {
   const opts = parseArgs(argv.slice(2));
   const targets = opts.all ? BUNDLE_TARGETS : [currentTarget()];
   stdout.write(
-    `fetch-assets: ripgrep ${RIPGREP_VERSION} for ${targets.length} target(s)\n`,
+    `fetch-assets: ripgrep ${[...new Set(targets.map(ripgrepVersion))].join(", ")} for ${targets.length} target(s)\n`,
   );
   for (const target of targets) {
     await fetchRipgrepForTarget(target, opts);

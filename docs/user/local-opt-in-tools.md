@@ -483,7 +483,7 @@ Usa un profilo locale gestito, con la visione abilitata. Su Linux x64
 serve `/usr/bin/setpriv` del pacchetto util-linux. Su Windows x64 serve
 un Node che esponga `node:ffi` senza flag, per verificare il processo e
 chiuderlo in sicurezza. La nuova build Windows x64 incorpora Node
-26.15.1 e il decodificatore `@napi-rs/canvas`. Estrai tutto il pacchetto
+26.15.1. Non serve installare Node sul PC. Il pacchetto include anche il decodificatore `@napi-rs/canvas`. Estrai tutto il pacchetto
 e conserva le cartelle `vendor` e `node_modules` accanto all’eseguibile.
 Il server e i due file del modello vanno preparati a parte. La visione
 non è disponibile nella build Windows ARM64.
