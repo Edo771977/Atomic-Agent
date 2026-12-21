@@ -1,10 +1,13 @@
+import { windowsProcess } from "../../native/windows-process.js";
 import { execFile } from "node:child_process";
 import { win32 } from "node:path";
 import type { CoreProcessIdentity } from "../core/core-process-identity.js";
 
-/** One CIM snapshot, instead of launching PowerShell for each identity field. */
+/** One process handle, or one CIM snapshot on runtimes without FFI. */
 export async function readWindowsEngineIdentity(pid: number, timeoutMs = 3000): Promise<CoreProcessIdentity> {
   if (!Number.isSafeInteger(pid) || pid <= 0 || timeoutMs <= 0) return {};
+  const native = windowsProcess(pid, timeoutMs);
+  if (native !== undefined) return native ?? {};
   try {
     const raw = await new Promise<string>((resolve, reject) => {
       const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",

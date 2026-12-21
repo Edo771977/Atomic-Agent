@@ -1,5 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const probe = vi.hoisted(() => ({ exec: vi.fn(), end: vi.fn(), row: {} as Record<string, unknown>, error: null as Error | null }));
+// Exercise the existing Node 25 probes even on an FFI-capable host.
+vi.mock("../../native/windows-process.js", () => ({
+  windowsCore: () => undefined, windowsProcess: () => undefined, windowsListeners: () => undefined,
+}));
 vi.mock("node:child_process", async original => ({ ...await original<typeof import("node:child_process")>(), execFile: probe.exec }));
 import { readEngineIdentity } from "./engine-pid-identity.js";
 beforeEach(() => {
