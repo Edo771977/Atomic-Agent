@@ -317,6 +317,10 @@ jobs:
           - { slug: win32-arm64, arch: arm64, os: windows-11-arm, machine: 0xaa64 }
           - { slug: win32-x64, arch: x64, os: windows-2022, machine: 0x8664 }
     runs-on: ${{ matrix.os }}
+    # As in desktop.yml, keep pwsh's Archive module out of Windows PowerShell.
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: read
     env:
