@@ -27,6 +27,11 @@ browser.
 | `win32-arm64`  | win32    | arm64  | `windows-11-arm`   | `zip`    |
 | `win32-x64`    | win32    | x64    | `windows-2022`     | `zip`    |
 
+Windows ARM64 is built for desktop and CI only. The standalone CLI release,
+installer, npm and ACP use the public subset in `BUNDLE_TARGETS`.
+The ARM64 build uses ripgrep 16.0.0 with a pinned archive digest because
+14.1.1 does not ship a native Windows ARM64 executable.
+
 Run `npm run bundle:matrix -- --json` to get the JSON input for a GitHub
 Actions matrix strategy.
 

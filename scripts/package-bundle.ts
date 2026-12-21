@@ -23,7 +23,7 @@ import { join, resolve, dirname, basename } from "node:path";
 import { argv, exit, stdout, stderr } from "node:process";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
-import { BUNDLE_TARGETS, betterSqlite3BindingPath, currentTarget, BundleTarget } from "./bundle-targets.js";
+import { SEA_TARGETS, betterSqlite3BindingPath, currentTarget, BundleTarget } from "./bundle-targets.js";
 
 // `new URL(...).pathname` yields `/C:/...` on Windows; `fileURLToPath`
 // returns a native path so bundle staging works cross-platform.
@@ -41,10 +41,10 @@ async function pathExists(p: string): Promise<boolean> {
 
 function resolveTarget(arg: string | undefined): BundleTarget {
   if (!arg) return currentTarget();
-  const match = BUNDLE_TARGETS.find((t) => t.slug === arg);
+  const match = SEA_TARGETS.find((t) => t.slug === arg);
   if (!match) {
     throw new Error(
-      `unknown target "${arg}". Known targets: ${BUNDLE_TARGETS.map((t) => t.slug).join(", ")}`,
+      `unknown target "${arg}". Known targets: ${SEA_TARGETS.map((t) => t.slug).join(", ")}`,
     );
   }
   return match;
