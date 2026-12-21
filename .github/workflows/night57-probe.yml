@@ -82,3 +82,48 @@ jobs:
           $exe = (Get-ChildItem "$env:RUNNER_TEMP/sea" -Filter atomic-agent.exe -Recurse).FullName
           $env:ATOMIC_AGENT_STATE_DIR = "$env:RUNNER_TEMP/terminal"
           python scripts/night57-tui.py $exe 20
+
+      - uses: actions/setup-node@v4
+        if: ${{ matrix.arch == 'x64' && matrix.node == '26.15.1' }}
+        with:
+          node-version: '25.7.0'
+      - name: Alternate twenty fresh processes per build on one runner
+        if: ${{ matrix.arch == 'x64' && matrix.node == '26.15.1' }}
+        shell: bash
+        run: |
+          set -e
+          test "$ATOMIC_AGENT_N57_SMOKE" = "1"
+          npm ci
+          npm run build
+          npm run bundle:sea
+          npm run bundle:fetch-assets
+          npm run bundle:build-binary
+          npx tsx scripts/package-bundle.ts win32-x64
+      - name: Compare packaged runtimes offline
+        if: ${{ matrix.arch == 'x64' && matrix.node == '26.15.1' }}
+        shell: pwsh
+        run: |
+          if ($env:ATOMIC_AGENT_N57_SMOKE -ne '1') { throw 'missing opt-in' }
+          Expand-Archive 'bundle/atomic-agent-win32-x64.zip' "$env:RUNNER_TEMP/sea25"
+          $builds = @{
+            old = (Get-ChildItem "$env:RUNNER_TEMP/sea25" -Filter atomic-agent.exe -Recurse).FullName
+            new = (Get-ChildItem "$env:RUNNER_TEMP/sea" -Filter atomic-agent.exe -Recurse).FullName
+          }
+          $env:ATOMIC_AGENT_OFFLINE = '1'
+          $env:ATOMIC_AGENT_TUI_SKIP_LLAMA_SETUP = '1'
+          foreach ($tag in 'old','new') {
+            Write-Host "runtime=$tag version=$((Get-Item $builds[$tag]).VersionInfo.FileVersion) bytes=$((Get-Item $builds[$tag]).Length)"
+          }
+          Set-Location $env:RUNNER_TEMP
+          foreach ($i in 1..20) {
+            $order = if ($i % 2) { 'old','new' } else { 'new','old' }
+            foreach ($tag in $order) {
+              $env:ATOMIC_AGENT_STATE_DIR = "$env:RUNNER_TEMP/paired-$tag-$i"
+              $exe = $builds[$tag]
+              $t = [Diagnostics.Stopwatch]::StartNew()
+              $line = & $exe --version
+              $ms = $t.ElapsedMilliseconds
+              if ($LASTEXITCODE -ne 0 -or $line -notmatch 'atomic-agent') { throw 'boot' }
+              Write-Host "pair=$i runtime=$tag ms=$ms"
+            }
+          }
