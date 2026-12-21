@@ -129,3 +129,24 @@ it("rejects partial TCP tables, stale exits and broken process inventories", asy
   expect(calls.CloseHandle).toHaveBeenCalledOnce();
   expect(exec).not.toHaveBeenCalled();
 });
+
+it("keeps successful CLI stderr clean and forwards unrelated warnings even on a failed load", async () => {
+  const { getBuiltinModule } = fixture();
+  const emit = vi.fn();
+  Object.defineProperty(process, "emitWarning", { configurable: true, writable: true, value: emit });
+  const ffi = getBuiltinModule();
+  const load = () => {
+    process.emitWarning("FFI is an experimental feature and might change at any time", "ExperimentalWarning");
+    process.emitWarning("other", "ExperimentalWarning");
+    process.emitWarning("still visible", "Warning");
+    return ffi;
+  };
+  getBuiltinModule.mockImplementationOnce(load);
+  expect(await readWindowsEngineIdentity(pid)).toEqual({ pidStartTimeMs: start, pidExecutable: image });
+  expect(process.emitWarning).toBe(emit);
+  expect(emit.mock.calls).toEqual([["other", "ExperimentalWarning"], ["still visible", "Warning"]]);
+  getBuiltinModule.mockImplementationOnce(() => { throw Error("SENTINEL"); });
+  expect(await readWindowsEngineIdentity(pid)).toEqual({});
+  expect(process.emitWarning).toBe(emit);
+  expect(exec).not.toHaveBeenCalled();
+});

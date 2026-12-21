@@ -26,7 +26,7 @@ import { argv, exit, platform, stdout, stderr } from "node:process";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import {
-  BUNDLE_TARGETS,
+  SEA_TARGETS,
   currentTarget,
   type BundleTarget,
 } from "./bundle-targets.js";
@@ -219,7 +219,7 @@ async function readBinary(path: string): Promise<Buffer> {
 
 async function main(): Promise<number> {
   const opts = parseArgs(argv.slice(2));
-  const targets = opts.all ? BUNDLE_TARGETS : [currentTarget()];
+  const targets = opts.all ? SEA_TARGETS : [currentTarget()];
   stdout.write(
     `fetch-assets: ripgrep ${[...new Set(targets.map(ripgrepVersion))].join(", ")} for ${targets.length} target(s)\n`,
   );
