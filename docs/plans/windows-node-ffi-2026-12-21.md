@@ -120,8 +120,12 @@ Osservata la rimozione della firma di node.exe prima di postject.
 includere la libreria Skia nelle liste di signtool prima della copia e verificare
 anche il contenuto estratto. Non distribuire la build locale.
 
-**Non eseguita** la SEA ARM64. [desktop.yml](../../.github/workflows/desktop.yml)
-costruisce con Node ARM64 su windows-11-arm e impacchetta poi da x64.
+**Eseguita** la prova di build Windows ARM64, **non eseguito** il binario. [desktop.yml](../../.github/workflows/desktop.yml)
+prevede Node ARM64 su windows-11-arm e il confezionamento successivo da x64.
+Il fork però omette win32-arm64 sia nella [matrice dei target](../../scripts/bundle-targets.ts)
+sia nella [mappa ripgrep](../../scripts/fetch-assets.ts). Il [runner ARM64 con 26.15.1](https://github.com/Edo771977/Atomic-Agent/actions/runs/50744723901/job/156587802146)
+si ferma con `unsupported build host: platform=win32 arch=arm64`.
+Serve una decisione separata sul supporto desktop prima di poterlo convalidare.
 Il secondo Node non determina il runtime incorporato. L’architettura è
 rifiutata esplicitamente in [windows.ts](../../src/tools/os/media-text/vision/windows.ts).
 `git ls-files 'desktop/*'` è vuoto nel fork. La verifica del prodotto desktop
