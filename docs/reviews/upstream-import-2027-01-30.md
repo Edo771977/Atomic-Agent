@@ -68,6 +68,8 @@ esterno occupa altri 37.887.015 byte non compressi rispetto al pacchetto
 privo di canvas. **Non eseguita** una misura valida dei tempi di avvio
 sul PC locale. Tutti i cinque tentativi per versione finiscono con codice
 77 prima del comando, dopo circa 16 s. Anche la TUI locale si ferma qui.
+Ultima ripetizione sul 26 a prove concluse, stesso codice in 16.198 ms e
+nessun server residuo. [Verifica iniziale](../../src/cli/runtime-tool-boundary.ts).
 
 ### Processi e test nativi
 
@@ -113,8 +115,22 @@ Criterio per la TUI, prima schermata leggibile. Nessun messaggio inviato.
 | [25.7.0](https://github.com/Edo771977/Atomic-Agent/actions/runs/50745816605/job/156591237467) | 1.327 ms | 1.064,5 ms | 1.053–1.327 ms | 20/20 | 2,31 s |
 | [26.15.1](https://github.com/Edo771977/Atomic-Agent/actions/runs/50745816605/job/156591237860) | 1.274 ms | 743,5 ms | 736–1.274 ms | 20/20 | 1,72 s |
 
-Il segno della differenza si inverte. **Non eseguita** una serie alternata
-sullo stesso runner. Non concludere che l’avvio sia rallentato o accelerato.
+Il segno della differenza si inverte tra runner. **Eseguita** quindi una
+[terza serie alternata sullo stesso Windows x64](https://github.com/Edo771977/Atomic-Agent/actions/runs/50747772344/job/156597414633)
+fuori dal checkout. Venti coppie, invertendo l’ordine a ogni giro.
+Processo e stato nuovi, cache del sistema non svuotata. La TUI 26 era già
+stata aperta su questo host. La prima misura di ogni serie non rappresenta
+quindi il primo accesso al disco dopo un riavvio del PC.
+
+| Runtime | Primo avvio della serie | Mediana su 20 | Min–max |
+|---|---:|---:|---:|
+| 25.7.0 | 1.182 ms | 1.067 ms | 1.042–1.182 ms |
+| 26.15.1 | 1.003 ms | 983,5 ms | 965–1.073 ms |
+
+La differenza tra le mediane di `--version` è di −83,5 ms (−7,8%).
+La mediana dei risparmi per coppia è 82 ms. Il 26 ha impiegato meno
+tempo in 20 coppie su 20 su questa macchina. Il dato non misura la
+latenza della chat, la prima inferenza o altri PC.
 
 ### Visione, OCR e browser sul PC Windows x64
 
@@ -214,8 +230,15 @@ Sulla bozza anche il controllo dei tipi degli script e 80/80 casi mirati
 `transcribe`). **Simulati** gli scenari con fixture. Il test locale
 del renderer su Windows seleziona 1 caso su 28 per piattaforma. Per
 l’isolamento reale Linux vedere i job bubblewrap. Nessuna nuova regola
-di rifiuto o modifica ai test esistenti. **Non eseguita** una nuova
-matrice dedicata a symlink, nomi 8.3 e volumi alternativi sul pacchetto.
+di rifiuto o modifica ai test esistenti.
+
+**Eseguiti** nuovamente `vision-host.test.ts` e `media-text-consumer.test.ts`
+con `ATOMIC_AGENT_VISION_E2E=1` e `ATOMIC_AGENT_VISION_SHORT_PATH=1`.
+465/465 su Windows 26.15.1, compresi i 35 casi che richiedono l’opzione
+esplicita nel secondo file. Verifiche reali su socket locali, cartella
+annidata con spazi, junction e alias 8.3 per 20 giri. **Simulati** risposta
+HTTP, unità D:, symlink del progetto e casi di mascheramento dei sentinel.
+**Non eseguita** una prova su un secondo volume fisico del pacchetto.
 
 ## C · Upstream
 
@@ -225,34 +248,50 @@ Nessun commit nuovo dalla notte 56. Secondo fetch e
 
 ## D · Confronto CI e ordine di revisione
 
-**Eseguita** la lettura di GitHub Actions il 21 dicembre alle 08:03:54
+**Eseguita** la lettura di GitHub Actions il 21 dicembre alle 08:22:32
 di Roma. [Test di main](https://github.com/Edo771977/Atomic-Agent/actions/runs/50740721658)
 18/18, [audit](https://github.com/Edo771977/Atomic-Agent/actions/runs/50740721657)
 verde. Nei [test di B](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721798)
-riusciti Linux con e senza canvas, macOS browser, smoke offline e diagnosi
-del runner Windows. In corso Windows core e tre campioni di W10.2. I tre
-verdetti sulla mediana devono ancora partire. Già verdi
+18/18 come su main, compresi Linux con e senza canvas, macOS browser,
+smoke offline, diagnosi del runner Windows, Windows core, nove campioni
+e tre verdetti di W10.2. Nessun fallimento nuovo nella CI della PR.
+Verdi anche i sei controlli aggiuntivi di
 [isolamento LSP](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721763),
 [immagine](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721807)
 e [bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721974).
 Nessun test modificato, disabilitato o messo in quarantena. Il filtro
 storico di `windows-usage-repeated.yml` non si attiva su queste PR.
+`usage-operator-native.test.ts` resta incluso in Windows core.
+
+**Eseguito** il confronto dei log W10.2 su Linux. Ogni intervallo sotto
+riporta il minimo e il massimo delle 21 mediane di tre misure per percorso.
+63/63 verifiche superate per versione del codice, nessun picco segnalato.
+Questi rapporti misurano il costo dei passi sul runtime Linux invariato.
+
+| Percorso | main | B |
+|---|---:|---:|
+| grammar | [0,974–1,030](https://github.com/Edo771977/Atomic-Agent/actions/runs/50740721658/job/156592876112) | [0,962–1,040](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721798/job/156605710393) |
+| native_tools | [0,982–1,030](https://github.com/Edo771977/Atomic-Agent/actions/runs/50740721658/job/156592876142) | [0,981–1,045](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721798/job/156605710435) |
+| skipped | [0,937–1,027](https://github.com/Edo771977/Atomic-Agent/actions/runs/50740721658/job/156592876511) | [0,968–1,041](https://github.com/Edo771977/Atomic-Agent/actions/runs/50743721798/job/156605710382) |
+
+La tabella delle PR fotografa i commit indicati. Un aggiornamento del
+rapporto avvia una nuova serie su D. Il ramo di prova separato non è
+un controllo della PR B.
 
 | Ordine | Livello e PR | Ramo | Commit | CI GitHub |
 |---|---|---|---|---|
-| 1 | [doc/test] [#659 studio](https://github.com/Edo771977/Atomic-Agent/pull/659) | night57/a-study | `a40fd5d07c` | 5 SUCCESS, 11 IN_PROGRESS, 1 SKIPPED (promptfoo) |
-| 2 | [doc/test] rapporto | night57/d-report | in preparazione | non ancora aperta alla lettura |
-| Solo dopo decisione | [sicurezza] [#658 bozza](https://github.com/Edo771977/Atomic-Agent/pull/658) | night57/b-windows | `94a9d7939a` | 17 SUCCESS, 4 IN_PROGRESS |
+| 1 | [doc/test] [#659 studio](https://github.com/Edo771977/Atomic-Agent/pull/659) | night57/a-study | `a40fd5d07c` | 11 SUCCESS, 5 IN_PROGRESS, 1 SKIPPED (promptfoo) |
+| 2 | [doc/test] [#660 rapporto](https://github.com/Edo771977/Atomic-Agent/pull/660) | night57/d-report | `acfa316d3f` | 6 SUCCESS, 10 IN_PROGRESS |
+| Solo dopo decisione | [sicurezza] [#658 bozza](https://github.com/Edo771977/Atomic-Agent/pull/658) | night57/b-windows | `94a9d7939a` | 24 SUCCESS, finita |
 | Fuori sequenza | [#437 preesistente](https://github.com/Edo771977/Atomic-Agent/pull/437), senza livello nel titolo | codex/w301-cloud-favorites | `56ab053911` | 14 SUCCESS, 1 FAILURE su [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
 
 Tre rami direttamente da main. **Eseguito** `git merge-tree --write-tree`
 contro main e fra ogni coppia senza conflitti. Nessuna PR unita.
 Il ramo di sola prova `night57/probe-sea` non è da unire. Resta a
-disposizione del proprietario. La [misura alternata sullo stesso host](https://github.com/Edo771977/Atomic-Agent/actions/runs/50747772344)
-è in corso.
+disposizione del proprietario. Nell’[ultimo giro del ramo](https://github.com/Edo771977/Atomic-Agent/actions/runs/50747772344)
+entrambi i job x64 sono verdi e i due ARM64 rossi al recupero degli asset.
 
-**Prima di decidere su B** completare il confronto CI, verificare la
-firma dell’archivio estratto e chiarire il supporto ARM64. Su un PC GPU
+**Prima di decidere su B** verificare la firma dei binari estratti e chiarire il supporto ARM64. Su un PC GPU
 in cui si possa verificare l’identità dei processi, ripetere sul normale
 eseguibile la chat con ripresa, le tre immagini, l’annullamento, OCR,
 replay e il confine dei processi. Chiedere al proprietario di valutare
