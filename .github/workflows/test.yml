@@ -316,7 +316,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           cache: npm
       - run: npx --yes npm@12.2.2 ci --strict-allow-scripts
       - run: node scripts/run-tests.mjs src/sandbox/tool-runner-windows-cost.test.ts
@@ -345,7 +345,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           check-latest: true
           cache: npm
 

@@ -1,3 +1,7 @@
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { isSea } from "node:sea";
+
 // pdfjs-dist's native codec is optional, including at compile time. Keep
 // its small buffer-only interface here so an OCR-only build needs no addon.
 type Image = { width: number; height: number };
@@ -15,5 +19,10 @@ type Codec = {
 
 export async function loadVisionCodec(): Promise<Codec> {
   const name = "@napi-rs/canvas";
+  if (process.platform === "win32" && process.arch === "x64" && isSea()) {
+    // Resolve only the private codec shipped with this executable.
+    const pkg = join(dirname(process.execPath), "vendor", "vision", "node_modules", name);
+    return createRequire(import.meta.url)(pkg) as Codec;
+  }
   return import(name);
 }

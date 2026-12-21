@@ -323,6 +323,17 @@ async function main(): Promise<number> {
   // The opt-in OS keychain binding: same anchored-require layout.
   await copyKeyringRuntime(stageDir);
 
+  // Keep the existing optional decoder private to Windows x64 vision.
+  // A missing prebuild must fail packaging before an unusable release ships.
+  if (target.slug === "win32-x64") {
+    const scope = join(stageDir, "vendor", "vision", "node_modules", "@napi-rs");
+    await mkdir(scope, { recursive: true });
+    for (const pkg of ["canvas", "canvas-win32-x64-msvc"]) {
+      await cp(join(ROOT, "node_modules", "@napi-rs", pkg), join(scope, pkg), { recursive: true });
+    }
+    await stat(join(scope, "canvas-win32-x64-msvc", "skia.win32-x64-msvc.node"));
+  }
+
   const readme = [
     `atomic-agent CLI (${target.slug}, Node SEA)`,
     "",

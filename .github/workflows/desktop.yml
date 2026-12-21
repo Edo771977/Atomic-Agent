@@ -159,7 +159,7 @@ jobs:
         with:
           # Same pin as release.yml: the SEA needs Node >= 25.7 for
           # `"mainFormat": "module"`.
-          node-version: "25.7"
+          node-version: ${{ matrix.slug == 'win32-x64' && '26.15.1' || '25.7' }}
           check-latest: true
 
       # ---- agent bundle (mirrors release.yml) --------------------------------
@@ -269,6 +269,7 @@ jobs:
           if (Test-Path $rg) { $targets += (Get-Item $rg).FullName }
           $sqlite = @(Get-ChildItem -Path "node_modules\better-sqlite3\prebuilds\${{ matrix.slug }}.node" -ErrorAction SilentlyContinue) + @(Get-ChildItem -Path "node_modules\better-sqlite3\build\Release" -Filter "*.node" -ErrorAction SilentlyContinue)
           foreach ($f in $sqlite) { $targets += $f.FullName }
+          $targets += (Get-Item "node_modules\@napi-rs\canvas-win32-x64-msvc\skia.win32-x64-msvc.node" -ErrorAction Stop).FullName
 
           # signtool is a native command: check $LASTEXITCODE, a failure does
           # not trip $ErrorActionPreference.
@@ -602,7 +603,7 @@ jobs:
       - name: Setup Node.js (arm64)
         uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           check-latest: true
           # An x64 Node here (emulated) would make an x64 agent inside an arm64 app.
           architecture: arm64

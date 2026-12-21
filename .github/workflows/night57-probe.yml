@@ -1,0 +1,72 @@
+name: Windows SEA probe
+on:
+  push:
+    branches: [night57/probe-sea]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, arch: x64, node: '25.7.0' }
+          - { os: windows-2022, arch: x64, node: '26.15.1' }
+          - { os: windows-11-arm, arch: arm64, node: '25.7.0' }
+          - { os: windows-11-arm, arch: arm64, node: '26.15.1' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      ATOMIC_AGENT_N57_SMOKE: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          architecture: ${{ matrix.arch }}
+      - run: npm ci
+      - run: npm run build
+      - run: npm run bundle:sea
+      - run: npm run bundle:fetch-assets
+      - run: npm run bundle:build-binary
+      - run: npx tsx scripts/package-bundle.ts win32-${{ matrix.arch }}
+      - name: Cold process, SQLite and runtime
+        shell: pwsh
+        run: |
+          if ($env:ATOMIC_AGENT_N57_SMOKE -ne '1') { throw 'missing opt-in' }
+          $slug = 'win32-${{ matrix.arch }}'
+          Expand-Archive "bundle/atomic-agent-$slug.zip" "$env:RUNNER_TEMP/sea"
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP/sea" -Filter atomic-agent.exe -Recurse).FullName
+          if (-not $exe) { throw 'no SEA' }
+          $env:ATOMIC_AGENT_OFFLINE = '1'
+          $env:ATOMIC_AGENT_TUI_SKIP_LLAMA_SETUP = '1'
+          node -p "process.version+' '+process.arch+' '+typeof process.getBuiltinModule('node:ffi')"
+          $times = foreach ($i in 1..20) {
+            $env:ATOMIC_AGENT_STATE_DIR = "$env:RUNNER_TEMP/cold-$i"
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            $line = & $exe --version
+            $ms = $t.ElapsedMilliseconds
+            if ($LASTEXITCODE -ne 0 -or $line -notmatch 'atomic-agent') { throw 'boot' }
+            $ms
+          }
+          Write-Host "bytes=$((Get-Item $exe).Length) elapsed_ms=$times"
+          $env:ATOMIC_AGENT_STATE_DIR = "$env:RUNNER_TEMP/doctor"
+          $data = & $exe doctor --json | ConvertFrom-Json
+          $sqlite = $data | Where-Object check -eq sqlite
+          if ($sqlite.status -ne 'ok') { throw 'sqlite' }
+          Write-Host 'SQLite OK'
+          if ($slug -eq 'win32-x64') {
+            $pkg = Join-Path (Split-Path $exe) 'vendor/vision/node_modules/@napi-rs/canvas'
+            node -e "const c=require(process.argv[1]); if(c.createCanvas(2,2).width!==2) throw Error()" $pkg
+            if ($LASTEXITCODE) { throw 'canvas' }
+          }
+          exit 0
+      - name: Windows Job Object
+        if: ${{ !cancelled() }}
+        run: node scripts/run-tests.mjs src/sandbox/tool-windows-job.test.ts src/sandbox/tool-runner-windows-cost.test.ts
+      - name: NDJSON
+        if: ${{ !cancelled() }}
+        run: node docs/reviews/w401-sidecar-startup-probe.mjs

@@ -42,11 +42,11 @@ statement outside a module`.
 - `npm ci`, `npm run build`, `npm test` — work on **Node ≥ 22.x**.
 - `npm run bundle:build-binary` — requires **Node ≥ 25.7**. The script
   verifies `process.versions.node` and exits fast with a clear message.
-- CI pins `node-version: "25.x"` in
-  [`release.yml`](../../.github/workflows/release.yml).
-
-Local setup: `nvm install 25 && nvm use 25` before `npm run
-bundle:build-binary`.
+- [CLI](../../.github/workflows/release.yml) and [desktop](../../.github/workflows/desktop.yml)
+  embed Node 26.15.1 on Windows and 25.7 on other systems. Match the
+  target runtime before building. Windows x64 packages also need the
+  locked optional canvas packages under `vendor/vision/node_modules`.
+  Only the opt-in vision decoder loads that private copy.
 
 ## Per-target build (runs on the target host)
 
