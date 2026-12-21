@@ -24,9 +24,29 @@ function bind(ffi: Ffi) {
     system: () => nt ??= ffi.dlopen("ntdll.dll", system).functions,
   };
 }
+// The first synchronous load emits a banner even for a successful, silent
+// CLI boundary check. Filter only that exact notice on the loading stack.
+// Never change warning listeners, child flags, or the user's trace mode.
+const initialized = new WeakSet<typeof process.getBuiltinModule>();
+function loadFfi() {
+  const load = process.getBuiltinModule;
+  if (initialized.has(load) || process.execArgv.includes("--trace-warnings") ||
+      process.env.NODE_OPTIONS?.includes("--trace-warnings")) return load("node:ffi");
+  const original = process.emitWarning;
+  try {
+    process.emitWarning = ((...args: unknown[]) => {
+      if (args[0] === "FFI is an experimental feature and might change at any time" &&
+          args[1] === "ExperimentalWarning") return;
+      Reflect.apply(original, process, args);
+    }) as typeof process.emitWarning;
+    const module = load("node:ffi");
+    initialized.add(load);
+    return module;
+  } finally { process.emitWarning = original; }
+}
 function native() {
   if (process.platform !== "win32") return;
-  const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi | undefined;
+  const ffi = loadFfi() as unknown as Ffi | undefined;
   if (!ffi) return;
   if (process.arch !== "x64" && process.arch !== "arm64") throw Error("Unsupported Windows ABI");
   const api = bindings.get(ffi) ?? bind(ffi);
