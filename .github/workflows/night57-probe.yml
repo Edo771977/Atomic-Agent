@@ -16,6 +16,9 @@ jobs:
           - { os: windows-11-arm, arch: arm64, node: '26.15.1' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     env:
       ATOMIC_AGENT_N57_SMOKE: '1'
       DO_NOT_TRACK: '1'
@@ -66,7 +69,7 @@ jobs:
           exit 0
       - name: Windows Job Object
         if: ${{ !cancelled() }}
-        run: node scripts/run-tests.mjs src/sandbox/tool-windows-job.test.ts src/sandbox/tool-runner-windows-cost.test.ts
+        run: node node_modules/vitest/vitest.mjs run src/sandbox/tool-windows-job.test.ts src/sandbox/tool-runner-windows-cost.test.ts --maxWorkers=1
       - name: NDJSON
         if: ${{ !cancelled() }}
         run: node docs/reviews/w401-sidecar-startup-probe.mjs
