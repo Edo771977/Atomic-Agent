@@ -3,6 +3,8 @@
 Status: current
 Owner: src/local-llm/server/
 
+On Windows, different owners on `127.0.0.1:port` and `[::]:port` withhold the managed key. The 401 guidance names both addresses without paths. A later snapshot may label an unknown stop with a fixed system or engine name, never authorize it.
+
 Read the parent [local-llm instructions](../AGENTS.md) and [lifecycle contract](../docs/lifecycle.md). This owner manages the external llama-server process when callers request a managed launch; external-mode clients connect without acquiring ownership of an operator's server. CLI, runtime and TUI retain their own orchestration, mode selection and shutdown responsibilities.
 
 ## Launch and process ownership

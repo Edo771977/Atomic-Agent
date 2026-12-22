@@ -3,6 +3,13 @@
 Status: current
 Owner: repository maintainers
 
+## First signed Windows release with Node 26
+
+- [ ] After SEA injection and signing, unpack the actual release archive. Locate `atomic-agent.exe` and the bundled `skia.win32-x64-msvc.node` (use the corresponding architecture for ARM64). Fail if either is missing.
+- [ ] Run `signtool verify /pa /v "$file"` for each file. Require exit 0, a trusted chain and a valid timestamp.
+- [ ] For both, run `Get-AuthenticodeSignature -LiteralPath $file`. Require `Status` equal to `Valid`. Match `SignerCertificate.Subject` against the approved release publisher and `SignerCertificate.Thumbprint` against the DigiCert KeyLocker certificate selected by `SM_CODE_SIGNING_CERT_SHA1_HASH` in the release workflow.
+- [ ] Record the archive hash and verification results before publishing. An unsigned local build cannot establish release provenance.
+
 ## Environment
 
 Use Node >=25.7 (the package/Volta floor supports ESM Node SEA) and `npm ci` with the lockfile. npm 12 runs a dependency's install script only when `allowScripts` in package.json decides it: `esbuild` is allowed (its platform-binary check); `better-sqlite3` 13.x ships prebuilt N-API binaries and is denied, because npm 12 still reports its implicit `node-gyp rebuild` (it carries a `binding.gyp`) and compiling would only replace the prebuilt binary; `fsevents` (ships its prebuilt binary) is denied. (`@sentry/esbuild-plugin` 11 no longer pulls in `@sentry/cli`, so it needs no entry.) Older npm ignores the field. `scripts/allow-scripts-policy.test.ts` fails when a lockfile package with `hasInstallScript`, or one shipping a `binding.gyp`, has no name-only decision, or an entry no longer matches one. Unit tests set an isolated ATOMIC_AGENT_STATE_DIR; never use personal state for fixtures. Root and local AGENTS.md govern contributor work; read the affected areas explicitly even if your client does not discover them automatically.

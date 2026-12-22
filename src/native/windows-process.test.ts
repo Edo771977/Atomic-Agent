@@ -1,11 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readWindowsEngineIdentity } from "../local-llm/server/windows-engine-identity.js";
-import { judgeEnginePid } from "../local-llm/server/engine-pid-identity.js";
+import { judgeEnginePid, noteSkippedStop } from "../local-llm/server/engine-pid-identity.js";
 import { findPortHolder } from "../local-llm/server/port-holder.js";
 import { coreProcessIdentityState, readCoreProcessIdentitySync, readCoreProcessIdentityAsync } from "../local-llm/core/core-process-identity.js";
 import { readProcessTable } from "../sandbox/tool-process-identity.js";
 
 const exec = vi.hoisted(() => vi.fn());
+const append = vi.hoisted(() => vi.fn());
+vi.mock("node:fs", async original => ({
+  ...await original<typeof import("node:fs")>(), appendFileSync: append,
+}));
 vi.mock("node:child_process", async original => ({
   ...await original<typeof import("node:child_process")>(), execFile: exec, execFileSync: exec, spawnSync: exec,
 }));
@@ -44,7 +48,7 @@ function fixture(path = image, owners = [pid]) {
     },
   };
   const dlopen = vi.fn((_name: string, _definitions: object) => ({ functions: calls }));
-  const ffi = { dlopen };
+  const ffi = { dlopen, getRawPointer: () => 0x10000n };
   const getBuiltinModule = vi.fn((): unknown => ffi);
   vi.stubGlobal("process", Object.create(process, {
     platform: { value: "win32" }, arch: { value: "x64" }, getBuiltinModule: { value: getBuiltinModule },
@@ -85,6 +89,51 @@ it("keeps parent and DMTF microseconds from one snapshot", () => {
   fixture();
   expect(readProcessTable().get(pid)).toEqual({ pid, ppid: 123, startTime: "133444736001234560" });
 });
+it.each([0, 4, pid, 123])("only permits zero creation time for idle (row %i)", id => {
+  const { calls } = fixture();
+  const census = calls.NtQuerySystemInformation;
+  calls.NtQuerySystemInformation = (info, buf, length, size) => {
+    census(info, buf, length, size);
+    if (id === pid) buf.writeBigInt64LE(0n, 32);
+    else {
+      size.writeUInt32LE(512);
+      buf.writeUInt32LE(256);
+      buf.writeBigUInt64LE(BigInt(id), 256 + 80);
+    }
+    return 0;
+  };
+  if (id === 0) expect(readProcessTable().get(pid)?.ppid).toBe(123);
+  else expect(() => readProcessTable()).toThrow("Windows process snapshot unavailable");
+});
+it.each(["System", "llama-server.exe", "D:\\SENTINEL\\System", "SENTINEL.exe"])(
+  "keeps protected image hints out of identity decisions (%s)", async name => {
+    const { calls } = fixture();
+    calls.OpenProcess.mockReturnValue(0n);
+    const census = vi.fn((_info: number, buf: Buffer, _length: number, size: Buffer) => {
+      size.writeUInt32LE(384);
+      buf.writeBigInt64LE(ticks, 32);
+      buf.writeBigUInt64LE(BigInt(pid), 80);
+      buf.writeUInt16LE(name.length * 2, 56);
+      buf.writeUInt16LE(name.length * 2 + 2, 58);
+      buf.writeBigUInt64LE(0x10100n, 64);
+      buf.write(name, 256, "utf16le");
+      return 0;
+    });
+    calls.NtQuerySystemInformation = census;
+    const verdict = await judgeEnginePid(pid, {
+      selfPid: 1, parentPid: 2, record: { pid, pidStartTimeMs: start, pidExecutable: image },
+    });
+    expect(verdict).toEqual({ signal: false, why: "unknown", image: null });
+    expect(census).not.toHaveBeenCalled();
+    if (verdict.signal) throw Error("unexpected signal");
+    noteSkippedStop("fake.log", pid, verdict);
+    const line = append.mock.lastCall?.[1];
+    expect(line).not.toMatch(/SENTINEL|[\\/]/);
+    expect(line.includes("System")).toBe(name === "System");
+    expect(line.includes("llama-server.exe")).toBe(name === "llama-server.exe");
+    expect(exec).not.toHaveBeenCalled();
+  },
+);
 it.each([[pid], [pid, pid], [pid, 9876]])("checks listener ownership across address families %s", async (...owners) => {
   fixture(image, [...owners]);
   const result = await findPortHolder(19600, { requireSingleOwner: true, exists: () => false });

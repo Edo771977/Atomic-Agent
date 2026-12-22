@@ -71,6 +71,13 @@ describe("LlamaServerClient on a 401 with our engine gone (ATO-1732)", () => {
 });
 
 describe("keyRefusedError with our engine gone (ATO-1732)", () => {
+  it("explains conflicting IPv4 and IPv6 listeners without echoing the unverified response", () => {
+    const refused = new LlamaServerError("D:\\SENTINEL\\app.exe", 401, "http://127.0.0.1:9931/completion");
+    const error = keyRefusedError(refused, false, "running", true);
+    expect(error.message).toContain("127.0.0.1");
+    expect(error.message).toContain("[::]");
+    expect(error.message).not.toMatch(/[\\/]|SENTINEL/);
+  });
   const refused = new LlamaServerError("llama-server returned http 401: Invalid API Key", 401, "http://127.0.0.1:9931/completion");
 
   it("keeps the status but discards foreign words and cause", () => {
