@@ -49,6 +49,17 @@ The nine unconditional W10.2 sample jobs and three **W10.2 complete-step cost** 
 
 [Anthropic live smoke](smoke-anthropic.ts): `npm run smoke:anthropic` checks the native Anthropic provider against the real API with the owner's own key, read as the runtime reads it: `ANTHROPIC_API_KEY` from the environment, else from `<stateDir>/.env` (put the key there once rather than typing a value into the shell, where a placeholder stays behind and overrides it); a malformed environment value (such as `...`) is never sent: the `.env` value replaces it with a one-line notice, else the run skips. It is not part of `npm test` or CI. Without a key it prints "skipped: ANTHROPIC_API_KEY is not set" with how to save it and exits 3 (skipped, so a wrapper never reads it as a pass); in offline mode it exits 2 without sending anything. It runs prompt caching (PASS when the second identical request reads from the cache), a one-tool round trip and an effort low/medium comparison on `claude-haiku-5-5` (`-- --model <id>` for another model in the official table), then prints the run's cost at the official prices. It refuses to start when the worst-case cost exceeds $0.25 unless `-- --max-usd <amount>` raises the cap, and stops once spend passes the cap. The key is never printed. Exit 1 means a check failed. Its unit test covers argument parsing, the budget, the verdicts and the key lookup. See [how to verify on your machine](../src/llm/docs/anthropic-messages.md#how-to-verify-on-your-machine).
 
+## Windows scenario series
+
+Run one batch per Windows host. With `ATOMIC_AGENT_SCENARIO_REPLAY_E2E=1`,
+`node scripts/run-windows-scenario-series.ts` runs the whole live consumer file.
+Optional arguments are Vitest test name patterns, one per series. For example,
+`node scripts/run-windows-scenario-series.ts "live check true round " "live check text-visible round " "live check value-ok round "`
+queues three series. Repeat patterns in the same command for more samples.
+Each process closes before the next starts. A failed series still fails the batch.
+Separate commands do not share the queue. The timing probe still requires
+`ATOMIC_AGENT_SCENARIO_TIMING=1`. No deadline or inventory changes.
+
 ## Explicit Windows UIA diagnostics
 
 The test-only windows-uia-native-proof.mjs and prove-windows-uia-hypotheses.mjs
