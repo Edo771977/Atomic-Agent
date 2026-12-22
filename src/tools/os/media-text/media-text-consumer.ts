@@ -100,6 +100,8 @@ function boundedText(masked: string, source = "audio locale"): { text: string; i
 
 /** One human-selected relative file and one request; never persists a transcript. */
 export async function consumeMediaText(path: string, ctx: Context, deps: MediaTextConsumerDependencies, requested?: string, engine?: "vision"): Promise<MediaTextConsumerResult> {
+  if (engine === "vision" && process.platform === "win32" && process.arch === "arm64")
+    return ask("La visione locale richiede Windows x64. Scegli --engine ocr.");
   if (engine === "vision" && !deps.vision) return ask("visione locale non configurata");
   if (engine === "vision" && (requested !== undefined || !/\.(png|jpe?g)$/i.test(path))) return ask("Scegli un PNG o JPEG senza --lang.");
   if (typeof path === "string" && deceptiveMediaName(path)) return ask("Nome non verificabile. Scegli un file senza caratteri di controllo o invisibili.");

@@ -80,7 +80,8 @@ async function main(): Promise<number> {
     // `@napi-rs/keyring` (opt-in OS keychain, ATO-474) loads a per-platform
     // `.node` prebuild the same way `better-sqlite3` does; it ships under
     // `node_modules/` next to the binary (see `copyKeyringRuntime`).
-    external: ["better-sqlite3", "playwright-core", "@napi-rs/keyring"],
+    // unzipper lazily requires this optional peer only for its unused Open.s3_v3 API.
+    external: ["better-sqlite3", "playwright-core", "@napi-rs/keyring", "@aws-sdk/client-s3"],
     // Bake the published version into the binary so `getAppVersion()`
     // (see src/version.ts) resolves without a shipped package.json.
     define: {

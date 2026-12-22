@@ -308,6 +308,64 @@ jobs:
       - name: Verify real Playwright Chromium takes precedence
         run: ATOMIC_AGENT_VERIFY_MAC_BROWSER=playwright node scripts/run-tests.mjs src/tools/verify/run-verify.test.ts
 
+  windows-sea:
+    name: SEA (${{ matrix.slug }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { slug: win32-arm64, arch: arm64, os: windows-11-arm, machine: 0xaa64 }
+          - { slug: win32-x64, arch: x64, os: windows-2022, machine: 0x8664 }
+    runs-on: ${{ matrix.os }}
+    # As in desktop.yml, keep pwsh's Archive module out of Windows PowerShell.
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    env:
+      ATOMIC_AGENT_STATE_DIR: ${{ github.workspace }}/.sea-test
+      ATOMIC_AGENT_OFFLINE: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+          architecture: ${{ matrix.arch }}
+      - run: npm ci
+      - run: npm run build
+      - run: npm run bundle:sea
+      - run: npm run bundle:fetch-assets
+      - run: npm run bundle:build-binary
+      - run: npx tsx scripts/package-bundle.ts ${{ matrix.slug }}
+      - run: node node_modules/vitest/vitest.mjs run scripts/windows-sea.test.ts
+      - name: Check native images and run SQLite from the package
+        shell: pwsh
+        run: |
+          Set-Location bundle/${{ matrix.slug }}
+          node -e "const fs=require('node:fs'); for(const f of process.argv.slice(1)){ const b=fs.readFileSync(f); if(b.readUInt16LE(b.readUInt32LE(60)+4)!==${{ matrix.machine }}) throw Error(f); }" atomic-agent.exe vendor/rg.exe node_modules/better-sqlite3/prebuilds/${{ matrix.slug }}.node
+          if ($LASTEXITCODE) { exit 1 }
+          Get-AuthenticodeSignature ./atomic-agent.exe | Select-Object Status
+          ./atomic-agent.exe --version
+          if ($LASTEXITCODE) { exit 1 }
+          # No model server is installed on these offline runners.
+          $raw = ./atomic-agent.exe doctor --json
+          $code = $LASTEXITCODE
+          $checks = $raw | ConvertFrom-Json
+          $sqlite = @($checks | Where-Object check -eq sqlite)
+          if ($sqlite.Count -ne 1 -or $sqlite[0].status -ne 'ok' -or
+              !$sqlite[0].message.Contains('prebuilds/${{ matrix.slug }}.node')) { throw 'Wrong SQLite binding' }
+          $sqlite[0].message
+          $failed = @($checks | Where-Object status -eq fail)
+          if ($code -eq 0 -and !$failed.Count) { exit 0 }
+          if ($code -eq 1 -and $failed.Count -eq 1 -and $failed[0].check -eq 'engine' -and
+              $failed[0].message.StartsWith('nothing answers at http://127.0.0.1:9931;')) {
+            Write-Host 'Offline engine absent as expected'
+            exit 0
+          }
+          throw 'Unexpected doctor failure'
+
   windows-runner-diagnosis:
     name: Windows inert runner diagnosis
     runs-on: windows-latest
@@ -316,7 +374,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           cache: npm
       - run: npx --yes npm@12.2.2 ci --strict-allow-scripts
       - run: node scripts/run-tests.mjs src/sandbox/tool-runner-windows-cost.test.ts
@@ -345,7 +403,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "25.7"
+          node-version: "26.15.1"
           check-latest: true
           cache: npm
 

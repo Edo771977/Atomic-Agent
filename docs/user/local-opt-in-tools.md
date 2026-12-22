@@ -482,13 +482,18 @@ disponibile solo il profilo da 4 miliardi di parametri (4 B) su GPU.
 Usa un profilo locale gestito, con la visione abilitata. Su Linux x64
 serve `/usr/bin/setpriv` del pacchetto util-linux. Su Windows x64 serve
 un Node che esponga `node:ffi` senza flag, per verificare il processo e
-chiuderlo in sicurezza. La prova è riuscita con Node 26.13.1 x64.
-Il Node 25.7.0 incorporato dalla build Windows del fork non offre FFI.
-Installare un altro Node sul PC non cambia quello incorporato. Per usare
-la visione avvia il fork dai sorgenti con un Node compatibile. Puoi
-anche scegliere esplicitamente `--engine ocr` per l’immagine.
-Serve anche il componente per le immagini `@napi-rs/canvas`. Il comando
-non installa né scarica nulla.
+chiuderlo in sicurezza. La nuova build Windows x64 incorpora Node
+26.15.1. Non serve installare Node sul PC. Il pacchetto include anche il decodificatore `@napi-rs/canvas`. Estrai tutto il pacchetto
+e conserva le cartelle `vendor` e `node_modules` accanto all’eseguibile.
+Il server e i due file del modello vanno preparati a parte. La visione
+non è disponibile nella build Windows ARM64.
+
+I vecchi pacchetti Windows con Node 25.7.0 restano senza FFI anche se
+installi un altro Node sul PC. Se compare la richiesta di Node con FFI,
+usa la nuova build x64 oppure avvia dai sorgenti con Node 26.15.1 x64
+e il decodificatore installato. Puoi scegliere `--engine ocr` per
+l’immagine. Anche da sorgenti e su Linux serve `@napi-rs/canvas`.
+Il comando non installa né scarica nulla.
 
 1. Scarica a mano i due file dalla [pagina ufficiale di Qwen](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/tree/1cd86afb9a95c410a6038ab3b40d8b578c892266).
    Salvali in una cartella privata, per esempio `llm` nella tua cartella

@@ -52,13 +52,26 @@ export const BUNDLE_TARGETS: readonly BundleTarget[] = [
   },
 ];
 
+// Desktop embeds an additional SEA. There is no standalone release asset
+// for it in the CLI installer, npm platform packages or ACP registry.
+export const SEA_TARGETS: readonly BundleTarget[] = [
+  ...BUNDLE_TARGETS,
+  {
+    platform: "win32",
+    arch: "arm64",
+    slug: "win32-arm64",
+    executableName: "atomic-agent.exe",
+    archiveExt: "zip",
+  },
+];
+
 export function currentTarget(): BundleTarget {
   const platform = process.platform as NodePlatform;
   const arch = process.arch as NodeArch;
-  const match = BUNDLE_TARGETS.find((t) => t.platform === platform && t.arch === arch);
+  const match = SEA_TARGETS.find((t) => t.platform === platform && t.arch === arch);
   if (!match) {
     throw new Error(
-      `unsupported build host: platform=${platform} arch=${arch}. Expand BUNDLE_TARGETS to add support.`,
+      `unsupported build host: platform=${platform} arch=${arch}. Expand SEA_TARGETS to add support.`,
     );
   }
   return match;

@@ -24,7 +24,13 @@ browser.
 | `darwin-x64`   | darwin   | x64    | `macos-15-intel`   | `tar.gz` |
 | `linux-x64`    | linux    | x64    | `ubuntu-22.04`     | `tar.gz` |
 | `linux-arm64`  | linux    | arm64  | `ubuntu-24.04-arm` | `tar.gz` |
+| `win32-arm64`  | win32    | arm64  | `windows-11-arm`   | `zip`    |
 | `win32-x64`    | win32    | x64    | `windows-2022`     | `zip`    |
+
+Windows ARM64 is built for desktop and CI only. The standalone CLI release,
+installer, npm and ACP use the public subset in `BUNDLE_TARGETS`.
+The ARM64 build uses ripgrep 16.0.0 with a pinned archive digest because
+14.1.1 does not ship a native Windows ARM64 executable.
 
 Run `npm run bundle:matrix -- --json` to get the JSON input for a GitHub
 Actions matrix strategy.
@@ -42,11 +48,11 @@ statement outside a module`.
 - `npm ci`, `npm run build`, `npm test` — work on **Node ≥ 22.x**.
 - `npm run bundle:build-binary` — requires **Node ≥ 25.7**. The script
   verifies `process.versions.node` and exits fast with a clear message.
-- CI pins `node-version: "25.x"` in
-  [`release.yml`](../../.github/workflows/release.yml).
-
-Local setup: `nvm install 25 && nvm use 25` before `npm run
-bundle:build-binary`.
+- [CLI](../../.github/workflows/release.yml) and [desktop](../../.github/workflows/desktop.yml)
+  embed Node 26.15.1 on Windows and 25.7 on other systems. Match the
+  target runtime before building. Windows x64 packages also need the
+  locked optional canvas packages under `vendor/vision/node_modules`.
+  Only the opt-in vision decoder loads that private copy.
 
 ## Per-target build (runs on the target host)
 

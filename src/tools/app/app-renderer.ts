@@ -2,7 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, sep } from "node:path";
-import { chromium, type Browser } from "playwright-core";
+import type { Browser } from "playwright-core";
+import { loadPlaywrightCore } from "../../native/load-playwright-core.js";
 import { findBwrap } from "../../sandbox/os-sandbox.js";
 import { APP_MAX_BYTES } from "./app-format.js";
 import { appRendererPolicy, parseAppRendererMessage } from "./app-render-policy.js";
@@ -58,6 +59,8 @@ export async function openAppRenderer(options: AppRendererOptions): Promise<AppR
   const cancel = () => { if (browser) void close().catch(() => {}); };
   signal.addEventListener("abort", cancel, { once: true });
   try {
+    const { chromium } = await loadPlaywrightCore();
+    if (signal.aborted) throw new Error("App renderer cancelled.");
     // Exactly fd 3/4 carry CDP through bwrap. No debugging TCP endpoint or inherited environment.
     browser = await chromium.launch({ executablePath: bwrap, ignoreDefaultArgs: true, args, headless: true, timeout: 15_000,
       env: { PATH: "/usr/bin:/bin", HOME: "/home/app", XDG_CONFIG_HOME: "/tmp/config", XDG_CACHE_HOME: "/tmp/cache", LANG: "C.UTF-8" } });
