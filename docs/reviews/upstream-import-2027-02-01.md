@@ -17,7 +17,7 @@ Rilevazioni del 22 dicembre 2026, ora di Roma. Il nome continua la sequenza rich
 | Annullamento visione | 5/5, 5,30–7,11 s. Esc solo dopo aver osservato il server tra i due discendenti della TUI. Nessuno dei due PID e nessun nuovo discendente al controllo finale | Nessuna serie equivalente nella tabella della 58 |
 | Identità dello stesso PID, 20 letture | Mediana 0,077 ms, estremi 0,056–1,132 ms | 0,18 ms con FFI |
 
-I tempi media includono la stabilizzazione dello schermo dopo il consenso. Al primo avvio, se la richiesta non appariva, la sonda ripresentava il comando prima di confermare. La serie Chromium e i controlli locali si sovrapponevano a parte delle prove. Il confronto non isola l’effetto delle unioni. **Non eseguita** una valutazione integrale della fedeltà delle trascrizioni.
+I tempi di OCR e visione includono la stabilizzazione dello schermo dopo il consenso. Al primo avvio, se la richiesta non appariva, la sonda ripresentava il comando prima di confermare. La serie Chromium e i controlli locali si sovrapponevano a parte delle prove. Il confronto non isola l’effetto delle unioni. **Non eseguita** una valutazione integrale della fedeltà delle trascrizioni.
 
 **Eseguita** su main la prova `ATOMIC_AGENT_WINDOWS_PROCESS_E2E=1` con `windows-process-host.test.ts`, 20/20. Su 767 righe dello snapshot nessuna nascita zero, compresi System (PID 4), Registry, Secure System e Memory Compression. Conservata la regola di main. **Simulati** PID 0 ammesso con nascita nulla e snapshot indeterminato per PID non nullo estraneo, cercato o genitore senza nascita.
 
@@ -65,7 +65,12 @@ Ripetere per `text-visible` e `value-ok` al posto di `true`. Ogni processo selez
 node scripts/run-windows-scenario-series.ts "live check true round " "live check true round " "live check true round "
 ```
 
-In corso la seconda metà del confronto. Il gruppo parallelo ha impiegato 958,9 s.
+| 60 check | Tempo totale | Scadenze | Somma mediana degli inventari | Coppie complete |
+|---|---:|---:|---:|---:|
+| Tre processi paralleli | 958,9 s | 60/60 | 67,33 s | 19 |
+| Tre processi in sequenza | 2.754,3 s | 60/60 | 53,95 s | 35 |
+
+Il runner ha atteso tutte le chiusure ed è uscito con codice 1. La coda riduce la sovrapposizione degli inventari. In questa misura il tempo di parete è 2,87 volte quello del gruppo parallelo e il numero di scadenze non migliora. Per questo la scelta rimane esplicita, senza cambiare la suite predefinita. Il costo del censimento resta una lacuna. **Eseguito** alle 13:38 il controllo finale di Chromium per i profili temporanei `scenario check`, zero corrispondenze. Il controllo finale non ricostruisce le identità mancanti durante i test.
 
 ### Value separato e lacuna di prodotto
 
@@ -81,7 +86,7 @@ In corso la seconda metà del confronto. Il gruppo parallelo ha impiegato 958,9 
 
 ## E · Audit di produzione
 
-**Eseguito** `npm audit --package-lock-only --omit=dev --audit-level=high`. Su main un avviso alto e cinque moderati. Sulla #663 uscita 0 e tre segnalazioni moderate. [Job GitHub verde](https://github.com/Edo771977/Atomic-Agent/actions/runs/51018898069/job/157513573547). Prima versione corretta [Mammoth 1.12.3](https://github.com/advisories/GHSA-fp33-4hh4-xjj5), fissata con npm install. La 1.12.2 è ancora esposta. Nessuna dipendenza di produzione aggiunta. Invariati il ruolo e l’ordine di grandezza documentato del pacchetto.
+**Eseguito** `npm audit --package-lock-only --omit=dev --audit-level=high`. Su main un avviso alto e cinque moderati. Sulla #663 uscita 0 e tre segnalazioni moderate. [Job GitHub verde](https://github.com/Edo771977/Atomic-Agent/actions/runs/51018898069/job/157513573547). Prima versione corretta [Mammoth 1.12.3](https://github.com/advisories/GHSA-fp33-4hh4-xjj5), fissata con npm install. La 1.12.2 è ancora esposta. Nessuna dipendenza di produzione aggiunta. Invariati il ruolo e l’ordine di grandezza documentato del pacchetto. **Eseguita** una build di confronto isolata con esbuild minificato, +747 byte. Questa misura include dipendenze condivise e non stima il peso incrementale nella SEA.
 
 **Sì, un DOCX ostile poteva bloccare la lettura.** L’[estrattore](../../src/tools/os/read-document/extractors/docx-extractor.ts) passa a Mammoth l’archivio verificato e le opzioni. Il normale percorso Markdown usa il valore predefinito vero di `includeEmbeddedStyleMap` e legge `mammoth/style-map`. I limiti ZIP non impediscono il lavoro del tokenizer su una stringa breve. La disattivazione esplicita esclude la mappa incorporata dal parsing. Con `includeTables: false`, `extractRawText` non passa dal tokenizer.
 
@@ -91,15 +96,15 @@ Aggiornati cron-parser a 5.11.0 e semver a 7.8.6. **Lacuna** per linkedom 0.18.1
 
 ## D · Ordine di unione dopo revisione
 
-**Eseguiti** lint, imports:check, typecheck:tests senza errori nuovi e docs:check per ciascuna proposta. Anche il controllo TypeScript degli script è verde su B. Tutti i rami partono da main. **Eseguito** `git merge-tree --write-tree` con main e fra ciascuna coppia. Nessun ramo di prova pubblicato. Il checkout per le mutazioni era senza ramo.
+Il primo docs:check di D ha rilevato due link ai file di B assenti su main. Corretti con riferimenti al commit di B. **Eseguiti** lint, imports:check, typecheck:tests senza errori nuovi e docs:check per ciascuna proposta. Anche il controllo TypeScript degli script è verde su B. Tutti i rami partono da main. **Eseguito** `git merge-tree --write-tree` con main e fra ciascuna coppia. Nessun ramo di prova pubblicato. Il checkout per le mutazioni era senza ramo.
 
 | Ordine | Livello e PR | Ramo | CI GitHub |
 |---:|---|---|---|
 | 1 | [sicurezza] [#663](https://github.com/Edo771977/Atomic-Agent/pull/663) | night59/e-audit, `e57a4e5aed` | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/51018898694) e audit verdi. 28 successi, 1 fallimento |
 | 2 | [sicurezza] [#664](https://github.com/Edo771977/Atomic-Agent/pull/664) | night59/a-windows, `2ef4d492d0` | 22 successi, inclusa la [prova nativa su Windows ARM64](https://github.com/Edo771977/Atomic-Agent/actions/runs/51020348511/job/157518500162), 1/1 in 18 ms |
 | 3 | [doc/test] [#665](https://github.com/Edo771977/Atomic-Agent/pull/665) | night59/b-series, `67c3b92e93` | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/51020526795) verde, 21 successi complessivi |
-| 4 | [doc/test] D, questo rapporto | night59/d-report | Da rilevare dopo il primo push. Stato delle altre PR alle 12:52. |
+| 4 | [doc/test] [#666](https://github.com/Edo771977/Atomic-Agent/pull/666) | night59/d-report | 21 successi sul [primo push](https://github.com/Edo771977/Atomic-Agent/actions/runs/51050926426) a `2be0a3a600`. La CI della modifica che registra questi dati va letta sulla PR. |
 
-E è stata aperta per prima. L’[audit di main](https://github.com/Edo771977/Atomic-Agent/actions/runs/50987702483) resta rosso alla base. Il [workflow](../../.github/workflows/audit.yml) filtra le PR per percorso. Su A, B e D il job non viene richiesto perché non cambiano dipendenze né workflow di audit.
+Fotografia GitHub delle 13:37, prima della chiusura del rapporto. Ultimo fetch di main ancora a `12d346caf9`. E è stata aperta per prima. L’[audit di main](https://github.com/Edo771977/Atomic-Agent/actions/runs/50987702483) resta rosso alla base. Il [workflow](../../.github/workflows/audit.yml) filtra le PR per percorso. Su A, B e D il job non viene richiesto perché non cambiano dipendenze né workflow di audit.
 
 **Eseguita** la lettura del [log Bubblewrap ARM64 della #663](https://github.com/Edo771977/Atomic-Agent/actions/runs/51018898092/job/157513574340). Fallisce `sandbox-git-integration.test.ts`, round 4 punto 3, con `Premature close` nel controllo delle esclusioni globali XDG. Per riprodurre usare il job Bubblewrap Linux ARM64 con un solo worker. Instabilità già segnalata, nessuna modifica o esclusione. **Non eseguita** la riproduzione locale Linux ARM64 dello stesso fallimento. Il [Test di main](https://github.com/Edo771977/Atomic-Agent/actions/runs/50987702388) è verde e non include quella prova ARM64.
