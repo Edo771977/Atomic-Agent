@@ -104,12 +104,26 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
-async function sampleStepCost(run: (side: CostSide) => Promise<number>, warmup = false) {
+async function sampleStepCost(run: (side: CostSide) => Promise<number>, smallInput = false) {
   // Fixed balanced warmup is discarded; sampling never retries until it passes.
-  if (warmup) for (const side of ["main", "branch", "branch", "main"] as const) await run(side);
+  if (smallInput) for (const side of ["main", "branch", "branch", "main"] as const) await run(side);
   const pairs: CostPair[] = [];
   async function pair(index: number, batch: boolean) {
     const values: CostPair = { main: 0, branch: 0 };
+    if (batch && smallInput) {
+      // For short 64 KiB steps, alternate within the timed window too.
+      // Keep both sides above the time floor and retain every matched step.
+      let steps = 0;
+      do {
+        const first = (index + steps) % 2 ? "branch" : "main";
+        const second = first === "main" ? "branch" : "main";
+        values[first] += await run(first);
+        values[second] += await run(second);
+        steps++;
+      } while (values.main < 500 || values.branch < 500);
+      pairs.push({ main: values.main / steps, branch: values.branch / steps });
+      return;
+    }
     for (const side of index % 2 ? ["branch", "main"] as const : ["main", "branch"] as const) {
       let elapsed = 0, steps = 0;
       do { elapsed += await run(side); steps++; } while (batch && elapsed < 500);
@@ -382,3 +396,27 @@ it("retains a real 30 percent slowdown after the discarded balanced warmup", asy
   const result = await sampleStepCost(async side => side === "main" ? 1000 : 1300, true);
   expect(result.ratio).toBeGreaterThan(1.2); expect(result.pairs).toHaveLength(5);
 });
+
+it.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1" || (costPath !== undefined && costPath !== "skipped"))(
+  "detects a candidate-only 30% cost on 64 KiB skipped data arrays", async () => {
+    // Replay the three reference step times from CI run 50770234702. Inject
+    // cost before batching, so the control exercises sampling and verdict.
+    for (const factor of [1, 1.3]) {
+      const ratios: number[] = [];
+      for (const ms of [5.872, 8.084, 8.023]) {
+        const calls: CostSide[] = [];
+        const sampled = await sampleStepCost(async side => {
+          calls.push(side);
+          return side === "branch" ? ms * factor : ms;
+        }, true);
+        expect(sampled.pairs).toHaveLength(6);
+        expect(calls.slice(6, 10)).toEqual(["branch", "main", "main", "branch"]);
+        expect(calls.filter(side => side === "main")).toHaveLength(calls.length / 2);
+        ratios.push(sampled.ratio);
+      }
+      const verdict = assessCost(ratios);
+      expect(verdict.median).toBeCloseTo(factor, 10);
+      expect(verdict.passed).toBe(factor === 1);
+    }
+  },
+);
