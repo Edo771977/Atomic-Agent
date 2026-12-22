@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import { describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 
@@ -12,6 +13,36 @@ const FIXTURE_PATH = resolve(
 );
 
 describe("docxExtractor", () => {
+  it("finishes a DOCX with an unterminated embedded style name", async () => {
+    const zip = await JSZip.loadAsync(await createDocx([{ kind: "paragraph", text: "Body" }]));
+    zip.file("mammoth/style-map", "p[style-name='" + "\\".repeat(64));
+    const data = await zip.generateAsync({ type: "nodebuffer" });
+    // A synchronous tokenizer can block Vitest's own timeout. Keep the fixture
+    // in memory and make the deadline enforceable from outside its event loop.
+    const worker = new Worker(String.raw`
+      const { parentPort, workerData } = require("node:worker_threads");
+      require("tsx/cjs");
+      const { docxExtractor } = require(workerData.module);
+      docxExtractor({ data: Buffer.from(workerData.data), sourcePath: "fixture.docx" })
+        .then(result => parentPort.postMessage({
+          text: result.text, warned: result.warnings.length > 0
+        }));
+    `, { eval: true, workerData: {
+      data, module: fileURLToPath(new URL("./docx-extractor.ts", import.meta.url)),
+    } });
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("DOCX conversion stalled")), 5000);
+        worker.once("message", resolve);
+        worker.once("error", reject);
+        worker.once("exit", () => clearTimeout(timer));
+      });
+      expect(result).toEqual({ text: "Body", warned: true });
+    } finally {
+      await worker.terminate();
+    }
+  }, 10000);
+
   it("describes referenced images using their verified names and sizes without reading the bytes", async () => {
     const image = Buffer.alloc(4096, 42);
     const data = await createDocx([
