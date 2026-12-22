@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
 
@@ -11,8 +12,8 @@ import { mkdir } from "node:fs/promises";
  *
  * Crucially this does **not** go through Playwright's own launcher;
  * Playwright would otherwise inject `--enable-automation` and a handful
- * of detectable tweaks. By driving `spawn()` ourselves Chrome looks
- * indistinguishable from a user-started instance.
+ * of detectable tweaks. Windows uses a Job Object assigned at creation. Other platforms use
+ * a regular Node child process.
  */
 
 export interface SpawnChromeInput {
@@ -27,33 +28,8 @@ export interface SpawnChromeInput {
 }
 
 export interface RunningChrome {
-  proc: ChildProcess;
+  proc: ChildProcess | ChromeJob;
   cdpUrl: string;
-}
-
-/**
- * Kill a process and its descendants. On Windows `proc.kill` only signals
- * the direct child, leaving Chrome's helper processes (GPU, renderers)
- * orphaned; `taskkill /T /F` walks the whole tree. Falls back to SIGKILL
- * when the pid is gone or taskkill cannot be spawned.
- */
-function killProcessTree(proc: ChildProcess): void {
-  if (process.platform === "win32" && typeof proc.pid === "number") {
-    try {
-      spawn("taskkill", ["/PID", String(proc.pid), "/T", "/F"], {
-        stdio: "ignore",
-        windowsHide: true,
-      });
-      return;
-    } catch {
-      // fall through to SIGKILL
-    }
-  }
-  try {
-    proc.kill("SIGKILL");
-  } catch {
-    // already dead
-  }
 }
 
 export async function spawnChrome(
@@ -61,7 +37,7 @@ export async function spawnChrome(
 ): Promise<RunningChrome> {
   await mkdir(input.userDataDir, { recursive: true });
 
-  const proc = spawn(input.executablePath, [...input.args], {
+  const proc = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : spawn(input.executablePath, [...input.args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: false,
   });
@@ -69,8 +45,10 @@ export async function spawnChrome(
   // Drain stdio so the kernel pipe buffer never fills up — Chrome prints
   // plenty to stderr (GPU process warnings, font loader chatter) and a
   // full pipe would stall the process after a few seconds.
-  proc.stdout?.on("data", () => undefined);
-  proc.stderr?.on("data", () => undefined);
+  if (!(proc instanceof ChromeJob)) {
+    proc.stdout?.on("data", () => undefined);
+    proc.stderr?.on("data", () => undefined);
+  }
 
   const exitPromise = new Promise<never>((_resolve, reject) => {
     proc.once("exit", (code, signal) => {
@@ -96,7 +74,8 @@ export async function spawnChrome(
       exitPromise,
     ]);
   } catch (err) {
-    killProcessTree(proc);
+    if (proc instanceof ChromeJob) await proc.stop(3000);
+    else proc.kill("SIGKILL");
     throw err;
   }
 
@@ -161,28 +140,23 @@ export function pickAvailableLoopbackPort(): Promise<number> {
 }
 
 /**
- * Politely ask a spawned Chrome to exit. We first try SIGTERM (which
+ * Windows jobs drain or report uncertainty within the original grace period.
+ * For regular children, politely ask Chrome to exit. We first try SIGTERM (which
  * Chrome handles by writing `exit_type=Normal`), then fall back to
  * SIGKILL after a grace period so the caller's shutdown path cannot
  * hang forever.
  */
 export async function stopChrome(
-  proc: ChildProcess,
+  proc: RunningChrome["proc"],
   graceMs = 3_000,
 ): Promise<void> {
+  if (proc instanceof ChromeJob) return proc.stop(graceMs);
   if (proc.exitCode !== null || proc.signalCode !== null) {
     return;
   }
   const exited = new Promise<void>((resolve) => {
     proc.once("exit", () => resolve());
   });
-  // Windows has no graceful SIGTERM for Chrome's process tree — go straight
-  // to `taskkill /T /F` so no orphaned helper processes linger.
-  if (process.platform === "win32") {
-    killProcessTree(proc);
-    await Promise.race([exited, delay(graceMs)]);
-    return;
-  }
   try {
     proc.kill("SIGTERM");
   } catch {
@@ -193,7 +167,7 @@ export async function stopChrome(
     delay(graceMs).then(() => "timeout" as const),
   ]);
   if (timed === "timeout") {
-    killProcessTree(proc);
+    proc.kill("SIGKILL");
     await exited;
   }
 }

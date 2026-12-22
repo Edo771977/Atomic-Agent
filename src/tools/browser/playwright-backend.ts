@@ -5,7 +5,6 @@ import { currentScenarioRead, type TextState, type ValueState } from "./scenario
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
-import type { ChildProcess } from "node:child_process";
 import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, CDPSession, Frame, Page } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
 import { loadPlaywrightCore } from "../../native/load-playwright-core.js";
@@ -66,6 +65,7 @@ import {
   pickAvailableLoopbackPort,
   spawnChrome,
   stopChrome,
+  type RunningChrome,
 } from "./spawn-chrome.js";
 import type {
   AnnotateReadInput,
@@ -177,7 +177,7 @@ export class ScenarioReplaySecretLimitError extends Error {
 
 export class PlaywrightBackend implements BrowserBackend {
   private context: PwBrowserContext | null = null;
-  private spawnedProc: ChildProcess | null = null;
+  private spawnedProc: RunningChrome["proc"] | null = null;
   private spawnedUserDataDir: string | null = null;
   private ready: Promise<void> | null = null;
   /** `"user-chrome"`: the tabs the agent opened, oldest first, active last. */
@@ -324,7 +324,7 @@ export class PlaywrightBackend implements BrowserBackend {
           // non-fatal: next launch will just show a crash bubble once
         }
       }
-      await stopChrome(this.spawnedProc).catch(() => undefined);
+      await stopChrome(this.spawnedProc);
       this.spawnedProc = null;
       this.spawnedUserDataDir = null;
     }

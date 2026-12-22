@@ -279,6 +279,8 @@ Successful trust grants no step execution, screen capability, network access,
 credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
+On Windows, the agent launches its own Chromium in a private Job Object at process creation. This requires 64-bit Node with `node:ffi`. Shutdown terminates the job and checks both its active process count and the original process handle for up to three seconds. If either check fails, shutdown reports uncertainty. An attached browser remains outside the job.
+
 Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
 
 

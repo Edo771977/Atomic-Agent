@@ -5,7 +5,6 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { ApprovalGate } from "../../approval/approval-gate.js";
 import { ToolRegistry } from "../tool-registry.js";
@@ -14,7 +13,7 @@ import { buildBrowserTools } from "./index.js";
 import { buildChromeLaunchArgs } from "./build-chrome-launch-args.js";
 import { decorateChromeProfile } from "./decorate-chrome-profile.js";
 import { findChromeExecutable } from "./find-chrome-executable.js";
-import { pickAvailableLoopbackPort, spawnChrome, type RunningChrome } from "./spawn-chrome.js";
+import { pickAvailableLoopbackPort, spawnChrome, stopChrome, type RunningChrome } from "./spawn-chrome.js";
 
 // Diagnostic only. Every fixture origin is PERMITTED. No user browser, blocked
 // navigation, secret, interception delay, disabled guard or alternate flag is used.
@@ -81,8 +80,7 @@ for (const mode of ["plain", "iframe", "preconnect"] as const) observe(`observes
     await closeCdp?.send("Browser.close").catch(() => undefined); await backend?.shutdown(); await connected?.close().catch(() => undefined);
     const proc = running?.proc;
     if (proc?.pid && proc.exitCode === null && proc.signalCode === null) {
-      if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { windowsHide: true }); else proc.kill("SIGKILL");
-      await Promise.race([once(proc, "exit").catch(() => undefined), new Promise(resolve => setTimeout(resolve, 2000))]);
+      await stopChrome(proc);
     }
     for (const socket of sockets) socket.destroy();
     for (const server of [origin, spy]) if (server) { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
