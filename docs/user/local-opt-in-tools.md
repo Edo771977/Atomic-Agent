@@ -221,6 +221,11 @@ immediately. Replay shows numbered outcomes and omits the page view.
 A failed check after an action warns that it may already have taken effect.
 Screen replay cannot use `value`.
 
+A `value`, `text` or `check` confirmation after the deadline stops replay with
+`passo N: verifica non completata entro il tempo previsto, chiedi all’umano`.
+A confirmation exactly at the deadline still passes. If a later read times
+out before returning, the last completed reading still applies.
+
 ### Exporting and reusing a form
 
 Export writes only the definition, including parameter names, secret flags, types and constraints.

@@ -378,6 +378,11 @@ AX/DOM disagreement or unreadable values require human review. Exclusions,
 ambiguity, unreadable frames and bridge failures still stop immediately.
 Only a fixed verdict leaves the comparison. Replay omits the final view.
 
+A `value`, `text` or `check` confirmation after the deadline stops replay with
+`passo N: verifica non completata entro il tempo previsto, chiedi all’umano`.
+A confirmation exactly at the deadline still passes. If a later read times
+out before returning, the last completed reading still applies.
+
 Version 1 also accepts a closed `check` step. See the [JSON example](../../../docs/user/local-opt-in-tools.md#browser-scenarios-in-the-tui).
 The stored content and trust digest include the entire step. Replay polls the
 guarded full ARIA view for one exact role/name, rechecking trust, read scope,
