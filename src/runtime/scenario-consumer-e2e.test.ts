@@ -1,4 +1,7 @@
 /** Executed only by explicit opt-in: disposable project/server and agent-owned Chromium. */
+import { isBuiltin } from "node:module";
+import { birthMs, cimRows, nativeRows, residualRows, type ProcessIdentity } from "./scenario-inventory.fixture.js";
+import { windowsProcess } from "../native/windows-process.js";
 import { expect, it, vi } from "vitest";
 import { createServer } from "node:http";
 import { execFileSync, spawn } from "node:child_process";
@@ -12,22 +15,27 @@ import { getConfig, resetConfigCache, USER_CONFIG_DEFAULTS } from "../config/ind
 import { PlaywrightBackend } from "../tools/browser/playwright-backend.js";
 import { approvalRequestPayload } from "../sidecar/approval-payload.js";
 const enabled = process.env.ATOMIC_AGENT_SCENARIO_REPLAY_E2E === "1";
-type ProcessIdentity = { pid: number; parent: number; birth: string };
+const source = process.platform !== "win32" ? "ps" : isBuiltin("node:ffi") ? "native" : "cim";
 function processRows(): ProcessIdentity[] {
-  return process.platform === "win32"
-    ? (JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CreationDate | ConvertTo-Json -Compress"], { encoding: "utf8", windowsHide: true })) as { ProcessId: number; ParentProcessId: number; CreationDate: string }[]).map(row => ({ pid: row.ProcessId, parent: row.ParentProcessId, birth: row.CreationDate }))
-    : execFileSync("ps", ["-eo", "pid=,ppid=,lstart="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent, ...birth] = line.trim().split(/\s+/); return { pid: Number(pid), parent: Number(parent), birth: birth.join(" ") }; });
+  if (source === "native") return nativeRows();
+  if (source === "cim") return cimRows();
+  return execFileSync("ps", ["-eo", "pid=,ppid=,lstart="], { encoding: "utf8" }).trim().split("\n").map(line => { const [pid, parent, ...birth] = line.trim().split(/\s+/); return { pid: Number(pid), parent: Number(parent), birth: birth.join(" ") }; });
 }
 function processTree(root: number, checkBirth = false): ProcessIdentity[] {
   const rows = processRows();
   // On Windows a stale parent PID may now belong to this fresh browser.
   // Never count an older, unrelated process as its descendant.
   const born = new Map<number, number>();
-  if (checkBirth) for (const row of rows) born.set(row.pid, Number(row.birth?.match(/^\/Date\((\d+)\)\/$/)?.[1]));
+  if (checkBirth) for (const row of rows) {
+    const ms = birthMs(row.birth);
+    if (ms !== undefined) born.set(row.pid, ms);
+  }
+  if (source !== "ps" && !rows.some(row => row.pid === root)) throw Error("Browser missing in inventory");
   const owned = new Set([root]); let changed = true;
   while (changed) {
     changed = false;
     for (const row of rows) if (owned.has(row.parent) && !owned.has(row.pid)) {
+      if (checkBirth && (!born.has(row.pid) || !born.has(row.parent))) throw Error("Missing browser process birth");
       if (checkBirth && born.get(row.pid)! < born.get(row.parent)!) continue;
       owned.add(row.pid);
       changed = true;
@@ -186,6 +194,8 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
     vi.stubEnv("ATOMIC_AGENT_STATE_DIR", state); vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars")); resetConfigCache();
     const backend = new PlaywrightBackend({ userDataDir: join(root, "agent-browser"), channel: "chrome", headless: true,
       executablePath: process.env.ATOMIC_AGENT_TEST_CHROME_PATH, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
+    const valueStates: string[] = [];
+    let lookups = 0;
     const create = backend.createScenarioReplaySession.bind(backend);
     vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => {
       timing?.mark("startBrowser");
@@ -193,6 +203,15 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       timing?.mark("sessionReady");
       const { context } = session as unknown as { context: import("playwright-core").BrowserContext };
       timing?.watch(context);
+      if (timing && valueStep) {
+        const lookup = session.scenarioValueState.bind(session);
+        vi.spyOn(session, "scenarioValueState").mockImplementation(async (...args) => {
+          lookups++;
+          const state = await lookup(...args);
+          valueStates.push(state ?? "unavailable");
+          return state;
+        });
+      }
       if (timing) {
         const navigate = session.navigate.bind(session);
         vi.spyOn(session, "navigate").mockImplementation(async input => {
@@ -270,6 +289,14 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       expect((await command("save test.json")).ok).toBe(true);
       expect((await command("trust ordinary")).ok).toBe(true);
       const result = await command("replay ordinary");
+      if (timing && valueStep) {
+        // Only fixed categories leave the replay. On main a completed
+        // present lookup can still produce the difference message.
+        const verdict = result.ok ? "passed" :
+          result.text.startsWith("passo 3: valore del campo diverso da quello atteso") ? "different" :
+          result.text.startsWith("passo 3: non verificabile") ? "unknown" : "other";
+        console.info("CHECK_VALUE " + JSON.stringify({ mode, round, lookups, valueStates, ok: result.ok, verdict }));
+      }
       if (isolated || duplicate) console.info("FRAME_RESULT", mode, round, { oopif, ok: result.ok });
       if (isolated) expect(oopif).toBe(true);
       if (valueStep) {
@@ -294,7 +321,11 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       expect(active.sessionStore.load(session.id)).toBeNull();
       for (const file of allFiles(state)) expect(readFileSync(file).includes(Buffer.from("passo 3:")), file).toBe(false);
       expect(JSON.stringify(sinks)).not.toContain("passo 3:");
-      const pid = (backend as unknown as { spawnedProc: { pid: number } }).spawnedProc.pid;
+      const proc = (backend as unknown as { spawnedProc: import("node:child_process").ChildProcess }).spawnedProc;
+      const pid = proc.pid!;
+      if (timing) proc.once("exit", () => console.info("CHECK_EXIT " + JSON.stringify({
+        source, mode, round, elapsed: performance.now() - start,
+      })));
       timing?.mark("inventoryStart");
       owned = processTree(pid, valueStep && process.platform === "win32");
       timing?.mark("inventoryEnd");
@@ -310,13 +341,21 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));
       await new Promise(resolve => setTimeout(resolve, 100));
       timing?.mark("finalStart");
-      const live = new Map(processRows().map(row => [row.pid, row.birth]));
-      timing?.mark("finalEnd");
-      const residual = owned.filter(row => live.get(row.pid) === row.birth);
-      await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      if (timing) await timing.report(mode, round);
+      let residual: ProcessIdentity[] | undefined;
+      try {
+        const rows = processRows();
+        timing?.mark("finalEnd");
+        residual = residualRows(owned, rows);
+      } finally {
+        // A locked profile can outlast Vitest. Preserve the verdict and
+        // observer evidence even if removing the fixture is still pending.
+        await Promise.all([
+          timing?.report(mode, round, owned, owned.length ? residual?.length : undefined),
+          rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+        ]);
+      }
+      console.info("CHECK_METRIC " + JSON.stringify({ source, mode, typed, owned: owned.length, iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: owned.length ? residual.length : null, ms: performance.now() - start }));
       expect(residual).toEqual([]);
-      console.info("CHECK_METRIC " + JSON.stringify({ mode, typed, owned: owned.length, iframe, positive, round, requests, clicks, pageClicks, extra: requests - afterClick, closed, residual: residual.length, ms: performance.now() - start }));
     }
   }, 30000);
 }
@@ -425,7 +464,7 @@ it.runIf(enabled).each(Array.from({ length: 20 }, (_, i) => i + 1))("live typed 
   }
 }, 30000);
 
-// An independent observer keeps polling even during the synchronous CIM
+// An independent observer keeps polling even during the synchronous
 // inventory. Only our PID/birth pairs go in, only counts and times come out.
 const observeExit = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -471,6 +510,7 @@ function replayTiming(start: number) {
   const before = load();
   const observer = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", observeExit],
     { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+  mark("observerSpawned");
   const lines = createInterface({ input: observer.stdout })[Symbol.asyncIterator]();
   // A failed observation is reported as missing, never a zero exit time.
   observer.on("error", () => observer.stdout.destroy());
@@ -490,21 +530,28 @@ function replayTiming(start: number) {
       });
     },
     async identify(root: number, owned: ProcessIdentity[]) {
-      const rows = owned.map(row => ({ pid: row.pid, birth: Number(row.birth.match(/^\/Date\((\d+)\)\/$/)?.[1]) }));
+      const rows = owned.map(row => ({ pid: row.pid, birth: birthMs(row.birth) }));
       const birth = rows.find(row => row.pid === root)?.birth;
-      observer.stdin.write(JSON.stringify({ root, rows: rows.filter(row => birth && row.birth >= birth) }) + "\n");
+      observer.stdin.write(JSON.stringify({ root, rows: rows.filter(row => birth && row.birth && row.birth >= birth) }) + "\n");
       ready = (await lines.next()).value === "ready";
       mark("observerReady");
     },
-    async report(mode: string, round: number) {
+    async report(mode: string, round: number, owned: ProcessIdentity[], residual?: number) {
       mark("end");
       const after = load();
       if (!observer.stdin.writableEnded) observer.stdin.end();
       try {
         const line = ready && (await lines.next()).value;
         const fast = line ? JSON.parse(line) : null;
+        // Independent live handles, without a third full census. A failed
+        // handle query cannot prove exit. Count only positive matches.
+        const confirmedLive = fast && source === "native" ? owned.filter(row => {
+          const proc = windowsProcess(row.pid);
+          return proc && proc.pidStartTimeMs === birthMs(row.birth);
+        }).length : null;
+        mark("observed");
         const cpu = 100 * (1 - (after.idle - before.idle) / (after.total - before.total));
-        console.info("CHECK_TIMING " + JSON.stringify({ mode, round, ...times, fast, cpu, memory: 100 * (1 - freemem() / totalmem()) }));
+        console.info("CHECK_TIMING " + JSON.stringify({ source, mode, round, ...times, fast, confirmedLive, residual: residual ?? null, cpu, memory: 100 * (1 - freemem() / totalmem()) }));
       } finally { observer.kill(); }
     },
   };
