@@ -1,0 +1,63 @@
+name: Night 61 macOS scenario measurement
+on:
+  push:
+    branches: [night61-e]
+    paths: [.github/workflows/night61-replay-macos.yml]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f641cd4a5bff3f3e3d3db941a6de6f0a6dfee3aa
+          persist-credentials: false
+          path: patch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+      - name: Install locked dependencies in detached checkout
+        working-directory: patch
+        run: |
+          test "$(git rev-parse HEAD)" = f641cd4a5bff3f3e3d3db941a6de6f0a6dfee3aa
+          npm ci --no-fund --no-audit
+      - name: Measure all groups on the same runner
+        working-directory: patch
+        env:
+          ATOMIC_AGENT_SCENARIO_REPLAY_E2E: "1"
+          ATOMIC_AGENT_SCENARIO_TIMING: "1"
+          ATOMIC_AGENT_TEST_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          test -x "$ATOMIC_AGENT_TEST_CHROME_PATH"
+          sw_vers
+          node -v
+          python3 - <<'PY'
+          import json, os, re, subprocess, time
+          failed = False
+          for n in (1, 3, 5):
+              for mode in ("true", "text-visible", "value-ok"):
+                  start = time.monotonic()
+                  args = ["node", "node_modules/vitest/vitest.mjs", "run",
+                          "src/runtime/scenario-consumer-e2e.test.ts", "-t", f"live check {mode} round "]
+                  jobs = []
+                  for i in range(n):
+                      path = os.path.join(os.environ["RUNNER_TEMP"], f"{n}-{mode}-{i}.log")
+                      with open(path, "w") as out:
+                          jobs.append((path, subprocess.Popen(args, stdout=out, stderr=subprocess.STDOUT)))
+                  codes = [proc.wait() for _, proc in jobs]
+                  print("GROUP", n, mode, codes, round(time.monotonic()-start, 2), flush=True)
+                  for path, proc in jobs:
+                      with open(path) as log:
+                          text = re.sub(r"\x1b\[[0-9;]*m", "", log.read())
+                      rows = [json.loads(v) for v in re.findall(r"CHECK_METRIC (\{.*\})", text)]
+                      print("RESULT", json.dumps(dict(n=n, mode=mode, code=proc.returncode,
+                            metrics=len(rows), residual=sum(r["residual"] for r in rows),
+                            owned=sum(r["owned"] for r in rows), failures=text.count(" FAIL "),
+                            timeouts=text.count("Test timed out in 30000ms"))), flush=True)
+                      if proc.returncode or len(rows) != 20:
+                          failed = True
+                          print("\n".join(line[:180] for line in text.splitlines()
+                                if " FAIL " in line or "Error:" in line or "Tests  " in line), flush=True)
+          raise SystemExit(int(failed))
+          PY
