@@ -143,6 +143,9 @@ describe("Core records never authorize a foreign listener", () => {
     const error = await client.complete({ prompt: "p" }).catch(e => e);
     expect(error.message).toContain("could not be authenticated");
     expect(error.message).not.toContain("Set ATOMIC_AGENT_LLAMA_API_KEY");
+    expect(error.message).toContain("127.0.0.1");
+    expect(error.message).toContain("[::]");
+    expect(error.message).not.toMatch(/[\\/]|old-secret/);
   });
 
   it.each(["chat", "embedding"] as const)("refreshes a verified %s record outside status's lock, then verifies under the lock", async role => {

@@ -1,4 +1,4 @@
-import { windowsProcess } from "../../native/windows-process.js";
+import { windowsProcess, windowsStopLabel } from "../../native/windows-process.js";
 import { readWindowsEngineIdentity } from "./windows-engine-identity.js";
 import { remainingStopMs, withinStopDeadline } from "./engine-stop-budget.js";
 import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
@@ -276,7 +276,9 @@ export async function dropNonEnginePid(pid: number, pidPath: string, logPath: st
 }
 export function noteSkippedStop(logPath: string, pid: number, verdict: Extract<EnginePidVerdict, { signal: false }>): void {
   // Fixed diagnostics: no executable paths or process-supplied text.
-  try { appendFileSync(logPath, `\n[atomic-agent] stop: recorded pid ${pid}: ${verdict.why}; not signalled\n`); }
+  const label = verdict.why === "unknown" && !verdict.image ? windowsStopLabel(pid) : undefined;
+  const hint = label ? " (later snapshot: " + label + ")" : "";
+  try { appendFileSync(logPath, `\n[atomic-agent] stop: recorded pid ${pid}: ${verdict.why}; not signalled${hint}\n`); }
   catch { /* best effort */ }
 }
 

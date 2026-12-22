@@ -340,6 +340,11 @@ jobs:
       - run: npm run bundle:build-binary
       - run: npx tsx scripts/package-bundle.ts ${{ matrix.slug }}
       - run: node node_modules/vitest/vitest.mjs run scripts/windows-sea.test.ts
+      - name: Verify the native process module on Windows ARM64
+        if: matrix.arch == 'arm64'
+        env:
+          ATOMIC_AGENT_WINDOWS_PROCESS_E2E: '1'
+        run: node node_modules/vitest/vitest.mjs run src/native/windows-process-host.test.ts
       - name: Check native images and run SQLite from the package
         shell: pwsh
         run: |

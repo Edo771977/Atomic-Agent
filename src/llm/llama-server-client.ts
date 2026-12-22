@@ -2638,7 +2638,9 @@ export function keyRefusedError(
   const advice = ownEngine === "gone"
     ? `${FOREIGN_KEY_REFUSAL_MESSAGE} ${FOREIGN_KEY_REFUSAL_ADVICE}`
     : keyWithheld || (ownEngine === "core_session" && !keySent)
-    ? "The local model session could not be authenticated. Restart the managed model (atomic-agent models stop, then atomic-agent models start)."
+    ? "The local model session could not be authenticated. " +
+      "Check the port. If different processes listen on IPv4 (127.0.0.1) and IPv6 ([::]), the agent withholds the key. " +
+      "Restart the managed model (atomic-agent models stop, then atomic-agent models start)."
     : keySent
     ? "The local model server refused the agent's key. " +
       "For the model the agent runs, restart it (atomic-agent models stop, then atomic-agent models start); " +
@@ -2648,6 +2650,13 @@ export function keyRefusedError(
   if (ownEngine === "gone") {
     const type = safeProviderErrorType(err.code);
     return new LlamaServerError(advice, 401, err.url, false, err.code, type ? { body: { type } } : undefined);
+  }
+  if (keyWithheld) {
+    const type = safeProviderErrorType(err.code);
+    return new LlamaServerError(advice, 401, err.url, false, type, {
+      ownEngine,
+      ...(type ? { body: { type } } : {}),
+    });
   }
   return new LlamaServerError(
     `${err.message}. ${advice}`,

@@ -12,7 +12,10 @@ const tcp = { GetExtendedTcpTable: fn(buf, buf, u, u, u, u) };
 const system = { NtQuerySystemInformation: fn(u, buf, u, buf) };
 type Args = (number | bigint | Buffer)[];
 type Api<T> = { [K in keyof T]: (...args: Args) => K extends "OpenProcess" ? bigint : number };
-type Ffi = { dlopen<T>(name: string, definitions: T): { functions: Api<T> } };
+type Ffi = {
+  dlopen<T>(name: string, definitions: T): { functions: Api<T> };
+  getRawPointer(data: Buffer): bigint;
+};
 
 // Cache bindings, never process evidence. Only absence of node:ffi selects legacy probes.
 const bindings = new WeakMap<Ffi, ReturnType<typeof bind>>();
@@ -22,6 +25,7 @@ function bind(ffi: Ffi) {
     kernel: () => k ??= ffi.dlopen("kernel32.dll", kernel).functions,
     tcp: () => ip ??= ffi.dlopen("iphlpapi.dll", tcp).functions,
     system: () => nt ??= ffi.dlopen("ntdll.dll", system).functions,
+    address: (data: Buffer) => ffi.getRawPointer(data),
   };
 }
 // The first synchronous load emits a banner even for a successful, silent
@@ -123,6 +127,19 @@ const unavailable = () => Error("Windows process snapshot unavailable");
 // Toolhelp + OpenProcess per PID could mix generations and omit protected
 // ancestors. Read only the fixed 64-bit prefix, never dereference image pointers.
 export function windowsProcessTable(): Map<number, Entry> | undefined {
+  return snapshot()?.result;
+}
+
+// Only fixed labels may reach the stop log. This is a later observation, never
+// evidence about the handle that failed or the identity of a recorded PID.
+const labels = ["System", "Registry", "Secure System", "Memory Compression",
+  "lsass.exe", "csrss.exe", "services.exe", "svchost.exe", "wininit.exe",
+  "winlogon.exe", "MsMpEng.exe", "llama-server.exe"];
+export function windowsStopLabel(pid: number): string | undefined {
+  try { return snapshot(pid)?.label; } catch { return undefined; }
+}
+
+function snapshot(labelPid?: number) {
   try {
     const api = native();
     if (!api) return undefined;
@@ -133,6 +150,7 @@ export function windowsProcessTable(): Map<number, Entry> | undefined {
       if (status === 0xc0000004) continue; // STATUS_INFO_LENGTH_MISMATCH
       const length = size.readUInt32LE();
       if (status || length > capacity) throw unavailable();
+      let label: string | undefined;
       for (let pos = 0; pos + 256 <= length;) {
         const next = data.readUInt32LE(pos);
         const pid = Number(data.readBigUInt64LE(pos + 80));
@@ -141,7 +159,19 @@ export function windowsProcessTable(): Map<number, Entry> | undefined {
         if (pid > 0xffffffff || ppid > 0xffffffff || result.has(pid) || born < 0n || (pid && !born)) throw unavailable();
         // DMTF has six fractional digits, FILETIME seven.
         result.set(pid, { pid, ppid, startTime: String(born / 10n * 10n) });
-        if (!next) return result;
+        if (pid === labelPid) {
+          // UNICODE_STRING.Buffer must point inside this entry. Convert it
+          // to a checked offset, never read memory through a native pointer.
+          const bytes = data.readUInt16LE(pos + 56);
+          const offset = Number(data.readBigUInt64LE(pos + 64) - api.address(data));
+          const end = next ? pos + next : length;
+          if (bytes && bytes <= 64 && !(bytes % 2) && bytes <= data.readUInt16LE(pos + 58) &&
+              offset >= pos + 256 && !(offset % 2) && offset + bytes <= end && end <= length) {
+            const name = data.toString("utf16le", offset, offset + bytes);
+            label = labels.find(candidate => candidate.toLowerCase() === name.toLowerCase());
+          }
+        }
+        if (!next) return { result, label };
         if (next < 256 || next % 8) throw unavailable();
         pos += next;
       }
