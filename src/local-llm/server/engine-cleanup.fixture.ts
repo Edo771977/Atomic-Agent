@@ -15,7 +15,6 @@ type Ffi = { dlopen<T>(dll: string, functions: T): { functions: {
   [K in keyof T]: (...args: (Buffer | number | bigint)[]) => K extends "CreateFileW" | "OpenProcess" ? bigint : number
 } } };
 export function watchEngine(dir: string, root: number, port: number) {
-  if (process.platform !== "win32" || process.env.ATOMIC_AGENT_ENGINE_OBSERVE !== "1") return;
   const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi;
   const k = ffi.dlopen("kernel32.dll", kernel).functions;
   const nt = ffi.dlopen("ntdll.dll", { NtQueryInformationFile: fn(p, b, b, u, u) }).functions;

@@ -20,7 +20,7 @@ import { stopDaemon } from "./daemon-lifecycle.js";
 import { isPortOpen } from "./process-release.js";
 import { resolvePidFilePath } from "../backend-paths.js";
 
-let observation: ReturnType<typeof watchEngine>;
+let observation: ReturnType<typeof watchEngine> | undefined;
 const fixtures: Array<{ dir: string; child: ChildProcess }> = [];
 afterEach(async () => {
   for (const { dir, child } of fixtures.splice(0)) {
@@ -66,7 +66,8 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("a managed child
   }, 30_000);
   it("stops through its live ChildProcess handle even if every start read fails", async () => {
     const f = await fixture();
-    observation = watchEngine(f.dir, f.child.pid!, f.port);
+    if (process.platform === "win32" && process.env.ATOMIC_AGENT_ENGINE_OBSERVE === "1")
+      observation = watchEngine(f.dir, f.child.pid!, f.port);
     observation?.sample("ready");
     await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 500 });
     observation?.sample("stop-return");
