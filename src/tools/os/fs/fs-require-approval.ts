@@ -105,6 +105,8 @@ export interface FsApprovalRequest {
   tool: string;
   reason: string;
   preview?: string;
+  /** Content-specific replacement, even inside a previously approved scope. */
+  oneShot?: true;
   affectedResources?: string[];
   /** Session working directory — the workspace root for scope resolution. */
   workingDir: string;
@@ -224,7 +226,7 @@ export async function requireFsApproval(
   const targetPaths = request.targetPaths ?? [];
   if (
     category !== "trust_config" &&
-    !mutation.ask &&
+    !request.oneShot && !mutation.ask &&
     options.approvals.fanoutScopes.allows(request.sessionId, request.paths) &&
     !(
       options.approvals.hasDeclinedTarget?.({
@@ -248,7 +250,7 @@ export async function requireFsApproval(
     return { category };
   }
   const outcome = await requireApproval(
-    mutation.ask ? { ...options, approvalRequired: true } : options,
+    mutation.ask || request.oneShot ? { ...options, approvalRequired: true } : options,
     {
       sessionId: request.sessionId,
       tool: request.tool,
@@ -265,6 +267,7 @@ export async function requireFsApproval(
           }
         : {}),
       reason: request.reason,
+      ...(request.oneShot ? { askEveryLevel: true as const } : {}),
       ...(request.preview !== undefined ? { preview: request.preview } : {}),
       ...(request.affectedResources !== undefined
         ? { affectedResources: request.affectedResources }
@@ -275,7 +278,7 @@ export async function requireFsApproval(
       targetPaths,
     },
     signal,
-    mutation.ask ? true : undefined,
+    mutation.ask || request.oneShot ? true : undefined,
   );
   return {
     category,

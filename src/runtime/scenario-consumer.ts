@@ -111,7 +111,15 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
     await verify();
     const bytes = await readAdmittedFile(target, MAX_FILE, ctx.signal, true);
     await verify();
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return {
+      raw: new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      async verify() {
+        await verify();
+        if (await deps.dispatchGuard("os.fs.read", args, ctx)) throw refusal();
+        if (!bytes.equals(await readAdmittedFile(target, MAX_FILE, ctx.signal, true, before))) throw refusal();
+        await verify();
+      },
+    };
   }
   return {
     async execute(raw: string, ctx: ToolContext, ui: ScenarioPresentation, sessionBirth?: string): Promise<ScenarioCommandResult> {
@@ -132,11 +140,15 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
               throw new ScenarioParameterError("confidential");
           };
           if (command.verb === "save") {
-            const raw = await readInput(command.value, ctx), scenario = parseScenarioContract(raw);
+            const { raw, verify } = await readInput(command.value, ctx), scenario = parseScenarioContract(raw);
             if (!scenario) throw refusal();
             browserOnly(scenario);
             checkText(scenario);
-            const saved = await store!.save(raw, ctx);
+            if (scenario.steps.some(s => s.kind === "type" && s.text !== undefined && deps.maskOutput(s.text) !== s.text))
+              throw new ScenarioParameterError("private-value");
+            const saved = await store!.save(raw, ctx, {
+              present: preview => ui.present(deps.maskOutput(preview)), verify,
+            });
             await store!.forgetTrust(saved.name, ctx);
             return { ok: true, text: deps.maskOutput(`Saved ${saved.name} · ${saved.hash}. Content is not trusted; use /scenario trust ${saved.name}.`) };
           }

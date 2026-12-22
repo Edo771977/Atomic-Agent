@@ -40,7 +40,7 @@ it.each(["list", 'export ordinary "new.json"', "save flow.json", "trust ordinary
 it("imports from a project subfolder with spaces/Unicode, revokes trust, lists metadata, trusts and replays", async () => {
   const consumer = createScenarioConsumer(deps);
   expect((await consumer.execute('save "flow.json"', ctx, ui())).ok).toBe(true);
-  expect(store.save).toHaveBeenCalledWith(JSON.stringify(scenario()), ctx); expect(store.forgetTrust).toHaveBeenCalledWith("ordinary", ctx);
+  expect(store.save).toHaveBeenCalledWith(JSON.stringify(scenario()), ctx, expect.objectContaining({ verify: expect.any(Function), present: expect.any(Function) })); expect(store.forgetTrust).toHaveBeenCalledWith("ordinary", ctx);
   expect(io.read).toHaveBeenCalledWith(file, 262144, ctx.signal, true);
   const list = await consumer.execute("list", ctx, ui()); expect(list.text).toContain("ordinary"); expect(list.text).toContain("127.0.0.1"); expect(list.text).toContain("2");
   expect((await consumer.execute("replay ordinary", ctx, ui())).ok).toBe(true); expect(store.trust).toHaveBeenCalledTimes(1); expect(run).toHaveBeenCalledWith("ordinary", ctx);
@@ -175,6 +175,20 @@ it("refuses confidential text before trust or browser and shows normal text only
       expect(result.text).not.toContain("Ordinary page");
     }
   }
+});
+
+it("rejects a swapped import source when confirmation returns", async () => {
+  store.save.mockImplementationOnce(async (_raw: string, _ctx: ToolContext, source: { present(text: string): void; verify(): Promise<void> }) => {
+    source.present("changed step");
+    io.lstat.mockResolvedValue(info(2n));
+    await source.verify();
+    return { name: "ordinary", hash: "b".repeat(64) };
+  });
+  const result = await createScenarioConsumer(deps).execute("save flow.json", ctx, ui());
+  expect(present).toHaveBeenCalledWith("changed step");
+  expect(result.ok).toBe(false);
+  expect(store.forgetTrust).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
 
 it("does not save known credentials as text literals", async () => {
