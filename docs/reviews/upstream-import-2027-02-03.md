@@ -3,7 +3,7 @@
 Status: review
 Owner: docs/reviews/
 
-Rilievi del 22 dicembre 2026, ora di Roma. Il nome continua la sequenza della Notte 60. **Eseguiti** fetch e controllo con `git merge-base --is-ancestor` su `origin/main` a `f4cd1b409b`. Esito 1 in tutti e tre i casi, con #667 a `f641cd4a5b`, #668 a `4d6e9138a8` e #669 a `58537d0531`, aperte e fuori dalla base. Le proposte partono indipendentemente da main. Solo checkout separati per le prove sulle PR precedenti.
+Rilievi del 22 e 23 dicembre 2026, ora di Roma. Il nome continua la sequenza della Notte 60. **Eseguiti** fetch e controllo con `git merge-base --is-ancestor` su `origin/main` a `f4cd1b409b`. Esito 1 in tutti e tre i casi, con #667 a `f641cd4a5b`, #668 a `4d6e9138a8` e #669 a `58537d0531`, aperte e fuori dalla base. Le proposte partono indipendentemente da main. Solo checkout separati per le prove sulle PR precedenti.
 
 **Risultato principale.** A parità di soglie, su Windows le scadenze di Vitest scendono da 540 a zero. La patch di arresto lascia visibili sei errori distinti di replay. Non attribuire a Chromium un confronto sul contenuto della pagina.
 
@@ -102,13 +102,15 @@ Nella [#670](https://github.com/Edo771977/Atomic-Agent/pull/670), linkedom 0.18.
 
 ## F · Upstream, controlli e revisione
 
-**Eseguiti** `git fetch upstream main` e `npm run upstream:status`. Nessun nuovo commit dopo `50b410e4e6`, nessun import. Nessuna unione o release. Soglie invariate, nessun test escluso o messo in quarantena.
+**Eseguiti** `git fetch upstream main` e `npm run upstream:status`. Nessun nuovo commit dopo `50b410e4e6`, nessun import. Nessuna unione o release. Soglie invariate, nessun test disattivato o messo in quarantena.
 
 **Eseguito** un nuovo fetch al termine delle serie Windows. Main e le tre punte iniziali sono invariati, tutte e tre ancora fuori da main. Su main [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/51076606839) e [Audit](https://github.com/Edo771977/Atomic-Agent/actions/runs/51076606777) sono verdi. Le prove su host sono distinte dai controlli automatici.
 
+**Eseguiti** `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` (659 diagnostiche note, zero nuove) e `npm run docs:check` sui sei rami. Con `git merge-tree --write-tree`, 45 coppie senza conflitti fra main, #667–#669 e #670–#675. Compatibilità testuale, senza esecuzione su un prodotto combinato.
+
 Ordine di lettura proposto. Il rosso della #667 resta aperto. Le tre proposte di sicurezza della notte sono in bozza. `promptfoo` saltato da GitHub è riportato a parte.
 
-| Ordine | PR | Punta | CI GitHub, 22 dicembre alle 23:52 di Roma |
+| Ordine | PR | Punta | CI GitHub, 23 dicembre alle 00:40 di Roma |
 |---:|---|---|---|
 | 1 | [#670](https://github.com/Edo771977/Atomic-Agent/pull/670) · D, dipendenze | `0de08e5715` | 25 successi |
 | 2 | [#668](https://github.com/Edo771977/Atomic-Agent/pull/668) · banco Windows | `4d6e9138a8` | 22 successi |
@@ -117,5 +119,5 @@ Ordine di lettura proposto. Il rosso della #667 resta aperto. Le tre proposte di
 | 5 | [#673](https://github.com/Edo771977/Atomic-Agent/pull/673) · B, Chromium | `5c80c7f23e` | 26 successi |
 | 6 | [#671](https://github.com/Edo771977/Atomic-Agent/pull/671) · A, sostituzione | `983534358c` | 26 successi |
 | 7 | [#669](https://github.com/Edo771977/Atomic-Agent/pull/669) · rapporto precedente | `58537d0531` | 21 successi, promptfoo saltato |
-| 8 | [#674](https://github.com/Edo771977/Atomic-Agent/pull/674) · E, prove per piattaforma | `67d79dfbed` | 18 controlli avviati, esito pendente |
-| 9 | F · questo rapporto | `night61-f` | Rilevazione prima della pubblicazione |
+| 8 | [#674](https://github.com/Edo771977/Atomic-Agent/pull/674) · E, prove per piattaforma | `67d79dfbed` | 21 successi sulla documentazione. Il job macOS separato è rosso |
+| 9 | [#675](https://github.com/Edo771977/Atomic-Agent/pull/675) · F, rapporto | `a9c62ce2bb` | 21 successi sul [primo invio](https://github.com/Edo771977/Atomic-Agent/actions/runs/51191396505). Punta e CI della registrazione finale sulla PR |
