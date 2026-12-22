@@ -37,7 +37,7 @@ node node_modules/vitest/vitest.mjs run src/runtime/scenario-inventory.test.ts -
 node node_modules/vitest/vitest.mjs run src/runtime/scenario-consumer-e2e.test.ts -t "live check true round "
 ```
 
-**Simulata** la prova inizialmente rossa per helper assente su main, poi quattro verdi su conversione, errori, identità e residui. **Eseguita** la mutazione con un processo figlio reale mantenuto vivo tramite stdin. Il controllo ha riconosciuto il residuo prima di chiudere il flusso e ha dato zero solo dopo l’uscita, 20/20. Riprodurre col primo comando filtrando `deliberately surviving`. Senza consenso le prove reali restano disattivate.
+**Simulati** i controlli su conversione, errori, identità e residui. Prima suite rossa per helper assente su main, poi quattro verdi. Un errore di sintassi durante la preparazione ha impedito un avvio preliminare. Corretto prima dei giri. Due prove esplorative value sono scadute e non rientrano nella matrice. **Eseguita** la mutazione con un processo figlio reale mantenuto vivo tramite stdin. Il controllo ha riconosciuto il residuo prima di chiudere il flusso e ha dato zero solo dopo l’uscita, 20/20. Riprodurre col primo comando filtrando `deliberately surviving`. Senza consenso le prove reali restano disattivate.
 
 ### Indipendenza dell’inventario
 
@@ -106,11 +106,11 @@ Questa riproduzione resta separata dai 540 giri. **Eseguito** alle 19:14 un altr
 
 **Eseguito** un nuovo fetch di main prima degli ultimi push. Base invariata. Nessun ramo di prova. **Eseguiti** lint, imports:check, typecheck:tests senza errori nuovi sulle 659 diagnostiche note e docs:check per ciascuna proposta. **Eseguito** `git merge-tree --write-tree` con main e fra ogni coppia. Nessun conflitto.
 
-| Ordine dopo revisione | Livello e PR | Ramo | CI GitHub |
+| Ordine dopo revisione | Livello e PR | Ramo | CI GitHub alle 20:02 |
 |---:|---|---|---|
-| 1 | [sicurezza] [#667](https://github.com/Edo771977/Atomic-Agent/pull/667) | night60-a | 25 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/51106758773/job/157816106761) |
-| 2 | [doc/test] [#668](https://github.com/Edo771977/Atomic-Agent/pull/668) | night60-b | 19 controlli in coda alle 19:15, incluso [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/51133453986) |
-| 3 | [doc/test] Rapporto | night60-d | Prima pubblicazione, CI da rilevare sulla PR |
+| 1 | [sicurezza] [#667](https://github.com/Edo771977/Atomic-Agent/pull/667) | night60-a | 25 successi su `f641cd4a5b` e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/51106758773/job/157816106761) |
+| 2 | [doc/test] [#668](https://github.com/Edo771977/Atomic-Agent/pull/668) | night60-b | 22 successi su `4d6e9138a8`, incluso [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/51133453986) |
+| 3 | [doc/test] [#669](https://github.com/Edo771977/Atomic-Agent/pull/669) | night60-d | 21 successi sul [primo push](https://github.com/Edo771977/Atomic-Agent/actions/runs/51133740758) a `60044fb017`. La CI della registrazione è sulla PR |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) preesistente | invariato | 14 successi e [Windows core reliability rosso](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
 
 **Eseguita** la lettura del log della #667. In `engine-owned-child.test.ts` il caso sullo stop tramite handle fallisce nella pulizia con EPERM alla riga 29. Il [Test di main](https://github.com/Edo771977/Atomic-Agent/actions/runs/51076606839) è verde. **Eseguito** sul PC dal checkout con codice di main `node node_modules/vitest/vitest.mjs run src/local-llm/server/engine-owned-child.test.ts -t "stops through its live ChildProcess"` con consenso E2E. Fallimento diverso, porta ancora aperta alla riga 61. Nessuna modifica o esclusione.
