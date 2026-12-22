@@ -62,7 +62,7 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
   // source imports locally without starting a second compiler process; cold
   // compiler startup must not consume the shell tool's first output window.
   const sourceHook = entry.pathname.endsWith(".ts")
-    ? `import {registerHooks} from 'node:module';import{existsSync}from'node:fs';const root=${JSON.stringify(new URL(".", entry).href)};registerHooks({resolve(s,c,n){if(s.endsWith('.js')&&c.parentURL?.startsWith(root)){const u=new URL(s.slice(0,-3)+'.ts',c.parentURL);if(u.href.startsWith(root)&&existsSync(u))return n(u.href,c)}return n(s,c)}});`
+    ? `import {registerHooks} from 'node:module';import{existsSync}from'node:fs';const root=${JSON.stringify(new URL(".", entry).href)};registerHooks({resolve(s,c,n){if(s.endsWith('.js')&&c.parentURL?.startsWith(root)){const u=new URL(s.slice(0,-3)+'.ts',c.parentURL);if((u.href.startsWith(root)||u.href===new URL('../native/windows-process.ts',root).href)&&existsSync(u))return n(u.href,c)}return n(s,c)}});`
     : "";
   const nodeArgs = isSea() ? ["--internal-tool-runner"] : [
     "--input-type=module", "-e", `${sourceHook}const path=process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD,token=process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;delete process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;import(${JSON.stringify(new URL(`./tool-runner-payload.${entry.pathname.endsWith(".ts") ? "ts" : "js"}`, import.meta.url).href)}).then(m=>m.readToolRunnerPayload(path,token)).then(p=>import(${JSON.stringify(entry.href)}).then(m=>m.runToolRunner(p))).catch(e=>{console.error('Tool runner unavailable: '+e.message);process.exit(77)})`,

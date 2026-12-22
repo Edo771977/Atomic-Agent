@@ -39,8 +39,12 @@ uses three processes on the same host, so allow for CPU contention.
 
 Each process compares the candidate with the same two hash-checked frozen
 modules. Both sides use the current catalog and simulated provider and
-dispatch. The 64 KiB balanced warmup, reference calibration and
-[paired sampling](../src/agent/step/README.md) are unchanged.
+dispatch. After the balanced 64 KiB warmup, a reference step under one
+second selects six timed pairs. Within each pair the executors switch
+order after every matched step until both have accumulated at least
+500 ms. This shares short-lived load and garbage collection across both
+sides, especially when parsing thousands of small arrays. All steps count.
+Larger inputs retain their [paired sampling](../src/agent/step/README.md).
 The log shows each process's paired ratios, then all three final ratios,
 their median and the verdict. The cost check fails above 1.20, including
 when two ratios are just over the limit. Each individual ratio above 1.35

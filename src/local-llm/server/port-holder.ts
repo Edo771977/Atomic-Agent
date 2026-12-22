@@ -1,3 +1,4 @@
+import { windowsListeners, windowsProcess } from "../../native/windows-process.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readlink as readlinkAsync } from "node:fs/promises";
@@ -66,6 +67,7 @@ export interface PortHolderDeps {
   /** Credential probes cannot choose one of several IPv4/IPv6 listeners. */
   requireSingleOwner?: boolean;
   run?: RunCommand;
+  timeoutMs?: () => number;
   platform?: NodeJS.Platform;
   exists?: (path: string) => boolean;
   readlink?: (path: string) => string;
@@ -77,11 +79,17 @@ export async function findPortHolder(
   port: number,
   deps: PortHolderDeps = {},
 ): Promise<PortHolder | null> {
-  const run = deps.run ?? runCommand;
+  const timeout = deps.timeoutMs;
+  const run = deps.run ?? (timeout
+    ? (file: string, args: readonly string[]) => runCommand(file, args, timeout())
+    : runCommand);
   const platform = deps.platform ?? process.platform;
-  const pid = await findListeningPid(port, run, platform, deps.requireSingleOwner);
+  const owners = platform === "win32" && !deps.run ? windowsListeners(port) : undefined;
+  const pid = owners === undefined ? await findListeningPid(port, run, platform, deps.requireSingleOwner)
+    : deps.requireSingleOwner ? singlePid(owners) : owners.find(id => id > 0) ?? null;
   if (pid === null) return null;
-  const executable = await readExecutablePath(pid, run, platform, deps.readlink);
+  const executable = owners === undefined ? await readExecutablePath(pid, run, platform, deps.readlink)
+    : windowsProcess(pid, deps.timeoutMs?.())?.pidExecutable ?? null;
   const coreDir = executable ? coreDataDirOf(executable, deps.exists) : null;
   let installedDir = executable ? atagDataDirOf(executable, deps.exists) : null;
   if (!coreDir && !installedDir && executable && deps.verifyRelocation) {
