@@ -410,21 +410,23 @@ main e i quattro rami, compresa la coppia #681 e #678 che cambia lo stesso
 file. Nessun conflitto. Le quattro proposte hanno base main. Nessun merge
 nel ramo principale.
 
-**Eseguito** il controllo GitHub alle 17:32:33 CET del 23 dicembre 2026.
+**Eseguito** il controllo GitHub alle 17:38:11 CET del 23 dicembre 2026.
 La tabella è una fotografia dei commit indicati. Tutte le PR restano aperte.
 
 | Ordine proposto | PR e livello | Revisione | Stato | Superati | In attesa o in corso | Falliti | Saltati |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | 1 · A | [#680](https://github.com/Edo771977/Atomic-Agent/pull/680) [sicurezza] | `aac62612d1` | in revisione | 12 | 11 | 0 | 1 |
-| 2 · B | [#681](https://github.com/Edo771977/Atomic-Agent/pull/681) [sicurezza] | `2cc1b5e459` | in revisione | 15 | 8 | 0 | 0 |
-| 3 · C dopo revisione | [#678](https://github.com/Edo771977/Atomic-Agent/pull/678) [sicurezza] | `a13865500c` | bozza | 9 | 13 | 1 | 1 |
+| 2 · B | [#681](https://github.com/Edo771977/Atomic-Agent/pull/681) [sicurezza] | `2cc1b5e459` | in revisione | 16 | 7 | 0 | 0 |
+| 3 · C dopo revisione | [#678](https://github.com/Edo771977/Atomic-Agent/pull/678) [sicurezza] | `a13865500c` | bozza | 11 | 11 | 1 | 1 |
+| 4 · E | [#682](https://github.com/Edo771977/Atomic-Agent/pull/682) [doc/test] | `17660a608f` | in revisione | 0 | 18 | 0 | 0 |
 | Fuori Notte 63 | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) [preferiti cloud, invariata] | `56ab053911` | in revisione | 14 | 0 | 1 | 0 |
-| 4 · E | Questo rapporto [doc/test] | night63-report | Prima del push | — | — | — | — |
 
 - #678 [bubblewrap (arm64)](https://github.com/Edo771977/Atomic-Agent/actions/runs/51382151513/job/158754484229) ancora rosso nella fotografia.
 
 - #437 [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) ancora rosso nella fotografia.
 
-Le verifiche temporanee macOS sono distinte dai controlli della punta.
+La riga E riguarda il primo push del rapporto. Il commit successivo che
+registra la fotografia avvia altri controlli. Le verifiche temporanee
+macOS sono distinte dai controlli della punta.
 I conteggi GitHub includono i controlli saltati automaticamente dal workflow.
 Un controllo ancora in corso non vale come superato.
