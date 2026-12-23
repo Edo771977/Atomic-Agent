@@ -216,6 +216,7 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
       url: res.finalUrl,
       mode: args.mode,
     });
+    if (extracted.warning) notes.push(`Page ${pages.length + 1}. ${extracted.warning}`);
     const truncated = page.truncated || extracted.text.length > args.maxCharsPerPage;
     pages.push({
       url: res.finalUrl,
@@ -227,7 +228,9 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
     });
 
     if (item.depth < args.maxDepth) {
-      for (const link of extractPageLinks(page.body, page.contentType, finalUrl).links) {
+      const parsed = extractPageLinks(page.body, page.contentType, finalUrl);
+      if (parsed.warning) notes.push(`Page ${pages.length}. ${parsed.warning}`);
+      for (const link of parsed.links) {
         enqueue(link, item.depth + 1);
       }
     }

@@ -2,6 +2,7 @@
  * Where a crawl can go next (ATO-700): links out of a fetched page and page
  * URLs out of a sitemap. Pure functions over text, no network.
  */
+import { exceedsHtmlLimits, exceedsMarkdownLimits } from "./extraction-limits.js";
 import { parseHTML } from "linkedom";
 
 /** File types a page crawl never wants: the reader would get binary noise. */
@@ -28,9 +29,14 @@ export function inCrawlScope(candidate: URL, start: URL, pathPrefix: string | nu
 }
 
 export interface PageLinks {
+  warning?: string;
   links: URL[];
   /** `<meta name="robots" content="nofollow">` on the page: its links are not followed. */
   nofollow: boolean;
+}
+
+function skippedLinks(): PageLinks {
+  return { links: [], nofollow: false, warning: "Page links could not be analysed." };
 }
 
 function resolveHref(href: string, base: URL): URL | null {
@@ -54,11 +60,12 @@ interface AttributeElement {
 
 /** Links from an HTML page, honouring `<base href>`, `rel="nofollow"` and the robots meta tag. */
 export function extractHtmlLinks(html: string, pageUrl: URL): PageLinks {
+  if (exceedsHtmlLimits(html)) return skippedLinks();
   let document: ReturnType<typeof parseHTML>["document"];
   try {
     document = parseHTML(html).document;
   } catch {
-    return { links: [], nofollow: false };
+    return skippedLinks();
   }
   const robotsMeta = (Array.from(document.querySelectorAll("meta[name]")) as AttributeElement[])
     .filter((m) => /^(?:robots|atomic-agent)$/i.test(m.getAttribute("name") ?? ""))
@@ -83,6 +90,7 @@ export function extractHtmlLinks(html: string, pageUrl: URL): PageLinks {
 /** Links from a Markdown page (what a "Markdown for Agents" server sends instead of HTML). */
 export function extractMarkdownLinks(markdown: string, pageUrl: URL): PageLinks {
   const links: URL[] = [];
+  if (exceedsMarkdownLimits(markdown)) return skippedLinks();
   // Inline links `[text](url "title")`, then reference definitions `[id]: url`.
   for (const match of markdown.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
     const url = resolveHref(match[1] ?? "", pageUrl);

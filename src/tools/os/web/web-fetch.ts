@@ -375,7 +375,8 @@ export function buildOsWebFetchTool(
       });
       // Past step 1 the page opens with a line naming the step that read
       // it, so the model knows it came through the browser or a reader.
-      const lead = readVia === "curl" ? "" : `${describeReadVia(readVia)}\n\n`;
+      const lead = (readVia === "curl" ? "" : `${describeReadVia(readVia)}\n\n`) +
+        (extracted.warning ? `${extracted.warning}\n\n` : "");
       const capped = (ctx.modelMode !== "cloud" || rawArgs.maxChars !== undefined) && extracted.text.length > args.maxChars;
       const text = capped
         ? `${lead}${extracted.text.slice(0, args.maxChars)}\n… [truncated]`
@@ -405,6 +406,7 @@ export function buildOsWebFetchTool(
           readVia === "jina" || readVia === "firecrawl"
             ? readVia
             : extracted.extractor,
+        ...(extracted.warning ? { warning: extracted.warning } : {}),
         title: extracted.title ?? ladderTitle,
         readVia,
         redirectChain: outcome.redirectChain,

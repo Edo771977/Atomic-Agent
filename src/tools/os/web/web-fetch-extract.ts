@@ -1,3 +1,4 @@
+import { exceedsHtmlLimits, exceedsMarkdownLimits, plainPage, REDUCED, stripScriptStyle } from "./extraction-limits.js";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { marked } from "marked";
@@ -25,6 +26,7 @@ export interface ExtractResult {
   text: string;
   title?: string;
   extractor: Extractor;
+  warning?: string;
 }
 
 export interface ExtractWebContentParams {
@@ -65,15 +67,8 @@ function htmlToMarkdown(html: string): string {
   return turndown.turndown(html).trim();
 }
 
-function markdownToPlain(markdown: string): string {
-  const html = marked.parse(markdown, { async: false }) as string;
-  return convertHtmlToText(html);
-}
-
-function stripScriptStyle(html: string): string {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+function reduced(source: string): ExtractResult {
+  return { text: plainPage(source), extractor: "basic", warning: REDUCED };
 }
 
 /**
@@ -177,6 +172,7 @@ export async function extractWebContentAsync(
     !isMarkdownType(params.contentType) &&
     looksLikeHtml(params.contentType, params.body)
   ) {
+    if (exceedsHtmlLimits(params.body)) return reduced(params.body);
     const defuddled = await tryDefuddle(
       params.body,
       params.url,
@@ -214,13 +210,15 @@ export function extractWebContent(
   const { body, contentType, url, mode } = params;
 
   if (isMarkdownType(contentType)) {
-    return {
-      text: mode === "text" ? markdownToPlain(body) : body.trim(),
-      extractor: "cf-markdown",
-    };
+    if (mode === "markdown") return { text: body.trim(), extractor: "cf-markdown" };
+    if (exceedsMarkdownLimits(body)) return reduced(body);
+    const html = marked.parse(body, { async: false });
+    if (exceedsHtmlLimits(html)) return reduced(html);
+    return { text: convertHtmlToText(html), extractor: "cf-markdown" };
   }
 
   if (looksLikeHtml(contentType, body)) {
+    if (exceedsHtmlLimits(body)) return reduced(body);
     const readable = tryReadability(body, url, mode);
     if (readable) {
       return { ...readable, extractor: "readability" };

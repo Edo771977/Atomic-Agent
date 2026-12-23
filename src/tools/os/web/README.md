@@ -15,6 +15,17 @@ This area owns `os.web.fetch` page retrieval, `os.web.crawl` multi-page reads an
 - [crawl-politeness.ts](crawl-politeness.ts) is the politeness layer (ATO-970): one request per host per `web.crawl.minDelayMs` (a longer robots.txt `Crawl-delay` wins, capped at 30 s), a pause after 429/503 that honours `Retry-After` (capped at 60 s), a stop after three pages in a row still answer 429/503 after their retries (counted per crawl), robots.txt per origin ([parser](robots-txt.ts), RFC 9309: 4xx means no rules, 5xx or no answer means stay out) with `web.crawl.robotsExemptHosts` for the user's own sites, and a TTL cache of pages and robots.txt. The pace is held through `fetchRawPage`'s `hooks`, which fire on every attempt and redirect hop; `allowRedirect` checks each same-site redirect hop against robots.txt before it is requested.
 - [ensure-curl.ts](ensure-curl.ts) classifies a missing curl binary and provides its error type. Web-search transport uses this helper directly; it does not acquire page-fetch or raw-request orchestration.
 
+## Extraction limits
+
+Before DOM construction, [extraction limits](extraction-limits.ts) check depth (96),
+element count (16,000), direct siblings (1,024) and unterminated script/style
+regions. Markdown-to-text also checks quote and list markers before rendering
+and checks the resulting HTML. Over budget, fetch and crawl use the document
+reader’s bounded plain text (500,000 characters before tool caps) with a
+formatting warning. Crawl reports skipped links in its notes. DuckDuckGo
+reports an unparsed response to the provider chain. These are structural
+limits, not a deadline that can interrupt synchronous JavaScript.
+
 ## Page-read ladder (ATO-968)
 
 [web-fetch-ladder.ts](web-fetch-ladder.ts) runs only when curl got a challenge page. Each step is tried in order and the first one that returns a real page wins; `details.readVia` (`curl` | `browser` | `jina` | `firecrawl`) names it and the page text opens with one line saying how it was read. When none gets through, the wall error stays and lists what was tried (`details.ladderAttempts`).
