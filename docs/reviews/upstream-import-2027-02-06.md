@@ -63,7 +63,7 @@ Il contatore avanza del numero dei fratelli precedenti, senza visitarli.
 - Defuddle ammette 2.400.000 coppie. Oltre passa a Readability con avviso.
 - Readability ammette 12.000.000. Oltre, o se supera L, rimangono il titolo e il testo limitato a 500.000 caratteri prima dei tagli dello strumento.
 - Turndown ammette 8.000.000. Si ricontrolla l’articolo prodotto da Readability prima di convertirlo. Se costa troppo rimane il testo di Readability con avviso. Il convertitore HTML diretto controlla elementi e profondità. I marcatori Markdown mantengono le protezioni della [Notte 63](upstream-import-2027-02-05.md).
-- Una chiusura implicita a fine file elimina la coda dall’apertura di script o style. L’estrazione prosegue sul prefisso.
+- Quando il file termina dentro script o style, il parser riconosce la chiusura implicita e scarta la coda dal tag di apertura. L’estrazione prosegue sul prefisso.
 - Un secondo Parser senza DOM legge gli href nell’ordine della pagina, risolve la prima base anche tardiva e applica rel e meta robots o atomic-agent. Un meta incompleto o un limite superato lascia la lista vuota con avviso. La profondità massima è 2.048, i candidati 32.768 e il costo URL 8 milioni di caratteri, sommando base e href per ogni candidato. Una direttiva nofollow leggibile lascia la lista vuota per scelta della pagina.
 
 **Eseguite** le letture delle pagine pubbliche, incluse le sei copie conservate
@@ -81,34 +81,38 @@ quanto resta. Per C è il margine sul limite più stretto, calcolato
 sull’ingresso. Per gli altri due limiti di coppie si aggiungono 5.600.000
 e 9.600.000. Il margine di profondità dei link è ΔP più 1.952. ΔA riguarda
 gli href candidati prima di scartare frammenti e schemi esclusi. R md indica
-Readability in Markdown, main → correzione, senza rete.
+Readability in Markdown, main → correzione, senza rete. Per le 24 pagine
+reali si riporta la mediana di tre coppie nello stesso processo, alternando
+la versione che parte per prima e ricontrollando il risultato a ogni chiamata.
+La prima misura singola, durante altri controlli, dava ad esempio 159 → 620 ms
+per dist. Per le quattro fixture la tabella mantiene le misure singole.
 
 | Pagina | E | P | F | ΔE | ΔP | ΔC | ΔL | ΔA | ΔURL | Link | R md, ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Node fs](https://nodejs.org/api/fs.html) | 26076 | 56 | 317 | 33924 | 40 | 2281993 | 959630 | 29592 | 7752800 | 2725 | 818 → 926 |
-| [Node crypto](https://nodejs.org/api/crypto.html) | 23902 | 44 | 194 | 36098 | 52 | 2297028 | 1110001 | 30296 | 7797537 | 1946 | 565 → 898 |
-| [Node buffer](https://nodejs.org/api/buffer.html) | 21596 | 29 | 127 | 38404 | 67 | 2295692 | 1191566 | 31683 | 7913638 | 844 | 543 → 734 |
-| [Node stream](https://nodejs.org/api/stream.html) | 16524 | 29 | 153 | 43476 | 67 | 2327613 | 1184376 | 31404 | 7899921 | 951 | 470 → 477 |
-| [NumPy](https://pypi.org/project/numpy/) | 17270 | 18 | 154 | 42730 | 78 | 2362832 | 1199238 | 30685 | 7814420 | 1875 | 512 → 598 |
-| [Node dist](https://nodejs.org/dist/) | 1049 | 4 | 1040 | 58951 | 92 | 1859712 | 1200000 | 31728 | 7964631 | 1040 | 159 → 620 |
-| [Prelude 4.18](https://hackage.haskell.org/package/base-4.18.0.0/docs/Prelude.html) | 39797 | 15 | 426 | 20203 | 81 | 2112321 | 1200000 | 8015 | 5750259 | 16824 | 1113 → 1458 |
-| [Node all](https://nodejs.org/api/all.html) | 51934 | 38 | 384 | 8066 | 58 | 1928697 | 1120057 | 20622 | 7182839 | 11560 | 798 → 1256 |
-| [W3C Selectors 4](https://www.w3.org/TR/selectors-4/) | 10100 | 36 | 573 | 49900 | 60 | 2150083 | 1135482 | 29060 | 7672583 | 2409 | 408 → 479 |
-| [Paul Graham](https://www.paulgraham.com/essay.html) | 347 | 16 | 190 | 59653 | 80 | 2381653 | 1200000 | 32757 | 7999182 | 11 | 8 → 8 |
-| [pathlib](https://docs.python.org/3/library/pathlib.html) | 6349 | 17 | 82 | 53651 | 79 | 2353839 | 1199925 | 32283 | 7966423 | 189 | 248 → 290 |
-| [Hacker News](https://news.ycombinator.com/item?id=8863) | 2187 | 16 | 71 | 57813 | 80 | 2395800 | 1200000 | 32283 | 7971882 | 246 | 176 → 154 |
-| [IANA](https://www.iana.org/assignments/http-fields/http-fields.xhtml) | 2099 | 14 | 264 | 57901 | 82 | 2362290 | 1200000 | 32416 | 7963890 | 321 | 53 → 40 |
-| [Books](https://books.toscrape.com/) | 541 | 14 | 50 | 59459 | 82 | 2398089 | 1200000 | 32674 | 7992593 | 94 | 61 → 51 |
-| [Node errors](https://nodejs.org/api/errors.html) | 11287 | 20 | 507 | 48713 | 76 | 2107780 | 1196284 | 30841 | 7870715 | 1405 | 259 → 241 |
-| [Node http](https://nodejs.org/api/http.html) | 14057 | 47 | 186 | 45943 | 49 | 2331509 | 1170288 | 31437 | 7906766 | 998 | 425 → 471 |
-| [Node process](https://nodejs.org/api/process.html) | 13431 | 23 | 127 | 46569 | 73 | 2342573 | 1199202 | 31820 | 7929500 | 773 | 314 → 473 |
-| [Node url](https://nodejs.org/api/url.html) | 6697 | 35 | 78 | 53303 | 61 | 2374376 | 1189511 | 32170 | 7961341 | 478 | 148 → 203 |
-| [Storia d’Italia](https://en.wikipedia.org/wiki/History_of_Italy) | 10490 | 27 | 276 | 49510 | 69 | 2336705 | 1117779 | 29485 | 7704321 | 2622 | 369 → 904 |
-| [Porte TCP e UDP](https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers) | 21048 | 20 | 1240 | 38952 | 76 | 1533317 | 1189815 | 29609 | 7686166 | 1867 | 1091 → 1144 |
-| [Awesome Python](https://github.com/vinta/awesome-python) | 4114 | 36 | 287 | 55886 | 60 | 2343471 | 339475 | 31877 | 7936004 | 698 | 131 → 166 |
-| [Logging Cookbook](https://docs.python.org/3/howto/logging-cookbook.html) | 14030 | 16 | 1050 | 45970 | 80 | 466885 | 1200000 | 32410 | 7966707 | 187 | 606 → 562 |
-| [Python Functional](https://docs.python.org/3/howto/functional.html) | 4055 | 15 | 178 | 55945 | 81 | 2309132 | 1200000 | 32546 | 7982936 | 143 | 148 → 175 |
-| [Prelude corrente](https://hackage.haskell.org/package/base/docs/Prelude.html) | 35203 | 18 | 592 | 24797 | 78 | 2017765 | 1198946 | 11278 | 6040530 | 14894 | 1185 → 1206 |
+| [Node fs](https://nodejs.org/api/fs.html) | 26076 | 56 | 317 | 33924 | 40 | 2281993 | 959630 | 29592 | 7752800 | 2725 | 916 → 711 |
+| [Node crypto](https://nodejs.org/api/crypto.html) | 23902 | 44 | 194 | 36098 | 52 | 2297028 | 1110001 | 30296 | 7797537 | 1946 | 645 → 641 |
+| [Node buffer](https://nodejs.org/api/buffer.html) | 21596 | 29 | 127 | 38404 | 67 | 2295692 | 1191566 | 31683 | 7913638 | 844 | 702 → 671 |
+| [Node stream](https://nodejs.org/api/stream.html) | 16524 | 29 | 153 | 43476 | 67 | 2327613 | 1184376 | 31404 | 7899921 | 951 | 588 → 626 |
+| [NumPy](https://pypi.org/project/numpy/) | 17270 | 18 | 154 | 42730 | 78 | 2362832 | 1199238 | 30685 | 7814420 | 1875 | 699 → 754 |
+| [Node dist](https://nodejs.org/dist/) | 1049 | 4 | 1040 | 58951 | 92 | 1859712 | 1200000 | 31728 | 7964631 | 1040 | 135 → 132 |
+| [Prelude 4.18](https://hackage.haskell.org/package/base-4.18.0.0/docs/Prelude.html) | 39797 | 15 | 426 | 20203 | 81 | 2112321 | 1200000 | 8015 | 5750259 | 16824 | 1188 → 1138 |
+| [Node all](https://nodejs.org/api/all.html) | 51934 | 38 | 384 | 8066 | 58 | 1928697 | 1120057 | 20622 | 7182839 | 11560 | 827 → 782 |
+| [W3C Selectors 4](https://www.w3.org/TR/selectors-4/) | 10100 | 36 | 573 | 49900 | 60 | 2150083 | 1135482 | 29060 | 7672583 | 2409 | 425 → 433 |
+| [Paul Graham](https://www.paulgraham.com/essay.html) | 347 | 16 | 190 | 59653 | 80 | 2381653 | 1200000 | 32757 | 7999182 | 11 | 7 → 6 |
+| [pathlib](https://docs.python.org/3/library/pathlib.html) | 6349 | 17 | 82 | 53651 | 79 | 2353839 | 1199925 | 32283 | 7966423 | 189 | 230 → 214 |
+| [Hacker News](https://news.ycombinator.com/item?id=8863) | 2187 | 16 | 71 | 57813 | 80 | 2395800 | 1200000 | 32283 | 7971882 | 246 | 145 → 133 |
+| [IANA](https://www.iana.org/assignments/http-fields/http-fields.xhtml) | 2099 | 14 | 264 | 57901 | 82 | 2362290 | 1200000 | 32416 | 7963890 | 321 | 33 → 36 |
+| [Books](https://books.toscrape.com/) | 541 | 14 | 50 | 59459 | 82 | 2398089 | 1200000 | 32674 | 7992593 | 94 | 39 → 38 |
+| [Node errors](https://nodejs.org/api/errors.html) | 11287 | 20 | 507 | 48713 | 76 | 2107780 | 1196284 | 30841 | 7870715 | 1405 | 213 → 229 |
+| [Node http](https://nodejs.org/api/http.html) | 14057 | 47 | 186 | 45943 | 49 | 2331509 | 1170288 | 31437 | 7906766 | 998 | 345 → 359 |
+| [Node process](https://nodejs.org/api/process.html) | 13431 | 23 | 127 | 46569 | 73 | 2342573 | 1199202 | 31820 | 7929500 | 773 | 392 → 393 |
+| [Node url](https://nodejs.org/api/url.html) | 6697 | 35 | 78 | 53303 | 61 | 2374376 | 1189511 | 32170 | 7961341 | 478 | 156 → 328 |
+| [Storia d’Italia](https://en.wikipedia.org/wiki/History_of_Italy) | 10490 | 27 | 276 | 49510 | 69 | 2336705 | 1117779 | 29485 | 7704321 | 2622 | 419 → 415 |
+| [Porte TCP e UDP](https://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers) | 21048 | 20 | 1240 | 38952 | 76 | 1533317 | 1189815 | 29609 | 7686166 | 1867 | 1072 → 1400 |
+| [Awesome Python](https://github.com/vinta/awesome-python) | 4114 | 36 | 287 | 55886 | 60 | 2343471 | 339475 | 31877 | 7936004 | 698 | 147 → 151 |
+| [Logging Cookbook](https://docs.python.org/3/howto/logging-cookbook.html) | 14030 | 16 | 1050 | 45970 | 80 | 466885 | 1200000 | 32410 | 7966707 | 187 | 621 → 526 |
+| [Python Functional](https://docs.python.org/3/howto/functional.html) | 4055 | 15 | 178 | 55945 | 81 | 2309132 | 1200000 | 32546 | 7982936 | 143 | 131 → 142 |
+| [Prelude corrente](https://hackage.haskell.org/package/base/docs/Prelude.html) | 35203 | 18 | 592 | 24797 | 78 | 2017765 | 1198946 | 11278 | 6040530 | 14894 | 1385 → 1094 |
 | 1.100 span | 1108 | 6 | 1100 | 58892 | 90 | 1795548 | 1200000 | 32768 | 8000000 | 0 | 31 → 26 |
 | 1.100 righe | 2207 | 6 | 1100 | 57793 | 90 | 1795548 | 1200000 | 32768 | 8000000 | 0 | 49 → 55 |
 | Script tagliato | 7 | 4 | 2 | 59993 | 92 | 2399998 | 1200000 | 32768 | 8000000 | 0 | 4 → 8 |
@@ -275,8 +279,8 @@ Nessun nuovo commit dopo `50b410e4e6`. Nessun import.
 
 ## Lacune e verifiche
 
-- **Non eseguita** una replica Linux con Node 22. I tempi sono singole osservazioni sul PC Windows, anche in presenza di altri controlli. I limiti stimano il lavoro e non interrompono JavaScript sincrono. Non coprono ogni forma possibile di HTML o Markdown.
-- **Non eseguita** una prova con il profilo Chrome personale. La disconnessione parallela e la commutazione offline sono simulate. Il test nativo dei percorsi non esercita quella gara.
+- **Non eseguita** una replica Linux con Node 22. Salvo le mediane indicate, i tempi sono singole osservazioni sul PC Windows, anche in presenza di altri controlli. I limiti stimano il lavoro e non interrompono JavaScript sincrono. Non coprono ogni forma possibile di HTML o Markdown.
+- **Non eseguita** una prova con il profilo Chrome personale. La disconnessione parallela e la commutazione offline sono simulate. Il test nativo dei percorsi non riproduce le chiamate parallele.
 - **Non eseguita** una verifica completa di sidecar, trace, cronologia e log con il sentinel, né l’intera suite multipiattaforma in locale. Il controllo riguarda i risultati prodotti dalle fixture.
 
 **Eseguiti** lint, imports:check, typecheck:tests e docs:check sulle proposte.
@@ -288,15 +292,15 @@ di prova aggiuntivo, nessuna unione in main.
 
 ## Ordine proposto e CI GitHub
 
-**Eseguito** il controllo alle 22:14:56 CET del 23 dicembre 2026.
+**Eseguito** il controllo alle 22:17:49 CET del 23 dicembre 2026.
 Ogni conteggio riguarda solo il commit indicato. I controlli in corso o in
 coda restano in attesa. Il workflow decide i salti automatici.
 
 | Ordine e livello | PR | Commit | Stato | Verdi | Attesa | Errori | Saltati |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 · A [sicurezza] | [#680](https://github.com/Edo771977/Atomic-Agent/pull/680) | 00ff7c76aa | aperta | 8 | 15 | 0 | 1 |
+| 1 · A [sicurezza] | [#680](https://github.com/Edo771977/Atomic-Agent/pull/680) | 00ff7c76aa | aperta | 12 | 11 | 0 | 1 |
 | 2 · B [sicurezza] | [#683](https://github.com/Edo771977/Atomic-Agent/pull/683) | a6929dc684 | aperta | 11 | 11 | 1 | 0 |
-| 3 · D [doc/test] | Rapporto | — | prima del push | — | — | — | — |
+| 3 · D [doc/test] | [#684](https://github.com/Edo771977/Atomic-Agent/pull/684) | b739cbb285 | aperta | 2 | 16 | 0 | 0 |
 | Fuori Notte 64 · invariata | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | aperta | 14 | 0 | 1 | 0 |
 
 - #683 [bubblewrap (arm64)](https://github.com/Edo771977/Atomic-Agent/actions/runs/51437897050/job/158947366232) · FAILURE.
@@ -312,3 +316,5 @@ con le sue fixture e `ATOMIC_AGENT_REQUIRE_BWRAP=1`. **Non eseguita**
 una riproduzione locale ARM64. Tra i controlli GitHub di main a
 `763705975a` non figura quel job. Nessuna attribuzione certa né modifica
 ai test instabili.
+
+Per D la tabella fotografa il primo push. Il commit che registra questa lettura avvia nuovi controlli.
