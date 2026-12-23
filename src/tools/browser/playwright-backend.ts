@@ -5,7 +5,6 @@ import { currentScenarioRead, type TextState, type ValueState } from "./scenario
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
-import type { ChildProcess } from "node:child_process";
 import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, CDPSession, Frame, Page } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
 import { loadPlaywrightCore } from "../../native/load-playwright-core.js";
@@ -44,6 +43,7 @@ import {
   resolveLaunchHeadless,
   type BrowserHeadlessSetting,
 } from "./browser-run-scope.js";
+import { ChromeJob } from "./windows-chrome-job.js";
 import { TempProfiles, type BrowserProfileChoice } from "./temp-profiles.js";
 import {
   BrowserTabLimitError,
@@ -66,6 +66,7 @@ import {
   pickAvailableLoopbackPort,
   spawnChrome,
   stopChrome,
+  type RunningChrome,
 } from "./spawn-chrome.js";
 import type {
   AnnotateReadInput,
@@ -177,8 +178,10 @@ export class ScenarioReplaySecretLimitError extends Error {
 
 export class PlaywrightBackend implements BrowserBackend {
   private context: PwBrowserContext | null = null;
-  private spawnedProc: ChildProcess | null = null;
+  private spawnedProc: RunningChrome["proc"] | null = null;
   private spawnedUserDataDir: string | null = null;
+  private closing: Promise<void> | null = null;
+  private finished = false;
   private ready: Promise<void> | null = null;
   /** `"user-chrome"`: the tabs the agent opened, oldest first, active last. */
   private readonly ownedPages = new Set<Page>();
@@ -278,11 +281,13 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   ensureReady(): Promise<void> {
+    if (this.finished) return Promise.reject(Error("Browser runtime has shut down."));
+    if (this.closing) return this.closing.then(() => this.ensureReady());
     if (this.replayClosed) return Promise.reject(Error("Scenario replay context is closed."));
     if (!this.ready) {
       // A failed start (Chrome not reachable yet) is retried on the next
       // call instead of failing every later call with the same error.
-      this.ready = this.initialise().catch((error: unknown) => {
+      this.ready = this.restart().catch((error: unknown) => {
         this.ready = null;
         throw error;
       });
@@ -290,15 +295,36 @@ export class PlaywrightBackend implements BrowserBackend {
     return this.ready;
   }
 
+  private async restart(): Promise<void> {
+    // Includes failed CDP attach after a successful spawn. Never clear profile
+    // locks or start another instance until the previous owner has drained.
+    if (this.spawnedProc) await this.closeSession();
+    await this.initialise();
+  }
+
   async stopLaunchedBrowser(): Promise<boolean> {
     // Wait out a launch in flight: its process is ours once it lands.
-    if (this.ready) await this.ready.catch(() => undefined);
+    if (!this.spawnedProc && this.ready) await this.ready.catch(() => undefined);
     if (this.spawnedProc === null) return false;
     await this.shutdown();
     return true;
   }
 
-  async shutdown(): Promise<void> {
+  shutdown(options?: { final?: boolean }): Promise<void> {
+    if (options?.final) this.finished = true;
+    return this.closing ??= this.closeAfterLaunch().finally(() => {
+      this.ready = null;
+      this.closing = null;
+      if (this.finished && this.spawnedProc instanceof ChromeJob) this.spawnedProc.dispose();
+    });
+  }
+
+  private async closeAfterLaunch(): Promise<void> {
+    await this.ready?.catch(() => undefined);
+    await this.closeSession();
+  }
+
+  private async closeSession(): Promise<void> {
     if (this.replayContextOnly) this.replayClosed = true;
     this.stopWorkerEnd?.();
     this.stopWorkerEnd = null;
@@ -324,14 +350,13 @@ export class PlaywrightBackend implements BrowserBackend {
           // non-fatal: next launch will just show a crash bubble once
         }
       }
-      await stopChrome(this.spawnedProc).catch(() => undefined);
+      await stopChrome(this.spawnedProc);
       this.spawnedProc = null;
       this.spawnedUserDataDir = null;
     }
     this.ownedPages.clear();
     this.userProfile = false;
     this.launchedHeadless = null;
-    this.ready = null;
     this.replaySecretOwners.clear(); this.replaySecretBytes = 0;
 
   }
@@ -994,6 +1019,7 @@ export class PlaywrightBackend implements BrowserBackend {
       cdpPort,
       userDataDir: this.options.userDataDir,
       readinessTimeoutMs: this.options.launchTimeoutMs,
+      onUncertainJob: job => { this.spawnedProc = job; },
     });
     this.spawnedProc = running.proc;
     this.spawnedUserDataDir = this.options.userDataDir;

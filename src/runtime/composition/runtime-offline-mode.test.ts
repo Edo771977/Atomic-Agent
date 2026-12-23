@@ -1,3 +1,5 @@
+import { PlaywrightBackend } from "../../tools/browser/playwright-backend.js";
+import { ChromeJob } from "../../tools/browser/windows-chrome-job.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isOfflineNetwork, resetOfflineNetworkForTests, offlineRefusal } from "../../llm/offline-network.js";
@@ -169,4 +171,33 @@ describe("runtime.offlineMode (ATO-1084)", () => {
       expect(c.start, `${c.id} restarted`).toHaveBeenCalledTimes(enabled.has(c.id) ? 1 : 0);
     }
   });
+});
+
+it("never reuses an online context after an uncertain offline switch", async () => {
+  let clear = false;
+  const close = vi.fn(), warn = vi.fn();
+  const job = new ChromeJob(42, {
+    WaitForSingleObject: () => 0, TerminateJobObject: () => 1,
+    QueryInformationJobObject: () => Number(clear), GetExitCodeProcess: () => 1, CloseHandle: close,
+  } as never, 7n, 8n);
+  const browser = { contexts: () => [context], close: async () => {}, isConnected: () => true };
+  const context = { browser: () => browser, pages: () => [], close: vi.fn(async () => {}) };
+  const launch = vi.fn(async () => { expect(isOfflineNetwork()).toBe(true); return "http://127.0.0.1:42"; });
+  const backend = new PlaywrightBackend({ channel: "chrome", userDataDir: "unused", headless: true,
+    launchTimeoutMs: 1000, launchChrome: launch, connectOverCdp: async () => browser as never });
+  Object.assign(backend, { context, ready: Promise.resolve(), spawnedProc: job });
+  const control = createOfflineModeControl({ persist: () => {}, warn, browser: () => backend,
+    channels: () => ({ registry: null, swarm: null }) });
+  try {
+    await control.setEnabled(true);
+    expect(warn).toHaveBeenCalledWith("offline mode: browser stop failed", expect.any(Error));
+    expect(context.close).toHaveBeenCalledTimes(1);
+    await expect(backend.currentUrl()).rejects.toThrow(/retry/i);
+    expect(launch).not.toHaveBeenCalled();
+    clear = true;
+    await backend.ensureReady();
+    expect(launch).toHaveBeenCalledTimes(1);
+    expect(close.mock.calls).toEqual([[8n], [7n]]);
+    await backend.shutdown();
+  } finally { job.dispose(); resetOfflineNetworkForTests(); }
 });

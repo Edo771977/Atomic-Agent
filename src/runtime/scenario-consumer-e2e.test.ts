@@ -290,9 +290,9 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
       expect((await command("trust ordinary")).ok).toBe(true);
       const result = await command("replay ordinary");
       if (timing && valueStep) {
-        // Only fixed categories leave the replay. On main a completed
-        // present lookup can still produce the difference message.
+        // Only fixed categories leave the replay, including late confirmations.
         const verdict = result.ok ? "passed" :
+          result.text.startsWith("passo 3: verifica non completata entro il tempo previsto") ? "deadline" :
           result.text.startsWith("passo 3: valore del campo diverso da quello atteso") ? "different" :
           result.text.startsWith("passo 3: non verificabile") ? "unknown" : "other";
         console.info("CHECK_VALUE " + JSON.stringify({ mode, round, lookups, valueStates, ok: result.ok, verdict }));
