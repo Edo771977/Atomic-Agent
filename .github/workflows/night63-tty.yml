@@ -1,0 +1,47 @@
+name: Night 63 terminal
+on:
+  push:
+    branches: [night62-macos]
+    paths: [.github/workflows/night63-tty.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['ctrl','hup','helper']
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: patch
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          ref: 6b6ed9a5844fe36fb176e7c895e74a8dc79181f1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26.15.1"
+      - run: |
+          cd patch
+          npm ci --no-fund --no-audit
+          ln -s "$PWD/node_modules" ../control/node_modules
+      - env:
+          ATOMIC_AGENT_SCENARIO_REPLAY_E2E: "1"
+          ATOMIC_AGENT_SCENARIO_TIMING: "1"
+          ATOMIC_AGENT_TEST_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+          MODE: ${{ matrix.mode }}
+        run: |
+          test -x "$ATOMIC_AGENT_TEST_CHROME_PATH"
+          sw_vers
+          if [[ "$MODE" = helper ]]; then
+            cd patch
+            node node_modules/vitest/vitest.mjs run src/tools/browser/macos-chrome-session.test.ts > "$RUNNER_TEMP/suite.log" 2>&1 || { grep -E '^ *Tests ' "$RUNNER_TEMP/suite.log"; exit 1; }
+            grep -E 'Tests +[0-9]+' "$RUNNER_TEMP/suite.log"
+          else
+            python3 patch/.github/night63-tty.py
+          fi
+
