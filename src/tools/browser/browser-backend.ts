@@ -303,7 +303,7 @@ export interface BrowserBackend {
   /** Lazy init; must be safe to call multiple times. */
   ensureReady(): Promise<void>;
   /** Tear down (close the persistent context / disconnect CDP). */
-  shutdown(): Promise<void>;
+  shutdown(options?: { final?: boolean }): Promise<void>;
   /**
    * Stop the browser only when this backend launched it, so the next
    * call starts it again with the current launch flags (offline mode's

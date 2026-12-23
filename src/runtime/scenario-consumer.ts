@@ -1,3 +1,4 @@
+import { BrowserShutdownUncertainError } from "../tools/browser/windows-chrome-job.js";
 /** Human-only scenario operations. No model tool, trace or persistent parameter sink. */
 import { exportScenario } from "./scenario-export.js";
 import { withExplicitBrowserApprovals } from "../approval/explicit-browser-approval.js";
@@ -199,6 +200,8 @@ export function createScenarioConsumer(deps: ScenarioConsumerDependencies) {
         });
       } catch (error) {
         // Replay errors can contain arbitrary page/parameter values. Never echo them.
+        if (replaying && error instanceof BrowserShutdownUncertainError)
+          return { ok: false, text: deps.maskOutput("Browser exit unconfirmed. Ask the human to check the agent browser, then retry. No step was retried automatically.") };
         if (error instanceof ScenarioParameterError || (replaying && error instanceof ScenarioCheckError))
           return { ok: false, text: error.message };
         const replayReason = ctx.signal.aborted || error instanceof Error && error.message === "Scenario replay cancelled or time limit exceeded."

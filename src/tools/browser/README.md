@@ -283,6 +283,10 @@ Successful trust grants no step execution, screen capability, network access,
 credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
+On Windows x64 and arm64 with `node:ffi`, Chromium joins a private kill-on-close Job Object at creation. Native setup errors fail the launch. Shutdown allows three seconds to verify both zero active processes and exit of the original root handle. An uncertain stop is reported. The next call checks the same handles before touching the profile, including after an offline switch or a window request. Late confirmation releases them automatically. Final runtime teardown releases them even if exit remains unconfirmed.
+
+Without `node:ffi` (including Node 25.7) or on another architecture, Windows uses the original child process launch and `taskkill /PID … /T /F`, also on readiness failure. Normal shutdown waits up to three seconds for the root. This is best effort and cannot attest to tree exit or contain an abrupt agent exit. Externally attached CDP browsers use neither termination path.
+
 Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
 
 

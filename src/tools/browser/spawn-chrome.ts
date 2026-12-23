@@ -1,3 +1,4 @@
+import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
 import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
@@ -11,8 +12,8 @@ import { mkdir } from "node:fs/promises";
  *
  * Crucially this does **not** go through Playwright's own launcher;
  * Playwright would otherwise inject `--enable-automation` and a handful
- * of detectable tweaks. By driving `spawn()` ourselves Chrome looks
- * indistinguishable from a user-started instance.
+ * of detectable tweaks. Use the private Windows job where supported and
+ * the original child process launch elsewhere.
  */
 
 export interface SpawnChromeInput {
@@ -24,10 +25,12 @@ export interface SpawnChromeInput {
   readinessTimeoutMs: number;
   /** How long between successive readiness probes. */
   pollIntervalMs?: number;
+  /** Keep ownership even when readiness and the subsequent drain both fail. */
+  onUncertainJob?: (job: ChromeJob) => void;
 }
 
 export interface RunningChrome {
-  proc: ChildProcess;
+  proc: ChildProcess | ChromeJob;
   cdpUrl: string;
 }
 
@@ -83,7 +86,8 @@ export async function spawnChrome(
   }
   await mkdir(input.userDataDir, { recursive: true });
 
-  const proc = spawn(input.executablePath, [...input.args], {
+  const job = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : undefined;
+  const proc = job ?? spawn(input.executablePath, [...input.args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: supervise,
   });
@@ -92,8 +96,10 @@ export async function spawnChrome(
   // Drain stdio so the kernel pipe buffer never fills up — Chrome prints
   // plenty to stderr (GPU process warnings, font loader chatter) and a
   // full pipe would stall the process after a few seconds.
-  proc.stdout?.on("data", () => undefined);
-  proc.stderr?.on("data", () => undefined);
+  if (!(proc instanceof ChromeJob)) {
+    proc.stdout?.on("data", () => undefined);
+    proc.stderr?.on("data", () => undefined);
+  }
 
   const exitPromise = new Promise<never>((_resolve, reject) => {
     proc.once("exit", (code, signal) => {
@@ -119,7 +125,10 @@ export async function spawnChrome(
       exitPromise,
     ]);
   } catch (err) {
-    killProcessTree(proc);
+    if (proc instanceof ChromeJob) {
+      try { await proc.stop(3000); }
+      catch (error) { input.onUncertainJob?.(proc); throw error; }
+    } else killProcessTree(proc);
     throw err;
   }
 
@@ -190,9 +199,10 @@ export function pickAvailableLoopbackPort(): Promise<number> {
  * hang forever.
  */
 export async function stopChrome(
-  proc: ChildProcess,
+  proc: RunningChrome["proc"],
   graceMs = 3_000,
 ): Promise<void> {
+  if (proc instanceof ChromeJob) return proc.stop(graceMs);
   if (proc.exitCode !== null || proc.signalCode !== null) {
     return;
   }

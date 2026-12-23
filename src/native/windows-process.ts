@@ -32,7 +32,7 @@ function bind(ffi: Ffi) {
 // CLI boundary check. Filter only that exact notice on the loading stack.
 // Never change warning listeners, child flags, or the user's trace mode.
 const initialized = new WeakSet<typeof process.getBuiltinModule>();
-function loadFfi() {
+export function loadFfi() {
   const load = process.getBuiltinModule;
   if (initialized.has(load) || process.execArgv.includes("--trace-warnings") ||
       process.env.NODE_OPTIONS?.includes("--trace-warnings")) return load("node:ffi");

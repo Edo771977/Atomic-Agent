@@ -289,7 +289,7 @@ export function createRuntimeLifecycle(resources: RuntimeLifecycleResources) {
     done();
     done = step("browser");
     try {
-      await browserBackend.shutdown();
+      await browserBackend.shutdown({ final: true });
     } catch (err) {
       done(false);
       logger.warn("browser shutdown failed", {
