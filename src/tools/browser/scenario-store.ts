@@ -1,4 +1,5 @@
 /** #1691 sw3: canonical inert data and content-specific, session-local trust. */
+import { replacementPreview } from "./scenario-replacement.js";
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, renameSync, unlinkSync, writeFileSync, type BigIntStats } from "node:fs";
 import { join } from "node:path";
@@ -104,7 +105,10 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
     },
     list: async (ctx: ToolContext) => (await load(ctx)).scenarios.map(s => s.name).sort(),
     get,
-    save: async (raw: string, ctx: ToolContext) => {
+    save: async (raw: string, ctx: ToolContext, source?: {
+      present(preview: string): void;
+      verify(): Promise<void>;
+    }) => {
       active(ctx); const scenario = parse(raw);
       // JSON escapes unpaired surrogates: validate exactly the encoded representation
       // that load() will parse, before approval or opening any write target.
@@ -114,8 +118,13 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
       if (scenarios.length > SCENARIO_STORE_MAX) throw refused();
       scenarios.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
       const bytes = canonical({ version: 1, scenarios }); if (Buffer.byteLength(bytes) > MAX_BYTES) throw refused();
+      const previous = snapshot.scenarios.find(s => s.name === scenario.name);
+      const digest = scenarioDigest(scenario);
+      const preview = previous ? replacementPreview(previous, scenario, scenarioDigest(previous), digest) : digest;
+      if (previous) source?.present(preview);
       await requireFsApproval(deps.approval, { kind: "write", paths: [snapshot.file], targetPaths: [snapshot.file], sessionId: ctx.sessionId,
-        tool: "scenario.store", reason: "Save inert scenario data", preview: scenarioDigest(scenario), workingDir: ctx.workingDir, trustConfigPaths: deps.approval.trustConfigPaths }, ctx.signal);
+        tool: "scenario.store", reason: "Save inert scenario data", preview, ...(previous ? { oneShot: true as const } : {}), workingDir: ctx.workingDir, trustConfigPaths: deps.approval.trustConfigPaths }, ctx.signal);
+      if (previous && source) await source.verify();
       snapshot.verify();
       if (!stat(snapshot.directory)) mkdirSync(snapshot.directory, { mode: 0o700 });
       const temporary = join(snapshot.directory, `.scenario-${randomBytes(16).toString("hex")}.tmp`);
@@ -125,6 +134,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
         staged = fstatSync(fd, { bigint: true }); writeFileSync(fd, bytes, "utf8"); fsyncSync(fd); closeSync(fd);
         active(ctx); if (nativeKey(native(snapshot.directory)) !== nativeKey(snapshot.directory)) throw refused();
         // No await after the revision check: concurrent saves cannot overwrite a stale view.
+        if (previous) snapshot.verify();
         const current = stat(snapshot.file);
         if (current && (current.isSymbolicLink() || current.nlink > 1n)) throw refused();
         renameSync(temporary, snapshot.file);
@@ -133,7 +143,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
         const remaining = stat(temporary);
         if (remaining && staged && remaining.dev === staged.dev && remaining.ino === staged.ino && !remaining.isSymbolicLink() && nativeKey(native(snapshot.directory)) === nativeKey(snapshot.directory)) unlinkSync(temporary);
       }
-      const key = trustKey(snapshot.file, scenario.name, ctx); if (trusts.get(key) !== scenarioDigest(scenario)) trusts.delete(key);
+      const key = trustKey(snapshot.file, scenario.name, ctx); if (source || trusts.get(key) !== digest) trusts.delete(key);
       return { name: scenario.name, hash: scenarioDigest(scenario), untrusted: true as const };
     },
     trust: async (name: string, ctx: ToolContext) => {

@@ -52,7 +52,7 @@ write scenarios or start the browser.
 | Command | What it does |
 |---|---|
 | `/scenario list` | Names, step counts, sites and trust in this session. |
-| `/scenario save "examples/check-project.json"` | Imports a bounded regular UTF-8 JSON file from this project, with scope/protected-input, link and identity checks. Saving asks through the existing write gate and always leaves the imported content untrusted. |
+| `/scenario save "examples/check-project.json"` | Imports a bounded regular UTF-8 JSON file from this project, with scope/protected-input, link and identity checks. For a replacement, compare the old and new SHA-256 digests, numbered steps, changed fields and typed parameter constraints. Secret parameters stay masked. Check literal values in the source. Approve once through the write gate or cancel to keep the current definition. If the file or archive changes, start again. Even an identical import needs fresh trust before replay. |
 | `/scenario export check-project "examples/check città.json"` | Shows the name, digest, destination and exact JSON before the write gate. Creates a new file in an existing project folder. Use `/scenario save "examples/check città.json"` in the other session, then review and trust again. |
 | `/scenario trust check-project` | Shows the digest and exact saved steps for one explicit content decision in this session. Changed content, another session or a restart needs fresh trust. |
 | `/scenario replay check-project` | Shows name, digest, steps, project and sites; asks for content trust if needed, then runs under the session's turn lock and cancellation. |
