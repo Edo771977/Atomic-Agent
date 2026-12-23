@@ -19,3 +19,27 @@ jobs:
         env:
           ATOMIC_AGENT_SCENARIO_REPLAY_E2E: "1"
         run: node node_modules/vitest/vitest.mjs run src/tools/browser/macos-chrome-session.test.ts
+      - name: Five real Chrome processes and twenty rounds per process
+        if: always() && !cancelled()
+        env:
+          ATOMIC_AGENT_SCENARIO_REPLAY_E2E: "1"
+          ATOMIC_AGENT_SCENARIO_TIMING: "1"
+          ATOMIC_AGENT_TEST_CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: |
+          python3 - <<'PY'
+          import json,re,subprocess,os
+          jobs=[]
+          for i in range(5):
+              path=os.path.join(os.environ['RUNNER_TEMP'],f"test{i}.log")
+              with open(path,'w') as f:
+                  jobs.append((path,subprocess.Popen(["node","node_modules/vitest/vitest.mjs","run","src/runtime/scenario-consumer-e2e.test.ts","-t","live check value-ok round "],stdout=f,stderr=subprocess.STDOUT)))
+          failed=False
+          for path,proc in jobs:
+              code=proc.wait()
+              text=re.sub(r"\x1b\[[0-9;]*m","",open(path).read())
+              rows=[json.loads(x) for x in re.findall(r'CHECK_METRIC (\{.*\})',text)]
+              seen=[r for r in rows if r["residual"] is not None]
+              print("MAC_SERIES",code,len(rows),len(seen),sum(r['residual'] for r in seen),text.count(" FAIL "),text.count("Test timed out in 30000ms"),text.count("expected 'passo"),flush=True)
+              failed |= code != 0 or len(seen)!=20
+          raise SystemExit(int(failed))
+          PY

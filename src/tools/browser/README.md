@@ -119,6 +119,10 @@ Organization policy is checked independently of these lists, including when `all
 
 Chrome checks HTTP document redirects during explicit navigation, opening a tab, and search before following them. The redirect destination goes through the same domain, offline and URL data checks as the original destination. Navigation follow-up checks still apply to pages reached through clicks and script-driven navigation.
 
+## Agent-owned Chromium on macOS
+
+The launcher starts a private session with a small fixed shell supervisor. It checks its own process group before launching the browser. The executable and flags are separate arguments. The supervisor forwards TERM to its group, waits for the browser and stops remaining group members on exit. On readiness failure or after the three-second grace period it receives USR1 to force the same cleanup. The process handle identifies the supervisor. Its exit does not certify that all descendants are gone. A process that creates a separate group is outside this mechanism. An attached browser never enters the session.
+
 ## Offline mode
 
 While offline mode is on (ATO-1084), navigate, tabs new and search refuse a URL that is not on this machine (`offline_mode`), a page that lands elsewhere is cleared, and a Chrome the agent starts gets a dead proxy for everything but loopback; a live switch-on stops one it launched earlier (`stopLaunchedBrowser`), and the next call relaunches it offline. An attached Chrome only gets the URL gate. See [offline mode](../../llm/docs/offline-network.md).

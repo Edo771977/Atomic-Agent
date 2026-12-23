@@ -31,6 +31,22 @@ export interface RunningChrome {
   cdpUrl: string;
 }
 
+// On macOS keep the leader of our private session alive until the browser
+// exits. Only the leader signals its *own* group. No lookup of an old PID
+// or PGID after exit, even if a renderer has already been reparented.
+// The program and its arguments are positional parameters, never shell text.
+const macSession = Symbol("private Chromium session");
+const macSupervisor = [
+  'set +m',
+  'group=$(/bin/ps -p "$$" -o pgid=) || exit 125',
+  '[ "$group" -eq "$$" ] || exit 125',
+  "trap 'kill -KILL 0' USR1",
+  "trap 'trap \"\" TERM; kill -TERM 0; wait; kill -KILL 0' TERM",
+  '"$@" &',
+  'wait',
+  'kill -KILL 0',
+].join("\n");
+
 /**
  * Kill a process and its descendants. On Windows `proc.kill` only signals
  * the direct child, leaving Chrome's helper processes (GPU, renderers)
@@ -50,7 +66,8 @@ function killProcessTree(proc: ChildProcess): void {
     }
   }
   try {
-    proc.kill("SIGKILL");
+    // Ask the live leader to finish its group, including itself.
+    proc.kill(macSession in proc ? "SIGUSR1" : "SIGKILL");
   } catch {
     // already dead
   }
@@ -59,12 +76,18 @@ function killProcessTree(proc: ChildProcess): void {
 export async function spawnChrome(
   input: SpawnChromeInput,
 ): Promise<RunningChrome> {
+  const supervise = process.platform === "darwin";
+  if (supervise) {
+    input = { ...input, executablePath: "/bin/sh",
+      args: ["-c", macSupervisor, "agent-chromium", input.executablePath, ...input.args] };
+  }
   await mkdir(input.userDataDir, { recursive: true });
 
   const proc = spawn(input.executablePath, [...input.args], {
     stdio: ["ignore", "pipe", "pipe"],
-    detached: false,
+    detached: supervise,
   });
+  if (supervise) Object.defineProperty(proc, macSession, { value: true });
 
   // Drain stdio so the kernel pipe buffer never fills up — Chrome prints
   // plenty to stderr (GPU process warnings, font loader chatter) and a
