@@ -1,5 +1,6 @@
 import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
 import { type ChildProcess, spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
 
@@ -25,6 +26,10 @@ export interface SpawnChromeInput {
   readinessTimeoutMs: number;
   /** How long between successive readiness probes. */
   pollIntervalMs?: number;
+  signal?: AbortSignal;
+  /** Publish ownership before the first CDP probe. */
+  onSpawned?: (proc: RunningChrome["proc"]) => void;
+  onDrained?: (proc: RunningChrome["proc"]) => void;
   /** Keep ownership even when readiness and the subsequent drain both fail. */
   onUncertainJob?: (job: ChromeJob) => void;
 }
@@ -64,6 +69,7 @@ export async function spawnChrome(
 ): Promise<RunningChrome> {
   await mkdir(input.userDataDir, { recursive: true });
 
+  input.signal?.throwIfAborted();
   const job = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : undefined;
   const proc = job ?? spawn(input.executablePath, [...input.args], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -91,21 +97,27 @@ export async function spawnChrome(
     });
   });
 
+  input.onSpawned?.(proc);
   const cdpUrl = `http://127.0.0.1:${input.cdpPort}`;
   try {
     await Promise.race([
       waitForCdpReady({
         cdpUrl,
+        signal: input.signal,
         timeoutMs: input.readinessTimeoutMs,
         pollIntervalMs: input.pollIntervalMs ?? 100,
       }),
       exitPromise,
     ]);
   } catch (err) {
+    // At final shutdown the backend already owns this drain, even when
+    // readiness resolves after the grace period.
+    if (input.signal?.aborted && input.onSpawned) throw err;
     if (proc instanceof ChromeJob) {
       try { await proc.stop(3000); }
       catch (error) { input.onUncertainJob?.(proc); throw error; }
     } else killProcessTree(proc);
+    input.onDrained?.(proc);
     throw err;
   }
 
@@ -113,6 +125,7 @@ export async function spawnChrome(
 }
 
 interface WaitForCdpInput {
+  signal?: AbortSignal;
   cdpUrl: string;
   timeoutMs: number;
   pollIntervalMs: number;
@@ -124,7 +137,9 @@ async function waitForCdpReady(input: WaitForCdpInput): Promise<void> {
   while (Date.now() < deadline) {
     try {
       const resp = await fetch(`${input.cdpUrl}/json/version`, {
-        signal: AbortSignal.timeout(1_000),
+        signal: input.signal
+          ? AbortSignal.any([input.signal, AbortSignal.timeout(1_000)])
+          : AbortSignal.timeout(1_000),
       });
       if (resp.ok) {
         // Drain body so the socket is released immediately.
@@ -134,7 +149,7 @@ async function waitForCdpReady(input: WaitForCdpInput): Promise<void> {
     } catch (err) {
       lastErr = err;
     }
-    await delay(input.pollIntervalMs);
+    await sleep(input.pollIntervalMs, undefined, { signal: input.signal });
   }
   const detail = lastErr instanceof Error ? `: ${lastErr.message}` : "";
   throw new Error(

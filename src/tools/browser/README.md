@@ -279,6 +279,8 @@ Successful trust grants no step execution, screen capability, network access,
 credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
+Final runtime shutdown aborts discovery and readiness polling, then waits at most 500 ms for an in-flight start before draining the owned process. Ownership begins at spawn. A late CDP connection is disconnected without publishing a context. Normal session shutdown still waits for startup. An offline switch fences callers waiting on the old launch.
+
 On Windows x64 and arm64 with `node:ffi`, Chromium joins a private kill-on-close Job Object at creation. Native setup errors fail the launch. Shutdown allows three seconds to verify both zero active processes and exit of the original root handle. An uncertain stop is reported. The next call checks the same handles before touching the profile, including after an offline switch or a window request. Late confirmation releases them automatically. Final runtime teardown releases them even if exit remains unconfirmed.
 
 Without `node:ffi` (including Node 25.7) or on another architecture, Windows uses the original child process launch and `taskkill /PID … /T /F`, also on readiness failure. Normal shutdown waits up to three seconds for the root. This is best effort and cannot attest to tree exit or contain an abrupt agent exit. Externally attached CDP browsers use neither termination path.

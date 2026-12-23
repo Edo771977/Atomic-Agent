@@ -176,12 +176,21 @@ export class ScenarioReplaySecretLimitError extends Error {
   constructor() { super("Scenario parameter masking limit or invalid Unicode; close the agent browser before adding fresh values."); }
 }
 
+// Desktop gives the entire runtime 4 s. Reserve 3 s for Chrome and
+// leave at least another 500 ms for the other teardown phases.
+const FINAL_START_GRACE_MS = 500;
+
 export class PlaywrightBackend implements BrowserBackend {
   private context: PwBrowserContext | null = null;
   private spawnedProc: RunningChrome["proc"] | null = null;
   private spawnedUserDataDir: string | null = null;
   private closing: Promise<void> | null = null;
-  private finished = false;
+  private readonly finalStop = new AbortController();
+  private get finished(): boolean { return this.finalStop.signal.aborted; }
+  private checkRunning(): void {
+    if (this.finished) throw Error("Browser runtime has shut down.");
+  }
+  private pendingBrowser: PwBrowser | null = null;
   private ready: Promise<void> | null = null;
   /** `"user-chrome"`: the tabs the agent opened, oldest first, active last. */
   private readonly ownedPages = new Set<Page>();
@@ -299,11 +308,18 @@ export class PlaywrightBackend implements BrowserBackend {
     // Includes failed CDP attach after a successful spawn. Never clear profile
     // locks or start another instance until the previous owner has drained.
     if (this.spawnedProc) await this.closeSession();
+    this.checkRunning();
     await this.initialise();
+    this.checkRunning();
   }
 
   async stopLaunchedBrowser(): Promise<boolean> {
-    // Wait out a launch in flight: its process is ours once it lands.
+    // Mark an owned launch as closing synchronously. Otherwise a navigation
+    // waiting on the same readiness promise could win the offline switch.
+    if (!this.spawnedProc && this.ready && this.options.connect !== "user-chrome" && !this.options.cdpUrl) {
+      await this.shutdown();
+      return true;
+    }
     if (!this.spawnedProc && this.ready) await this.ready.catch(() => undefined);
     if (this.spawnedProc === null) return false;
     await this.shutdown();
@@ -311,7 +327,7 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   shutdown(options?: { final?: boolean }): Promise<void> {
-    if (options?.final) this.finished = true;
+    if (options?.final) this.finalStop.abort();
     return this.closing ??= this.closeAfterLaunch().finally(() => {
       this.ready = null;
       this.closing = null;
@@ -320,7 +336,27 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   private async closeAfterLaunch(): Promise<void> {
-    await this.ready?.catch(() => undefined);
+    const ready = this.ready;
+    if (ready) {
+      // A regular close can be promoted to final while already waiting.
+      const signal = this.finalStop.signal;
+      let timer: NodeJS.Timeout | undefined;
+      let expire!: () => void;
+      const deadline = new Promise<void>(resolve => { expire = resolve; });
+      const arm = () => { timer = setTimeout(expire, FINAL_START_GRACE_MS); };
+      if (signal.aborted) arm();
+      else signal.addEventListener("abort", arm, { once: true });
+      try {
+        await Promise.race([ready.catch(() => undefined), deadline]);
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", arm);
+      }
+    }
+    if (this.pendingBrowser) {
+      void this.pendingBrowser.close().catch(() => undefined);
+      this.pendingBrowser = null;
+    }
     await this.closeSession();
   }
 
@@ -837,18 +873,34 @@ export class PlaywrightBackend implements BrowserBackend {
       return;
     }
     const cdpUrl = this.options.cdpUrl ?? (await this.launchOwnChrome());
+    this.checkRunning();
     const browser = await this.connectOverCdp(cdpUrl, this.options.launchTimeoutMs);
-    const contexts = browser.contexts();
-    this.context = contexts[0] ?? (await browser.newContext());
-    await this.requestGuards.install(this.context);
-    // WebMCP: record the tools pages declare (ATO-521).
-    await installSiteToolCapture(this.context);
-    this.watchDebug(this.context);
+    this.pendingBrowser = browser;
+    try {
+      this.checkRunning();
+      const context = browser.contexts()[0] ?? (await browser.newContext());
+      this.checkRunning();
+      await this.requestGuards.install(context);
+      this.checkRunning();
+      await installSiteToolCapture(context);
+      this.checkRunning();
+      this.context = context;
+      this.watchDebug(context);
+    } catch (error) {
+      if (this.pendingBrowser === browser) {
+        this.pendingBrowser = null;
+        await browser.close().catch(() => undefined);
+      }
+      throw error;
+    } finally {
+      this.pendingBrowser = null;
+    }
   }
 
   private async connectOverCdp(url: string, timeoutMs: number): Promise<PwBrowser> {
     if (this.options.connectOverCdp) return this.options.connectOverCdp(url, timeoutMs);
     const playwright = await loadPlaywrightCore();
+    this.checkRunning();
     return playwright.chromium.connectOverCDP(url, { timeout: timeoutMs });
   }
 
@@ -858,6 +910,7 @@ export class PlaywrightBackend implements BrowserBackend {
       cdpUrl: this.options.cdpUrl ?? null,
       userDataDir: this.options.userChromeDataDir ?? null,
       waitMs: USER_CHROME_CONNECT_TIMEOUT_MS,
+      signal: this.finalStop.signal,
       reconnect: this.lostConnection,
       openRemoteDebuggingPage: () => {
         // Once per backend: a retry after the user closed the page
@@ -875,6 +928,7 @@ export class PlaywrightBackend implements BrowserBackend {
   /** `"user-chrome"`: attach to the user's browser and open the agent's own tab lazily. */
   private async attachUserChrome(): Promise<void> {
     const target = await this.findUserChrome();
+    this.checkRunning();
     let browser: PwBrowser;
     try {
       browser = await this.connectOverCdp(
@@ -885,6 +939,10 @@ export class PlaywrightBackend implements BrowserBackend {
       throw new UserChromeNotReadyError(
         `${target.browser} did not answer at ${target.cdpUrl} (it may be closed, or the "Allow remote debugging" dialog was declined)`,
       );
+    }
+    if (this.finished) {
+      await browser.close().catch(() => undefined);
+      this.checkRunning();
     }
     const context = browser.contexts()[0];
     if (!context) {
@@ -984,6 +1042,7 @@ export class PlaywrightBackend implements BrowserBackend {
     const headless = resolveLaunchHeadless(this.options.headless, currentBrowserScope());
     if (this.options.launchChrome) {
       const cdpUrl = await this.options.launchChrome({ headless });
+      this.checkRunning();
       this.launchedHeadless = headless;
       return cdpUrl;
     }
@@ -1013,15 +1072,18 @@ export class PlaywrightBackend implements BrowserBackend {
       lang: identity.locale,
       offline: isOfflineNetwork(),
     });
+    this.checkRunning();
     const running = await spawnChrome({
       executablePath: executable.path,
       args,
       cdpPort,
       userDataDir: this.options.userDataDir,
       readinessTimeoutMs: this.options.launchTimeoutMs,
-      onUncertainJob: job => { this.spawnedProc = job; },
+      signal: this.finalStop.signal,
+      onSpawned: proc => { this.spawnedProc = proc; },
+      onDrained: proc => { if (this.spawnedProc === proc) this.spawnedProc = null; },
     });
-    this.spawnedProc = running.proc;
+    this.checkRunning();
     this.spawnedUserDataDir = this.options.userDataDir;
     this.launchedHeadless = headless;
     return running.cdpUrl;
@@ -1029,6 +1091,8 @@ export class PlaywrightBackend implements BrowserBackend {
 
   private async requireContext(): Promise<PwBrowserContext> {
     await this.ensureReady();
+    this.checkRunning();
+    if (this.closing) throw Error("Browser session is closing.");
     if (this.context && isDisconnected(this.context)) {
       // Chrome was quit or restarted under us: every call on the old
       // handle would fail with "context closed". Drop it and attach

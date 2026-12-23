@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { spawn } from "node:child_process";
 import type { BrowserChannel } from "../../config/index.js";
 import { findChromeExecutable } from "./find-chrome-executable.js";
@@ -32,6 +33,7 @@ export const USER_CHROME_RESTARTED =
   "Chrome was closed or restarted and remote debugging is not on in it now. Ask the user to turn it on; do not call the browser again until they say it is on, and do not control Chrome through os.shell.run";
 
 export interface FindUserChromeCdpUrlInput {
+  signal?: AbortSignal;
   cdpUrl: string | null;
   userDataDir: string | null;
   /** How long to wait for the user to turn remote debugging on. */
@@ -58,8 +60,6 @@ export interface UserChromeCdpTarget {
   openedSettings: boolean;
 }
 
-const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 export async function findUserChromeCdpUrl(
   input: FindUserChromeCdpUrlInput,
 ): Promise<UserChromeCdpTarget> {
@@ -80,12 +80,13 @@ export async function findUserChromeCdpUrl(
       "no Chrome, Chromium, Brave or Edge is installed on this computer",
     );
   }
-  const sleep = input.sleep ?? defaultSleep;
+  const sleep = input.sleep ?? ((ms: number) => delay(ms, undefined, { signal: input.signal }));
   const now = input.now ?? Date.now;
   const pollMs = input.pollMs ?? 1_000;
   const deadline = now() + input.waitMs;
   while (now() < deadline) {
     await sleep(pollMs);
+    input.signal?.throwIfAborted();
     try {
       const found = lookup();
       return { cdpUrl: found.wsUrl, browser: found.browser, openedSettings: true };
