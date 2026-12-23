@@ -6,7 +6,7 @@ import type { ScenarioStep } from "./scenario-contract.js";
 type Check = Extract<ScenarioStep, { kind: "check" }>;
 // Only fixed strings and contract enums cross the replay refusal boundary.
 export class ScenarioCheckError extends Error {
-  constructor(number: number, reason: "fieldMissing" | "excluded" | "different" | "ambiguous" | "absent" | "duplicate" | "missing" | "bridge" | "unknown" | Check["state"]) {
+  constructor(number: number, reason: "fieldMissing" | "excluded" | "different" | "ambiguous" | "absent" | "duplicate" | "missing" | "bridge" | "late" | "unknown" | Check["state"]) {
     super("passo " + number + ": " + (reason === "excluded" ? "campo non verificabile" :
       reason === "fieldMissing" ? "campo non trovato" :
       reason === "different" ? "valore del campo diverso da quello atteso" :
@@ -15,6 +15,7 @@ export class ScenarioCheckError extends Error {
       reason === "duplicate" ? "testo ambiguo o presente in un frame" :
       reason === "missing" ? "bersaglio mancante o ambiguo" :
       reason === "bridge" ? "non verificabile, collegamento interno al browser non disponibile, chiedi all’umano" :
+      reason === "late" ? "verifica non completata entro il tempo previsto, chiedi all’umano" :
       reason === "unknown" ? "non verificabile, chiedi all’umano" : "verifica fallita (atteso " + reason + ")"));
   }
 }
@@ -98,7 +99,7 @@ export async function checkScenarioState(step: Check, number: number, signal: Ab
     await verify();
     if (performance.now() >= end) break;
   }
-  throw new ScenarioCheckError(number, last === "missing" ? "missing" : step.state);
+  throw new ScenarioCheckError(number, last === step.state ? "late" : last === "missing" ? "missing" : step.state);
 }
 
 export type TextState = "present" | "absent" | "ambiguous";
@@ -125,7 +126,7 @@ async function pollScenario(step: ValueStep | Extract<ScenarioStep, { kind: "tex
   const end = performance.now() + (step.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS);
   const mismatch = step.kind === "value" ? "different" : "absent";
   const unavailable = (poll: Poll) => poll.bridgeMissing && step.kind === "text" ? "bridge" : "unknown";
-  let last: "fieldMissing" | "unknown" | typeof mismatch | undefined;
+  let last: "late" | "fieldMissing" | "unknown" | typeof mismatch | undefined;
   for (let interval = 100; ; interval = Math.min(500, interval + 100)) {
     const poll: Poll = { textOnly: true };
     const guarded = async <T>(operation: () => Promise<T>) => {
@@ -145,7 +146,7 @@ async function pollScenario(step: ValueStep | Extract<ScenarioStep, { kind: "tex
     if (!state) throw new ScenarioCheckError(number, unavailable(poll));
     const remaining = end - performance.now();
     if (state === "present" && remaining >= 0) return;
-    last = state === "unreadable" ? "unknown" : state === "fieldMissing" ? "fieldMissing" : mismatch;
+    last = state === "present" ? "late" : state === "unreadable" ? "unknown" : state === "fieldMissing" ? "fieldMissing" : mismatch;
     if (remaining > 0) await pause(Math.min(interval, Math.ceil(remaining)), signal);
     await verify();
     if (performance.now() >= end) throw new ScenarioCheckError(number, last);
