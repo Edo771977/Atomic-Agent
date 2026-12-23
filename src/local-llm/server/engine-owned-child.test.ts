@@ -1,3 +1,4 @@
+import { watchEngine } from "./engine-cleanup.fixture.js";
 import { spawn, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,14 +20,22 @@ import { stopDaemon } from "./daemon-lifecycle.js";
 import { isPortOpen } from "./process-release.js";
 import { resolvePidFilePath } from "../backend-paths.js";
 
+let observation: ReturnType<typeof watchEngine> | undefined;
 const fixtures: Array<{ dir: string; child: ChildProcess }> = [];
 afterEach(async () => {
   for (const { dir, child } of fixtures.splice(0)) {
+    observation?.sample("before-cleanup");
     if (child.exitCode === null && child.signalCode === null) {
       const closed = new Promise<void>(done => child.once("close", () => done()));
       child.kill("SIGKILL"); await closed;
     }
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      observation?.sample("before-remove");
+      rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      observation?.sample("remove-failed");
+      throw error;
+    } finally { observation?.close(); observation = undefined; }
   }
   probe.unreadable = true;
 });
@@ -57,7 +66,11 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("a managed child
   }, 30_000);
   it("stops through its live ChildProcess handle even if every start read fails", async () => {
     const f = await fixture();
+    if (process.platform === "win32" && process.env.ATOMIC_AGENT_ENGINE_OBSERVE === "1")
+      observation = watchEngine(f.dir, f.child.pid!, f.port);
+    observation?.sample("ready");
     await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 500 });
+    observation?.sample("stop-return");
     expect(await isPortOpen(f.port)).toBe(false);
     expect(existsSync(f.file)).toBe(false);
   }, 30_000);
