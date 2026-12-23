@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
+import { loadFfi } from "../../native/windows-process.js";
 import { JOB_KILL_ON_CLOSE, JOB_LIST_ATTRIBUTE } from "../../sandbox/tool-windows-job-api.js";
 
 const ptr = "pointer", buf = "buffer", u = "uint32";
@@ -28,13 +29,19 @@ function requireSuccess(value: unknown): asserts value {
   if (!value) throw Error("Cannot start an isolated Windows browser job.");
 }
 const wide = (s: string) => Buffer.from(s + "\0", "utf16le");
-const uncertain = () => Error("Windows browser shutdown uncertain. Check the agent browser before relaunching.");
+export class BrowserShutdownUncertainError extends Error {
+  constructor() {
+    super("Windows browser shutdown uncertain. Wait and retry. If it persists, ask the user to check the agent browser.");
+  }
+}
 
 export class ChromeJob extends EventEmitter {
   exitCode: number | null = null;
   readonly signalCode = null;
   private closed = false;
-  private readonly watch: NodeJS.Timeout;
+  private watch: NodeJS.Timeout;
+  private confirmed = false;
+  private requested = false;
   private stopping?: Promise<void>;
   constructor(readonly pid: number, private readonly k: Api, private readonly job: bigint, private readonly root: bigint) {
     super();
@@ -59,39 +66,60 @@ export class ChromeJob extends EventEmitter {
   }
 
   stop(graceMs: number): Promise<void> {
-    return this.stopping ??= this.drain(graceMs);
+    if (this.closed) return this.confirmed ? Promise.resolve() : Promise.reject(new BrowserShutdownUncertainError());
+    return this.stopping ??= this.drain(graceMs).finally(() => { this.stopping = undefined; });
+  }
+
+  /** Final teardown only. KILL_ON_JOB_CLOSE is not evidence of exit. */
+  dispose() {
+    if (this.closed) return;
+    this.closed = true;
+    clearInterval(this.watch);
+    this.k.CloseHandle(this.root);
+    this.k.CloseHandle(this.job);
+  }
+
+  private checkExit(): boolean {
+    if (this.closed) return this.confirmed;
+    const counts = Buffer.alloc(48);
+    // JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.ActiveProcesses, including nested jobs.
+    if (!this.k.QueryInformationJobObject(this.job, 1, counts, counts.length, 0n)) throw new BrowserShutdownUncertainError();
+    if (counts.readUInt32LE(40) !== 0 || this.k.WaitForSingleObject(this.root, 0) !== 0) return false;
+    this.confirmed = true;
+    try { this.observeExit(); } finally { this.dispose(); }
+    return true;
   }
 
   private async drain(graceMs: number) {
     clearInterval(this.watch);
-    const deadline = performance.now() + graceMs;
+    const deadline = performance.now() + Math.min(graceMs, 3000);
     try {
-      this.kill();
-      // JOBOBJECT_BASIC_ACCOUNTING_INFORMATION.ActiveProcesses, including
-      // nested sandbox jobs. Root exit alone is insufficient.
-      const counts = Buffer.alloc(48);
+      // A retry only needs a fresh census unless termination itself failed.
+      const retry = this.requested;
+      if (!retry) this.requested = this.kill();
       do {
-        if (!this.k.QueryInformationJobObject(this.job, 1, counts, counts.length, 0n)) throw uncertain();
-        if (counts.readUInt32LE(40) === 0 && this.k.WaitForSingleObject(this.root, 0) === 0) {
-          this.observeExit();
-          return;
-        }
-        await delay(10);
+        if (this.checkExit()) return;
+        const remaining = deadline - performance.now();
+        if (retry || remaining <= 0) break;
+        await delay(Math.min(10, remaining));
       } while (performance.now() < deadline);
-      throw uncertain();
-    } finally {
-      this.closed = true;
-      this.k.CloseHandle(this.root);
-      this.k.CloseHandle(this.job);
+    } catch { /* No native diagnostics or profile paths on the wire. */ }
+    if (!this.closed) {
+      this.watch = setInterval(() => {
+        try { this.checkExit(); } catch { /* Keep the same handles for the next check. */ }
+      }, 100);
+      this.watch.unref();
     }
+    throw new BrowserShutdownUncertainError();
   }
 }
 
 // Assign the unnamed, non-inheritable job at creation. Assigning a running
 // child by PID leaves a gap for early helpers and PID reuse.
 export function launchChromeJob(executable: string, args: readonly string[]) {
-  const ffi = process.getBuiltinModule("node:ffi") as unknown as Ffi | undefined;
-  if (!ffi || !["x64", "arm64"].includes(process.arch)) throw Error("Windows browser launch requires 64-bit Node with node:ffi.");
+  if (!["x64", "arm64"].includes(process.arch)) return;
+  const ffi = loadFfi() as unknown as Ffi | undefined;
+  if (ffi === undefined) return;
   const parts = [executable, ...args];
   if (parts.some(s => /["\0]/u.test(s))) throw Error("Invalid browser argument.");
   const command = parts.map(s => '"' + s.replace(/\\+$/u, tail => tail + tail) + '"').join(" ");

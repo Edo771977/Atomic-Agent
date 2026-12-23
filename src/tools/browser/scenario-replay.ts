@@ -1,3 +1,4 @@
+import { BrowserShutdownUncertainError } from "./windows-chrome-job.js";
 import { withApprovalPresentation } from "../../approval/approval-presentation.js";
 import { createLinuxScreenAdapter, type LinuxScreenDependencies } from "../os/screen/screen-linux-adapter.js";
 import { captureLinuxAtspi } from "../os/screen/screen-linux-atspi.js";
@@ -295,7 +296,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         const text = hasText || hasValue ? "" : initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, ...(checks.length ? { checks } : {}), hash: initial.hash, text: bounded(maskSecrets(text, [...hostSecrets(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       }));
-    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ScenarioParameterError || error instanceof ScenarioCheckError || error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
+    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof BrowserShutdownUncertainError || error instanceof ScenarioParameterError || error instanceof ScenarioCheckError || error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
       await replay?.shutdown().catch(() => undefined);

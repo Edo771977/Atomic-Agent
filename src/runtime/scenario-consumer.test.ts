@@ -1,3 +1,4 @@
+import { BrowserShutdownUncertainError } from "../tools/browser/windows-chrome-job.js";
 /** Simulated: no host files, processes or browser. */
 import { beforeEach, expect, it, vi } from "vitest";
 import { resolve, join } from "node:path";
@@ -224,4 +225,15 @@ it("blocks confidential value before save and replay, reports only outcomes for 
       expect(JSON.stringify(present.mock.calls)).not.toContain(value);
     }
   }
+});
+it("explains an uncertain browser exit without echoing details and permits a fresh replay", async () => {
+  const consumer = createScenarioConsumer(deps);
+  const error = new BrowserShutdownUncertainError();
+  error.message += " SECRET_SENTINEL";
+  run.mockRejectedValueOnce(error);
+  const result = await consumer.execute("replay ordinary", ctx, ui());
+  expect(result.ok).toBe(false);
+  expect(result.text).toMatch(/browser.*retry/i);
+  expect(result.text).not.toContain("SECRET_SENTINEL");
+  expect((await consumer.execute("replay ordinary", ctx, ui())).ok).toBe(true);
 });

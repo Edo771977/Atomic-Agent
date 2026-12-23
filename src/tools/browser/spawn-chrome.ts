@@ -1,5 +1,5 @@
-import { type ChildProcess, spawn } from "node:child_process";
 import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
+import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
 import { mkdir } from "node:fs/promises";
 
@@ -12,8 +12,8 @@ import { mkdir } from "node:fs/promises";
  *
  * Crucially this does **not** go through Playwright's own launcher;
  * Playwright would otherwise inject `--enable-automation` and a handful
- * of detectable tweaks. Windows uses a Job Object assigned at creation. Other platforms use
- * a regular Node child process.
+ * of detectable tweaks. Use the private Windows job where supported and
+ * the original child process launch elsewhere.
  */
 
 export interface SpawnChromeInput {
@@ -25,6 +25,8 @@ export interface SpawnChromeInput {
   readinessTimeoutMs: number;
   /** How long between successive readiness probes. */
   pollIntervalMs?: number;
+  /** Keep ownership even when readiness and the subsequent drain both fail. */
+  onUncertainJob?: (job: ChromeJob) => void;
 }
 
 export interface RunningChrome {
@@ -32,12 +34,38 @@ export interface RunningChrome {
   cdpUrl: string;
 }
 
+/**
+ * Kill a process and its descendants. On Windows `proc.kill` only signals
+ * the direct child, leaving Chrome's helper processes (GPU, renderers)
+ * orphaned; `taskkill /T /F` walks the whole tree. Falls back to SIGKILL
+ * when the pid is gone or taskkill cannot be spawned.
+ */
+function killProcessTree(proc: ChildProcess): void {
+  if (process.platform === "win32" && typeof proc.pid === "number") {
+    try {
+      spawn("taskkill", ["/PID", String(proc.pid), "/T", "/F"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      return;
+    } catch {
+      // fall through to SIGKILL
+    }
+  }
+  try {
+    proc.kill("SIGKILL");
+  } catch {
+    // already dead
+  }
+}
+
 export async function spawnChrome(
   input: SpawnChromeInput,
 ): Promise<RunningChrome> {
   await mkdir(input.userDataDir, { recursive: true });
 
-  const proc = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : spawn(input.executablePath, [...input.args], {
+  const job = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : undefined;
+  const proc = job ?? spawn(input.executablePath, [...input.args], {
     stdio: ["ignore", "pipe", "pipe"],
     detached: false,
   });
@@ -74,8 +102,10 @@ export async function spawnChrome(
       exitPromise,
     ]);
   } catch (err) {
-    if (proc instanceof ChromeJob) await proc.stop(3000);
-    else proc.kill("SIGKILL");
+    if (proc instanceof ChromeJob) {
+      try { await proc.stop(3000); }
+      catch (error) { input.onUncertainJob?.(proc); throw error; }
+    } else killProcessTree(proc);
     throw err;
   }
 
@@ -140,8 +170,7 @@ export function pickAvailableLoopbackPort(): Promise<number> {
 }
 
 /**
- * Windows jobs drain or report uncertainty within the original grace period.
- * For regular children, politely ask Chrome to exit. We first try SIGTERM (which
+ * Politely ask a spawned Chrome to exit. We first try SIGTERM (which
  * Chrome handles by writing `exit_type=Normal`), then fall back to
  * SIGKILL after a grace period so the caller's shutdown path cannot
  * hang forever.
@@ -157,6 +186,13 @@ export async function stopChrome(
   const exited = new Promise<void>((resolve) => {
     proc.once("exit", () => resolve());
   });
+  // Windows has no graceful SIGTERM for Chrome's process tree — go straight
+  // to `taskkill /T /F` so no orphaned helper processes linger.
+  if (process.platform === "win32") {
+    killProcessTree(proc);
+    await Promise.race([exited, delay(graceMs)]);
+    return;
+  }
   try {
     proc.kill("SIGTERM");
   } catch {
@@ -167,7 +203,7 @@ export async function stopChrome(
     delay(graceMs).then(() => "timeout" as const),
   ]);
   if (timed === "timeout") {
-    proc.kill("SIGKILL");
+    killProcessTree(proc);
     await exited;
   }
 }
