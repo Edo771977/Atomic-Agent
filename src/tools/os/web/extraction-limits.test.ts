@@ -63,6 +63,7 @@ it.each(["> ".repeat(5_000), "- ".repeat(5_000),
   const result = extractWebContent({ ...html, body, contentType });
   expect(result).toMatchObject({ warning: expect.stringMatching(/formatting/i) });
   expect(result.text).toContain("Visible");
+  expect(result.text.slice(0, 100)).toMatch(/Visible|item/);
   expect(extractPageLinks(body, contentType, new URL(url))).toHaveProperty("warning");
 });
 

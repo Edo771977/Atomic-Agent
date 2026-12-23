@@ -45,19 +45,44 @@ export function exceedsHtmlLimits(html: string): boolean {
   return exceeded;
 }
 
+/** A sticky match can only consume the next part of the current prefix.
+ * Never restart the search at each space in an indented line. */
+function* markdownPrefixes(source: string) {
+  const marker = /[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))/y;
+  for (const match of source.matchAll(/[^\r\n]+/g)) {
+    marker.lastIndex = 0;
+    let levels = 0;
+    let width = 0;
+    while (marker.test(match[0])) {
+      levels++;
+      width = marker.lastIndex;
+    }
+    if (levels) yield { start: match.index!, levels, width };
+  }
+}
+
 /** Marked recursively tokenises quotes and lists before producing HTML.
  * Bound both one-line chains and indentation across lines before calling it. */
 export function exceedsMarkdownLimits(markdown: string): boolean {
-  const marker = /[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t]|$))/y;
   let blocks = 0;
-  for (const line of markdown.split(/\r\n?|\n/)) {
-    marker.lastIndex = 0;
-    let levels = 0;
-    while (marker.test(line)) {
-      if (++levels > MAX_DEPTH || marker.lastIndex > MAX_DEPTH * 2 || ++blocks > MAX_ELEMENTS) return true;
-    }
+  for (const { levels, width } of markdownPrefixes(markdown)) {
+    blocks += levels;
+    if (levels > MAX_DEPTH || width > MAX_DEPTH * 2 || blocks > MAX_ELEMENTS) return true;
   }
   return exceedsHtmlLimits(markdown);
+}
+
+/** Keep the label in the tool's excerpt even when the quote/list prefix
+ * alone would consume the entire output allowance. */
+export function flattenMarkdownPrefixes(source: string): string {
+  const parts: string[] = [];
+  let kept = 0;
+  for (const { start, width } of markdownPrefixes(source)) {
+    parts.push(source.slice(kept, start));
+    kept = start + width;
+  }
+  parts.push(source.slice(kept));
+  return parts.join("");
 }
 
 /** Two monotonic passes, like the original pair of replacements. Stop at

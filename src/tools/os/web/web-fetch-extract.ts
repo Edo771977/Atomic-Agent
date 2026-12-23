@@ -1,4 +1,4 @@
-import { exceedsHtmlLimits, exceedsMarkdownLimits, plainPage, REDUCED, stripScriptStyle } from "./extraction-limits.js";
+import { exceedsHtmlLimits, exceedsMarkdownLimits, flattenMarkdownPrefixes, plainPage, REDUCED, stripScriptStyle } from "./extraction-limits.js";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { marked } from "marked";
@@ -211,7 +211,7 @@ export function extractWebContent(
 
   if (isMarkdownType(contentType)) {
     if (mode === "markdown") return { text: body.trim(), extractor: "cf-markdown" };
-    if (exceedsMarkdownLimits(body)) return reduced(body);
+    if (exceedsMarkdownLimits(body)) return reduced(flattenMarkdownPrefixes(body));
     const html = marked.parse(body, { async: false });
     if (exceedsHtmlLimits(html)) return reduced(html);
     return { text: convertHtmlToText(html), extractor: "cf-markdown" };
