@@ -336,9 +336,7 @@ for (const mode of ["true", "false", "iframe", "duplicate", "cross", "oopif", "o
         expect(owned.every(row => row.birth)).toBe(true);
       }
     } finally {
-      const track = observeMac(backend, mode, round);
-      await runtime?.shutdown(); await backend.shutdown(); track?.();
-      timing?.mark("shutdown"); vi.unstubAllEnvs(); resetConfigCache();
+      await runtime?.shutdown(); await backend.shutdown(); timing?.mark("shutdown"); vi.unstubAllEnvs(); resetConfigCache();
       if (other.listening) { other.closeAllConnections(); await new Promise<void>(resolve => other.close(() => resolve())); }
       server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve()));
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -557,65 +555,4 @@ function replayTiming(start: number) {
       } finally { observer.kill(); }
     },
   };
-}
-
-import { afterAll } from "vitest";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-const pending: Promise<void>[] = [];
-afterAll(async () => { await Promise.all(pending); });
-const psArgs = ["-ww", "-eo", "pid=,ppid=,lstart=,state=,command="];
-function parseTable(data: string) {
-  const rows = data.trim().split("\n").map(line => {
-    const cols = line.trim().split(/\s+/);
-    const pid = Number(cols[0]), parent = Number(cols[1]);
-    if (cols.length < 8 || !Number.isInteger(pid) || !Number.isInteger(parent) ||
-        !/^\d{4}$/.test(cols[6])) throw Error("Incomplete ps");
-    const kind = /(?:^|\s)--type=(renderer|gpu-process|utility|zygote|broker|crashpad-handler)\b/.exec(line)?.[1] ?? "other";
-    return { pid, parent, birth: cols.slice(2,7).join(" "), zombie: cols[7].includes("Z"), kind };
-  });
-  const result = new Map(rows.map(row => [row.pid, row]));
-  if (!result.has(process.pid) || result.size !== rows.length) throw Error("Missing ps data");
-  return result;
-}
-function observeMac(backend: PlaywrightBackend, mode: string, round: number) {
-  if (process.platform !== "darwin" || !enabled || process.env.ATOMIC_AGENT_SCENARIO_TIMING !== "1") return;
-  const proc = (backend as unknown as { spawnedProc?: import("node:child_process").ChildProcess }).spawnedProc;
-  if (!proc?.pid) return;
-  try {
-    const root = proc.pid, table = parseTable(execFileSync("ps", psArgs, {encoding:"utf8", maxBuffer: 16777216}));
-    if (!table.has(root)) return;
-    const ids = new Set([root]);
-    for (const id of ids) for (const row of table.values()) if (row.parent === id) ids.add(row.pid);
-    const owned = Array.from(ids, id => table.get(id)!);
-    let begin = performance.now(), exit: number | null = null, signal: string | null = null, sent = "none";
-    const original = proc.kill.bind(proc);
-    proc.kill = (sig = "SIGTERM") => {
-      if (sent === "none") begin = performance.now();
-      const ok = original(sig);
-      if (ok) sent = String(sig);
-      return ok;
-    };
-    proc.once("exit", (_code, sig) => { exit = performance.now() - begin; signal = sig; });
-    return () => {
-      const stop = performance.now();
-      pending.push((async () => {
-        const samples = await Promise.all([100,250,500,1000,3000,10000].map(async ms => {
-          await new Promise(resolve => setTimeout(resolve, ms));
-          const at = performance.now() - stop;
-          try {
-            const rows = parseTable((await promisify(execFile)("ps", psArgs, {maxBuffer:16777216})).stdout);
-            const live: string[] = [], zombies: string[] = [];
-            for (const row of owned) {
-              const next = rows.get(row.pid);
-              if (next?.birth === row.birth)
-                (next.zombie ? zombies : live).push(row.pid === root ? "root" : row.kind);
-            }
-            return {ms, at, end: performance.now()-stop, live, zombies};
-          } catch { return null; }
-        }));
-        console.info("MAC_EXIT "+JSON.stringify({mode,round,count:owned.length,exit,signal,sent,stop:stop-begin,samples}));
-      })());
-    };
-  } catch { return; }
 }
