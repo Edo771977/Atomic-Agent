@@ -121,7 +121,7 @@ Chrome checks HTTP document redirects during explicit navigation, opening a tab,
 
 ## Agent-owned Chromium on macOS
 
-The launcher starts a private session with a small fixed shell supervisor. It checks its own process group before launching the browser. The executable and flags are separate arguments. The supervisor forwards TERM to its group, waits for the browser and stops remaining group members on exit. On readiness failure or after the three-second grace period it receives USR1 to force the same cleanup. The process handle identifies the supervisor. Its exit does not certify that all descendants are gone. A process that creates a separate group is outside this mechanism. An attached browser never enters the session.
+The launcher starts a private session with a small fixed shell supervisor. It checks its own process group before launching the browser. The executable and flags are separate arguments. A watcher in that group waits for EOF on a pipe held by the agent. Losing the agent also tears down the group, even after a hard exit. An explicit executable path is checked for execute access before invoking the shell. The supervisor forwards TERM to its group, waits for the browser and stops remaining group members on exit. On readiness failure or after the three-second grace period it receives USR1 to force the same cleanup. The process handle identifies the supervisor. Its exit does not certify that all descendants are gone. A process that creates a separate group is outside this mechanism. An attached browser never enters the session.
 
 ## Offline mode
 
