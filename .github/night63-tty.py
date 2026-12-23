@@ -17,7 +17,8 @@ if len(sys.argv)>1:
     print('TTY',json.dumps([tag,len(tree),tree[0][0] in live,len(live)]),flush=True)
     raise SystemExit()
 def drive(side,index):
-    with tempfile.TemporaryDirectory() as work:
+    work=tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP'])
+    try:
         marker=Path(work)/'ready'
         pid,fd=pty.fork()
         if pid==0:
@@ -53,6 +54,8 @@ const {tuiCommand}=await import('./src/tui/tui-command.ts');process.exit(await t
         tag=[side,index,os.waitstatus_to_exitcode(status),round(1000*(time.monotonic()-trigger)) if trigger else None]
         if tree:return subprocess.Popen([sys.executable,__file__,json.dumps([tag,tree])])
         print('MISSING',json.dumps(tag),flush=True)
+    except Exception as e:
+        print("MISSING",json.dumps([side,index,type(e).__name__]),flush=True)
 jobs=[]
 for side in ('control','patch'):
     f=Path(side)/'src/runtime/bootstrap.ts'
