@@ -17,14 +17,23 @@ This area owns `os.web.fetch` page retrieval, `os.web.crawl` multi-page reads an
 
 ## Extraction limits
 
-Before DOM construction, [extraction limits](extraction-limits.ts) check depth (96),
-element count (16,000), direct siblings (1,024) and unterminated script/style
-regions. Markdown-to-text also checks quote and list markers before rendering
-and checks the resulting HTML. Over budget, fetch and crawl use the document
-reader’s bounded plain text (500,000 characters before tool caps) with a
-formatting warning. Crawl reports skipped links in its notes. DuckDuckGo
-reports an unparsed response to the provider chain. These are structural
-limits, not a deadline that can interrupt synchronous JavaScript.
+[Extraction limits](extraction-limits.ts) scan HTML before building a DOM.
+A trailing unclosed script or style is removed. DOM paths accept up to
+96 levels and 60,000 elements. Article scoring also charges repeated work
+on deep nodes and text. The sum of sibling pairs per parent limits Defuddle
+to 2.4 million pairs, Turndown to 8 million and Readability to 12 million.
+Over its budget Defuddle falls back to Readability. The cleaned article is
+checked again before Turndown and can keep its plain text and title.
+If scoring is too expensive the document reader supplies bounded text
+(500,000 characters before tool caps). Fetch and crawl report reductions.
+Markdown-to-text checks quote and list markers before rendering and checks
+the resulting HTML. These estimates cannot interrupt synchronous JavaScript.
+
+[Crawl links](crawl-links.ts) use a separate streaming parser. A late base
+applies to earlier links and page-level nofollow overrides all of them.
+An incomplete meta tag or exceeding 2,048 levels, 32,768 candidate links
+or 8 million characters of URL work (base plus href per candidate) drops
+the entire link list with a note. No partial list reaches the crawl queue.
 
 ## Page-read ladder (ATO-968)
 

@@ -10,11 +10,10 @@ const visible = '<p>Visible &amp; readable</p><script>hidden-sentinel</script>';
 const nested = (n: number) => "<div>".repeat(n) + visible + "</div>".repeat(n);
 const html = { url, contentType: "text/html", mode: "text" } as const;
 
-it("accepts the boundaries and rejects one additional element, sibling or level", () => {
+it("accepts the boundaries and rejects one additional element or level", () => {
   const block = "<div>" + "<br>".repeat(999) + "</div>";
   for (const [body, extra] of [
-    [block.repeat(16), "<hr>"],
-    ["<hr>".repeat(1_024), "<br>"],
+    [block.repeat(60), "<hr>"],
     ["<div>".repeat(96), "<div>"],
   ] as const) {
     expect(exceedsHtmlLimits(body)).toBe(false);
@@ -29,10 +28,10 @@ it("removes complete script and style regions without rescanning unmatched tails
 });
 
 it.each([
-  nested(97), nested(20_000), visible + "<br>".repeat(16_000),
-  visible + "<p>x</p>".repeat(1_025),
-  visible + "<script>".repeat(20_000), visible + "<style>".repeat(20_000),
-])("keeps visible text and reports skipped parsing, case %#", async body => {
+  [nested(97), false], [nested(20_000), true],
+  [visible + "<br>".repeat(60_000), false],
+  [visible + "<p>x</p>".repeat(60_000), false],
+] as const)("keeps visible text and reports skipped parsing, case %#", async (body, skipLinks) => {
   const runDefuddle = vi.fn(async () => ({ content: "unexpected" }));
   for (const mode of ["text", "markdown"] as const) {
     for (const preferred of ["defuddle", "readability"] as const) {
@@ -43,10 +42,24 @@ it.each([
     }
   }
   expect(runDefuddle).not.toHaveBeenCalled();
-  expect(extractPageLinks(body, html.contentType, new URL(url))).toMatchObject({
-    links: [], warning: expect.stringMatching(/links/i),
-  });
+  const parsed = extractPageLinks(body, html.contentType, new URL(url));
+  if (skipLinks) {
+    expect(parsed).toMatchObject({ links: [], warning: expect.stringMatching(/links/i) });
+  } else {
+    expect(parsed).toEqual({ links: [], nofollow: false });
+  }
   expect(() => parseDuckDuckGoHtml(body, 5)).toThrow(/results.*limit/i);
+});
+
+it.each(["script", "style"])("discards a long unterminated %s suffix before every extractor", async tag => {
+  const body = visible + ("<" + tag + ">hidden-sentinel").repeat(20_000);
+  const runDefuddle = vi.fn(async () => ({ content: "ordinary" }));
+  const result = await extractWebContentAsync({ ...html, body, preferred: "defuddle", runDefuddle });
+  expect(result).toEqual({ text: "ordinary", extractor: "defuddle", title: undefined });
+  expect(runDefuddle).toHaveBeenCalledWith({ html: visible, url, markdown: false });
+  expect(convertHtmlToText(body)).toBe("Visible & readable");
+  expect(extractPageLinks(body, html.contentType, new URL(url))).toEqual({ links: [], nofollow: false });
+  expect(parseDuckDuckGoHtml(body, 5)).toEqual([]);
 });
 
 it("protects the direct converter and HTML embedded in Markdown", () => {

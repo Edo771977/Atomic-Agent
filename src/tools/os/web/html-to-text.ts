@@ -1,4 +1,4 @@
-import { exceedsHtmlLimits, plainPage } from "./extraction-limits.js";
+import { inspectHtml, plainPage } from "./extraction-limits.js";
 import { convert as htmlToTextConvert } from "html-to-text";
 
 /**
@@ -54,8 +54,9 @@ export function looksLikeHtml(
  * through as-is.
  */
 export function convertHtmlToText(html: string): string {
-  if (exceedsHtmlLimits(html)) return plainPage(html);
-  return htmlToTextConvert(html, {
+  const page = inspectHtml(html);
+  if (!page.bounded) return plainPage(page.html);
+  return htmlToTextConvert(page.html, {
     wordwrap: false,
     selectors: [
       { selector: "script", format: "skip" },

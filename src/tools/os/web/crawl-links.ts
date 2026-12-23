@@ -2,8 +2,8 @@
  * Where a crawl can go next (ATO-700): links out of a fetched page and page
  * URLs out of a sitemap. Pure functions over text, no network.
  */
-import { exceedsHtmlLimits, exceedsMarkdownLimits } from "./extraction-limits.js";
-import { parseHTML } from "linkedom";
+import { exceedsMarkdownLimits } from "./extraction-limits.js";
+import { Parser } from "htmlparser2";
 
 /** File types a page crawl never wants: the reader would get binary noise. */
 const SKIPPED_EXTENSIONS =
@@ -50,38 +50,60 @@ function resolveHref(href: string, base: URL): URL | null {
   }
 }
 
-/**
- * What the loops below read from a linkedom element. Without the DOM lib
- * `querySelectorAll` yields `unknown` items (as in `duckduckgo-provider.ts`).
- */
-interface AttributeElement {
-  getAttribute(name: string): string | null;
-}
+// Keep parsing independent of article scoring. Bound the parser stack
+// (htmlparser2 shifts it), queued strings and repeated base URL expansion.
+const MAX_LINK_DEPTH = 2_048;
+const MAX_LINKS = 32_768;
+const MAX_URL_WORK = 8_000_000;
 
-/** Links from an HTML page, honouring `<base href>`, `rel="nofollow"` and the robots meta tag. */
 export function extractHtmlLinks(html: string, pageUrl: URL): PageLinks {
-  if (exceedsHtmlLimits(html)) return skippedLinks();
-  let document: ReturnType<typeof parseHTML>["document"];
+  let depth = 0;
+  let unreadable = false;
+  let pendingMeta = false;
+  let nofollow = false;
+  let baseHref: string | undefined;
+  const hrefs: string[] = [];
+  const parser: Parser = new Parser({
+    onopentagname(name) { pendingMeta = name === "meta"; },
+    onopentag(name, attrs) {
+      pendingMeta = false;
+      if (++depth > MAX_LINK_DEPTH) {
+        unreadable = true;
+        parser.pause();
+        return;
+      }
+      if (name === "meta" && /^(?:robots|atomic-agent)$/i.test(attrs.name ?? "") &&
+          /\b(?:nofollow|none)\b/i.test(attrs.content ?? "")) {
+        nofollow = true;
+        parser.pause();
+      }
+      if (name === "base") baseHref ??= attrs.href;
+      if (name === "a" && attrs.href && !/\bnofollow\b/i.test(attrs.rel ?? "")) {
+        if (hrefs.length >= MAX_LINKS) {
+          unreadable = true;
+          parser.pause();
+        } else {
+          hrefs.push(attrs.href);
+        }
+      }
+    },
+    onclosetag() { depth--; },
+  });
   try {
-    document = parseHTML(html).document;
+    parser.end(html);
   } catch {
     return skippedLinks();
   }
-  const robotsMeta = (Array.from(document.querySelectorAll("meta[name]")) as AttributeElement[])
-    .filter((m) => /^(?:robots|atomic-agent)$/i.test(m.getAttribute("name") ?? ""))
-    .map((m) => (m.getAttribute("content") ?? "").toLowerCase());
-  const nofollow = robotsMeta.some((c) => /\b(?:nofollow|none)\b/.test(c));
   if (nofollow) return { links: [], nofollow: true };
-
-  let base = pageUrl;
-  const baseHref = document.querySelector("base[href]")?.getAttribute("href");
-  if (baseHref) base = resolveHref(baseHref, pageUrl) ?? pageUrl;
-
+  // No prefix results: an unread or incomplete meta tag can veto every link.
+  if (unreadable || pendingMeta) return skippedLinks();
+  const base = (baseHref && resolveHref(baseHref, pageUrl)) || pageUrl;
   const links: URL[] = [];
-  for (const anchor of Array.from(document.querySelectorAll("a[href]")) as AttributeElement[]) {
-    const rel = (anchor.getAttribute("rel") ?? "").toLowerCase();
-    if (/\bnofollow\b/.test(rel)) continue;
-    const url = resolveHref(anchor.getAttribute("href") ?? "", base);
+  let work = 0;
+  for (const href of hrefs) {
+    work += base.href.length + href.length;
+    if (work > MAX_URL_WORK) return skippedLinks();
+    const url = resolveHref(href, base);
     if (url) links.push(url);
   }
   return { links, nofollow: false };
