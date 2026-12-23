@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, symlink, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -29,13 +29,19 @@ function snapshot() {
   return table;
 }
 
-it.runIf(live).each(Array.from({ length: 20 }, (_, i) => i + 1))("drains its own uncooperative helper %i", async () => {
+const cases = [false, true].flatMap(stubborn => Array.from({ length: 20 }, (_, round) => ({ stubborn, round })));
+it.runIf(live).each(cases)("drains its own uncooperative helper, stubborn root $stubborn, round $round", async ({ stubborn }) => {
   const userDataDir = await mkdtemp(join(tmpdir(), "browser session "));
   try {
     const cdpPort = await pickAvailableLoopbackPort();
+    const executablePath = join(userDataDir, "node with spaces");
+    await symlink(process.execPath, executablePath);
+    const profile = join(userDataDir, "project space", "nested");
+    await mkdir(profile, { recursive: true });
+    const root = stubborn ? 'process.on("SIGTERM",()=>{});setTimeout(()=>process.exit(),13000);' + script : script;
     const { proc, cdpUrl } = await spawnChrome({
-      executablePath: process.execPath, cdpPort, userDataDir, readinessTimeoutMs: 3000,
-      args: ["--input-type=commonjs", "-e", script, helper, String(cdpPort)],
+      executablePath, cdpPort, userDataDir: profile, readinessTimeoutMs: 3000,
+      args: ["--input-type=commonjs", "-e", root, helper, String(cdpPort)],
     });
     let owned: number[], before: Map<number, string>;
     try {
@@ -43,7 +49,7 @@ it.runIf(live).each(Array.from({ length: 20 }, (_, i) => i + 1))("drains its own
       before = snapshot();
       expect(owned).toHaveLength(2);
       for (const pid of owned) expect(before.has(pid)).toBe(true);
-    } finally { await stopChrome(proc); }
+    } finally { await stopChrome(proc, stubborn ? 100 : 3000); }
     await delay(100);
     const after = snapshot();
     expect(owned.filter(pid => after.get(pid) === before.get(pid))).toEqual([]);
