@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { runInBrowserScope } from "./browser-run-scope.js";
+import { ChromeJob } from "./windows-chrome-job.js";
 import { PlaywrightBackend } from "./playwright-backend.js";
 
 afterEach(() => { vi.useRealTimers(); });
@@ -78,4 +79,28 @@ it("prevents a waiting page operation from using a launch across an offline swit
   await expect(waiting).rejects.toThrow(/closing/);
   expect(await stopped).toBe(true);
   expect(f.close).toHaveBeenCalledTimes(1);
+});
+
+it("drains the pending job once even if a normal close preceded final shutdown", async () => {
+  vi.useFakeTimers();
+  const close = vi.fn(), terminate = vi.fn(() => 1);
+  const api = {
+    TerminateJobObject: terminate, QueryInformationJobObject: () => 1,
+    WaitForSingleObject: () => terminate.mock.calls.length ? 0 : 258,
+    GetExitCodeProcess: () => 1, CloseHandle: close,
+  };
+  const f = fixture(false);
+  const failed = f.backend.ensureReady().then(() => false, () => true);
+  await f.connecting;
+  const proc = new ChromeJob(123, api as never, 77n, 88n);
+  Object.assign(f.backend, { spawnedProc: proc });
+  const normal = f.backend.shutdown();
+  const final = f.backend.shutdown({ final: true });
+  await vi.advanceTimersByTimeAsync(500);
+  expect(close.mock.calls).toEqual([[88n], [77n]]);
+  f.gate.reject(new Error("late attach failure"));
+  await Promise.all([normal, final, f.backend.shutdown({ final: true })]);
+  expect(await failed).toBe(true);
+  expect(terminate).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledTimes(2);
 });

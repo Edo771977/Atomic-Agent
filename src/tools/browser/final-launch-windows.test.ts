@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,5 +74,34 @@ it.runIf(live).each(rounds)("stops only the browser being launched on Windows, r
     await owned.shutdown({ final: true });
     await external.shutdown({ final: true });
     await rm(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+it.runIf(live).each(rounds)("releases a stalled CDP socket without touching other connections, round %i", async () => {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw Error("No port");
+  const cdpUrl = "http://127.0.0.1:" + address.port;
+  const client = new PlaywrightBackend({ channel: "chrome", headless: true, launchTimeoutMs: 60_000,
+    connect: "user-chrome", cdpUrl, userDataDir: "unused" });
+  try {
+    const request = once(server, "request");
+    const start = client.ensureReady().catch(() => undefined);
+    const [incoming] = await request;
+    const closed = once(incoming.socket, "close");
+    const other = once(server, "request");
+    const control = fetch(cdpUrl).then(response => response.text());
+    const [, response] = await other;
+    await client.shutdown({ final: true });
+    const released = await Promise.race([closed.then(() => true), sleep(3_000, false, { ref: false })]);
+    response.end("ordinary");
+    expect(await control).toBe("ordinary");
+    expect(released).toBe(true);
+    await start;
+  } finally {
+    server.closeAllConnections();
+    server.close();
   }
 });

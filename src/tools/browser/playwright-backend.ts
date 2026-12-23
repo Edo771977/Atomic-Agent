@@ -2,6 +2,7 @@ import { compareScenarioField } from "./scenario-value.js";
 import type { ScenarioTarget } from "./scenario-contract.js";
 import { countStaticText } from "./scenario-static-text.js";
 import { currentScenarioRead, type TextState, type ValueState } from "./scenario-check.js";
+import { connectUntilShutdown } from "./cdp-start.js";
 import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
 import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
@@ -901,7 +902,8 @@ export class PlaywrightBackend implements BrowserBackend {
     if (this.options.connectOverCdp) return this.options.connectOverCdp(url, timeoutMs);
     const playwright = await loadPlaywrightCore();
     this.checkRunning();
-    return playwright.chromium.connectOverCDP(url, { timeout: timeoutMs });
+    return connectUntilShutdown(this.finalStop.signal, () =>
+      playwright.chromium.connectOverCDP(url, { timeout: timeoutMs }));
   }
 
   private findUserChrome(): Promise<UserChromeCdpTarget> {
