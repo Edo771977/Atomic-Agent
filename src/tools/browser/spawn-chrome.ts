@@ -2,7 +2,8 @@ import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
 import { type ChildProcess, spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import net from "node:net";
-import { mkdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdir } from "node:fs/promises";
 
 /**
  * Spawn a Chromium-family browser with the given args and wait until
@@ -39,6 +40,26 @@ export interface RunningChrome {
   cdpUrl: string;
 }
 
+// On macOS keep the leader of our private session alive until the browser
+// exits. Only the leader signals its *own* group. No lookup of an old PID
+// or PGID after exit, even if a renderer has already been reparented.
+// The program and its arguments are positional parameters, never shell text.
+const macSession = Symbol("private Chromium session");
+const macSupervisor = [
+  'set +m',
+  'group=$(/bin/ps -p "$$" -o pgid=) || exit 125',
+  '[ "$group" -eq "$$" ] || exit 125',
+  "trap 'kill -KILL 0' USR1",
+  "trap 'trap \"\" TERM; kill -TERM 0; wait \"$browser\"; kill -KILL 0' TERM",
+  // Only Node holds the other end of fd 3. EOF also covers abrupt host
+  // death. Ignore TERM in this watcher so ordinary shutdown stays graceful.
+  '(trap "" TERM; read -r line <&3 || kill -KILL 0) &',
+  '"$@" 3<&- &',
+  'browser=$!',
+  'wait "$browser"',
+  'kill -KILL 0',
+].join("\n");
+
 /**
  * Kill a process and its descendants. On Windows `proc.kill` only signals
  * the direct child, leaving Chrome's helper processes (GPU, renderers)
@@ -58,7 +79,8 @@ function killProcessTree(proc: ChildProcess): void {
     }
   }
   try {
-    proc.kill("SIGKILL");
+    // Ask the live leader to finish its group, including itself.
+    proc.kill(macSession in proc ? "SIGUSR1" : "SIGKILL");
   } catch {
     // already dead
   }
@@ -67,14 +89,29 @@ function killProcessTree(proc: ChildProcess): void {
 export async function spawnChrome(
   input: SpawnChromeInput,
 ): Promise<RunningChrome> {
+  const supervise = process.platform === "darwin";
+  if (supervise) {
+    // A shell launch otherwise masks the original executable's system error.
+    if (input.executablePath.includes("/")) {
+      try {
+        await access(input.executablePath, constants.X_OK);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        throw new Error("failed to spawn Chrome: " + (code === "ENOENT" ? code : "EACCES"));
+      }
+    }
+    input = { ...input, executablePath: "/bin/sh",
+      args: ["-c", macSupervisor, "agent-chromium", input.executablePath, ...input.args] };
+  }
   await mkdir(input.userDataDir, { recursive: true });
 
   input.signal?.throwIfAborted();
   const job = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : undefined;
   const proc = job ?? spawn(input.executablePath, [...input.args], {
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: false,
+    stdio: supervise ? ["ignore", "pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"],
+    detached: supervise,
   });
+  if (supervise) Object.defineProperty(proc, macSession, { value: true });
 
   // Drain stdio so the kernel pipe buffer never fills up — Chrome prints
   // plenty to stderr (GPU process warnings, font loader chatter) and a
