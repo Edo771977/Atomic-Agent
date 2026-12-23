@@ -105,6 +105,55 @@ const CHAT: BrowserRunScope = { sessionId: "chat-1", attended: true };
 const inTurn = <T>(scope: BrowserRunScope, fn: () => Promise<T>) => runInBrowserScope(scope, fn);
 
 describe("headless: auto", () => {
+  it("final shutdown cancels every caller sharing a pending reconnect", async () => {
+    const { backend, browsers, launches } = backendWith();
+    await backend.ensureReady();
+    const old = browsers[0]!;
+    await old.close();
+    let started!: () => void;
+    let release!: () => void;
+    const closing = new Promise<void>(resolve => { started = resolve; });
+    const drain = new Promise<void>(resolve => { release = resolve; });
+    old.main.close = async () => { started(); await drain; };
+    const waiting = Promise.allSettled(Array.from({ length: 5 }, () => backend.currentUrl()));
+    await closing;
+    const final = backend.shutdown({ final: true });
+    release();
+    await final;
+    for (const result of await waiting) {
+      expect(result).toMatchObject({ status: "rejected", reason: { message: expect.stringMatching(/shut down/) } });
+    }
+    await expect(backend.currentUrl()).rejects.toThrow(/shut down/);
+    expect(launches).toHaveLength(1);
+  });
+
+  it.each([2, 5])("reconnects %i parallel callers after a disconnect", async count => {
+    const { backend, browsers, launches } = backendWith();
+    await inTurn(CHAT, () => backend.ensureReady());
+    await browsers[0]!.close();
+    const results = await inTurn(CHAT, () =>
+      Promise.allSettled(Array.from({ length: count }, () => backend.currentUrl())));
+    expect(results).toEqual(Array(count).fill({ status: "fulfilled", value: "about:blank" }));
+    expect(launches).toEqual([false, false]);
+    expect(browsers).toHaveLength(2);
+    expect(browsers[1]!.isConnected()).toBe(true);
+    await backend.shutdown({ final: true });
+    await expect(backend.currentUrl()).rejects.toThrow(/shut down/);
+    expect(launches).toHaveLength(2);
+  });
+
+  it("shares the window relaunch until the last tab is restored", async () => {
+    const { backend, browsers, launches } = backendWith();
+    const url = "https://news.example/today";
+    await inTurn(CRON, () => backend.navigate({ url }));
+    const results = await inTurn(CHAT, () =>
+      Promise.all(Array.from({ length: 5 }, () => backend.currentUrl())));
+    expect(results).toEqual(Array(5).fill(url));
+    expect(launches).toEqual([true, false]);
+    expect(browsers[1]!.main.pages()).toHaveLength(1);
+    await backend.shutdown();
+  });
+
   it("a cron task starts Chrome without a window, a watched chat with one", async () => {
     const cron = backendWith();
     await inTurn(CRON, () => cron.backend.currentUrl());
