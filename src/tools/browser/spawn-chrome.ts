@@ -1,7 +1,8 @@
 import { ChromeJob, launchChromeJob } from "./windows-chrome-job.js";
 import { type ChildProcess, spawn } from "node:child_process";
 import net from "node:net";
-import { mkdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdir } from "node:fs/promises";
 
 /**
  * Spawn a Chromium-family browser with the given args and wait until
@@ -44,9 +45,13 @@ const macSupervisor = [
   'group=$(/bin/ps -p "$$" -o pgid=) || exit 125',
   '[ "$group" -eq "$$" ] || exit 125',
   "trap 'kill -KILL 0' USR1",
-  "trap 'trap \"\" TERM; kill -TERM 0; wait; kill -KILL 0' TERM",
-  '"$@" &',
-  'wait',
+  "trap 'trap \"\" TERM; kill -TERM 0; wait \"$browser\"; kill -KILL 0' TERM",
+  // Only Node holds the other end of fd 3. EOF also covers abrupt host
+  // death. Ignore TERM in this watcher so ordinary shutdown stays graceful.
+  '(trap "" TERM; read -r line <&3 || kill -KILL 0) &',
+  '"$@" 3<&- &',
+  'browser=$!',
+  'wait "$browser"',
   'kill -KILL 0',
 ].join("\n");
 
@@ -81,6 +86,15 @@ export async function spawnChrome(
 ): Promise<RunningChrome> {
   const supervise = process.platform === "darwin";
   if (supervise) {
+    // A shell launch otherwise masks the original executable's system error.
+    if (input.executablePath.includes("/")) {
+      try {
+        await access(input.executablePath, constants.X_OK);
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        throw new Error("failed to spawn Chrome: " + (code === "ENOENT" ? code : "EACCES"));
+      }
+    }
     input = { ...input, executablePath: "/bin/sh",
       args: ["-c", macSupervisor, "agent-chromium", input.executablePath, ...input.args] };
   }
@@ -88,7 +102,7 @@ export async function spawnChrome(
 
   const job = process.platform === "win32" ? launchChromeJob(input.executablePath, input.args) : undefined;
   const proc = job ?? spawn(input.executablePath, [...input.args], {
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: supervise ? ["ignore", "pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"],
     detached: supervise,
   });
   if (supervise) Object.defineProperty(proc, macSession, { value: true });
