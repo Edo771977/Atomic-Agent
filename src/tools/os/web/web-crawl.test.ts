@@ -127,6 +127,27 @@ function docsSite(): Record<string, FakeResponse> {
 }
 
 describe("os.web.crawl", () => {
+  it.each([
+    ["", true, false],
+    ['<meta name="robots" content="none">', false, false],
+    ['<meta name="robots" content="nofoll', false, true],
+  ] as const)("checks late robots directives on a reduced page %#", async (meta, follow, warn) => {
+    const body = "<html><head><title>Field notes</title></head><body>" + "<div>".repeat(500) +
+      '<p>Visible paragraph</p><a href="a">Next</a><base href="/guide/">' +
+      '<a href="b" rel="nofollow">Skip</a><script>hidden-sentinel</script>' + meta;
+    const site = fakeSite({ ...docsSite(), [O + "/"]: { status: 200, body } });
+    const result = await tool(site).run({ url: O + "/", maxDepth: 1, useSitemap: false }, ctx());
+    expect(result.status).toBe("ok");
+    expect(result.details.pages).toMatchObject([
+      { title: "Field notes" }, ...(follow ? [{ url: O + "/guide/a" }] : []),
+    ]);
+    expect(site.requests).toEqual([O + "/robots.txt", O + "/", ...(follow ? [O + "/guide/a"] : [])]);
+    expect(result.summary).toContain("Visible paragraph");
+    expect(result.summary).toMatch(/formatting reduced/i);
+    expect(/links could not be analysed/i.test(result.summary)).toBe(warn);
+    expect(JSON.stringify(result)).not.toContain("hidden-sentinel");
+  });
+
   it("passes structured evidence to a host consumer without adding body text to public details", async () => {
     const site = fakeSite({
       [`${O}/robots.txt`]: { status: 200, contentType: "text/plain", body: "User-agent: *\nAllow: /" },

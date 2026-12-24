@@ -1,3 +1,6 @@
+import {
+  exceedsMarkdownLimits, flattenMarkdownPrefixes, inspectHtml, plainPage, REDUCED, stripScriptStyle,
+} from "./extraction-limits.js";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { marked } from "marked";
@@ -25,6 +28,7 @@ export interface ExtractResult {
   text: string;
   title?: string;
   extractor: Extractor;
+  warning?: string;
 }
 
 export interface ExtractWebContentParams {
@@ -65,15 +69,8 @@ function htmlToMarkdown(html: string): string {
   return turndown.turndown(html).trim();
 }
 
-function markdownToPlain(markdown: string): string {
-  const html = marked.parse(markdown, { async: false }) as string;
-  return convertHtmlToText(html);
-}
-
-function stripScriptStyle(html: string): string {
-  return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+function reduced(source: string, title?: string): ExtractResult {
+  return { title, text: plainPage(source), extractor: "basic", warning: REDUCED };
 }
 
 /**
@@ -85,7 +82,7 @@ function tryReadability(
   html: string,
   url: string,
   mode: ExtractMode,
-): { text: string; title?: string } | null {
+): ExtractResult | null {
   try {
     const { document } = parseHTML(html);
     try {
@@ -100,12 +97,13 @@ function tryReadability(
     const parsed = reader.parse();
     if (!parsed?.content) return null;
     const title = parsed.title || undefined;
-    if (mode === "text") {
+    const article = mode === "markdown" ? inspectHtml(parsed.content) : undefined;
+    if (!article?.turndown) {
       const text = (parsed.textContent ?? "").replace(/[ \t]+\n/g, "\n").trim();
-      return text ? { text, title } : null;
+      return text ? { text, title, extractor: "readability", ...(article ? { warning: REDUCED } : {}) } : null;
     }
-    const md = htmlToMarkdown(parsed.content);
-    return md ? { text: md, title } : null;
+    const md = htmlToMarkdown(article.html);
+    return md ? { text: md, title, extractor: "readability" } : null;
   } catch {
     return null;
   }
@@ -177,13 +175,16 @@ export async function extractWebContentAsync(
     !isMarkdownType(params.contentType) &&
     looksLikeHtml(params.contentType, params.body)
   ) {
-    const defuddled = await tryDefuddle(
-      params.body,
-      params.url,
-      params.mode,
-      runDefuddle,
-    );
-    if (defuddled) return { ...defuddled, extractor: "defuddle" };
+    const page = inspectHtml(params.body);
+    if (page.defuddle) {
+      const result = await tryDefuddle(page.html, params.url, params.mode, runDefuddle);
+      if (result) return { ...result, extractor: "defuddle" };
+    }
+    const fallback = extractHtml(page, params.url, params.mode);
+    if (!page.defuddle && !fallback.warning) {
+      fallback.warning = "Defuddle skipped because the page exceeded its extraction limits.";
+    }
+    return fallback;
   }
   return extractWebContent(params);
 }
@@ -214,26 +215,32 @@ export function extractWebContent(
   const { body, contentType, url, mode } = params;
 
   if (isMarkdownType(contentType)) {
-    return {
-      text: mode === "text" ? markdownToPlain(body) : body.trim(),
-      extractor: "cf-markdown",
-    };
+    if (mode === "markdown") return { text: body.trim(), extractor: "cf-markdown" };
+    if (exceedsMarkdownLimits(body)) return reduced(flattenMarkdownPrefixes(body));
+    const html = marked.parse(body, { async: false });
+    const rendered = inspectHtml(html);
+    if (!rendered.bounded) return reduced(rendered.html, rendered.title);
+    return { text: convertHtmlToText(html), extractor: "cf-markdown" };
   }
 
   if (looksLikeHtml(contentType, body)) {
-    const readable = tryReadability(body, url, mode);
-    if (readable) {
-      return { ...readable, extractor: "readability" };
-    }
-    const stripped = stripScriptStyle(body);
-    return {
-      text:
-        mode === "markdown"
-          ? htmlToMarkdown(stripped)
-          : convertHtmlToText(stripped),
-      extractor: "basic",
-    };
+    return extractHtml(inspectHtml(body), url, mode);
   }
 
   return { text: body.trim(), extractor: "raw" };
+}
+
+function extractHtml(page: ReturnType<typeof inspectHtml>, url: string, mode: ExtractMode): ExtractResult {
+  if (!page.reader) return reduced(page.html, page.title);
+  const readable = tryReadability(page.html, url, mode);
+  if (readable) {
+    if (readable.warning && !readable.title) readable.title = page.title;
+    return readable;
+  }
+  if (mode === "markdown" && !page.turndown) return reduced(page.html, page.title);
+  const stripped = stripScriptStyle(page.html);
+  return {
+    text: mode === "markdown" ? htmlToMarkdown(stripped) : convertHtmlToText(stripped),
+    extractor: "basic",
+  };
 }

@@ -1,4 +1,5 @@
 import { assertProviderStatus } from "./assert-provider-status.js";
+import { exceedsHtmlLimits } from "../../web/extraction-limits.js";
 import { parseHTML } from "linkedom";
 
 import { searchHttp } from "../transport/search-http.js";
@@ -66,6 +67,7 @@ export function parseDuckDuckGoHtml(
   html: string,
   maxResults: number,
 ): WebSearchResult[] {
+  if (exceedsHtmlLimits(html)) throw new Error("DuckDuckGo results not parsed. Page exceeded extraction limits.");
   const { document } = parseHTML(html);
   const results: WebSearchResult[] = [];
   const nodes = Array.from(
