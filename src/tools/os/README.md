@@ -68,8 +68,9 @@ HTML conversion also accounts for joining very wide groups of sibling nodes. Ver
 HTML, EML, MBOX, MSG and EPUB extraction runs in fresh threads. Each runtime
 admits two reads and queues up to 32 requests before loading file contents.
 The web queue is independent. Stop and shutdown discard partial results.
-After 120 seconds of extraction a reader can return the first available
-excerpt with a warning. A worker limits V8 heap and stack, not process RSS
+Reader errors discard excerpts and report a safe diagnostic. A 120-second
+timeout or an unexpected worker exit can return the first available excerpt
+with a warning specific to the cause. A worker limits V8 heap and stack, not process RSS
 or OS permissions. File resolution, reads and final output limits stay in
 the dispatcher. Injected test extractors run in the calling thread.
 

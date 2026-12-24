@@ -80,7 +80,7 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document threa
     } finally { extraction.shutdown(); }
   });
 
-  it("returns an excerpt only on timeout and drops it on runtime shutdown", async () => {
+  it("returns an excerpt on timeout and drops it on runtime shutdown", async () => {
     for (const timeout of [true, false]) {
       const ready = deferred<void>();
       const { read, extraction } = await create(() => setup + loop, ready.resolve);
@@ -102,13 +102,53 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document threa
     }
   });
 
-  it.each(["process.exit(0)", "throw Error('internal-path')", "function f(){f()} f()",
-    "const a=[];for(;;)a.push(new Array(100000).fill(1))"])("contains %s", async code => {
+  async function checkWorkerFailure(code: string) {
     const { read } = await create(() => setup + code);
     const result = await read();
     expect(result.status).toBe("error");
-    expect(result.summary).toMatch(/interrupted/i);
-    expect(JSON.stringify(result)).not.toMatch(/internal-path|node_modules|node:internal/);
+    expect(result.summary).toMatch(/within .*limits/i);
+    expect(JSON.stringify(result)).not.toMatch(/internal-path|node_modules|node:internal|pagesFrom|pagesTo|maxPages/);
+  }
+
+  it("preserves the EPUB timeout warning and chapter hints", async () => {
+    const ready = deferred<void>();
+    const { extraction } = await create(() => setup + loop, ready.resolve);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const reading = buildOsFsReadDocumentTool({ extraction }).run({ path: "book.epub" }, ctx());
+      await ready.promise;
+      vi.runOnlyPendingTimers();
+      await expect(reading).resolves.toMatchObject({
+        summary: "partial",
+        details: { truncated: true, warnings: ["Document reading was interrupted. Try pagesFrom, pagesTo or maxPages."] },
+      });
+    } finally { vi.useRealTimers(); extraction.shutdown(); }
+  });
+
+  it.each(["process.exit(0)", "throw Error('internal-path')", "function f(){f()} f()"])("contains %s", checkWorkerFailure);
+
+  it("contains worker heap exhaustion", async () => {
+    await checkWorkerFailure("const a=[];for(;;)a.push(new Array(100000).fill(1))");
+  }, 60_000);
+
+  it.each(["epub", "mbox", "eml", "html"])("keeps the excerpt after %s worker exit", async format => {
+    const { extraction } = await create(() => setup + 'port.postMessage({excerpt:"partial"});');
+    const result = await buildOsFsReadDocumentTool({ extraction }).run({ ...args, format }, ctx());
+    expect(result.summary).toContain("partial");
+    const hint = format === "html" ? "Try a smaller document." : format === "eml"
+      ? "Try pagesFrom or pagesTo." : "Try pagesFrom, pagesTo or maxPages.";
+    expect(result.details).toMatchObject({ truncated: true, warnings: [expect.stringContaining(hint)] });
+    expect(JSON.stringify(result.details)).toMatch(/within .*limits/i);
+  });
+
+  it.each([false, true])("discards the excerpt on reader error, with Stop=%s", async abort => {
+    const stop = new AbortController();
+    const { read } = await create(() => setup +
+      'port.postMessage({excerpt:"partial"});port.postMessage({result:{readerError:"The document could not be read."}});',
+      () => { if (abort) stop.abort(); });
+    const reading = read(stop.signal);
+    if (abort) await expect(reading).resolves.toMatchObject(cancelled);
+    else await expect(reading).rejects.toThrow(/^The document could not be read\.$/);
   });
 
   it("keeps pooled siblings intact and omits paths, configuration and environment", async () => {

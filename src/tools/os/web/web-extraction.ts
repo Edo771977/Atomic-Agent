@@ -51,7 +51,7 @@ export class WebExtraction {
     runDefuddle?: DefuddleRunner,
   ): Promise<Jobs[K]["output"] | undefined> {
     type Update = { excerpt?: string; content?: ExtractResult; defuddle?: Parameters<DefuddleRunner>[0] };
-    return this.pool.run<Jobs[K]["output"], Update>(
+    const outcome = await this.pool.run<Jobs[K]["output"], Update>(
       () => this.hooks.entry?.() ?? workerEntry(import.meta.url, "./extraction-worker",
         typeof __WEB_WORKER_SOURCE__ === "undefined" ? undefined : __WEB_WORKER_SOURCE__),
       job, signal, until, (message, reply, cancel) => {
@@ -61,6 +61,7 @@ export class WebExtraction {
         } else progress?.(message);
       },
     );
+    return outcome.status === "completed" ? outcome.result : undefined;
   }
 
   page(input: Page, signal: AbortSignal, links = false, runDefuddle?: DefuddleRunner): Promise<PageResult> {

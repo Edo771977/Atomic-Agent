@@ -1,5 +1,6 @@
 import { createInflateRaw } from "node:zlib";
 import JSZip from "jszip";
+import { OfficeZipError } from "./office-zip-error.js";
 
 const MAX_OFFICE_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 const MAX_OFFICE_PART_BYTES = 64 * 1024 * 1024;
@@ -36,15 +37,15 @@ export async function loadBoundedOfficeZip(
     }
     if (!part || part instanceof Promise || !Number.isSafeInteger(part.uncompressedSize) || part.uncompressedSize < 0 ||
         !(part.compressedContent instanceof Uint8Array)) {
-      throw new Error("Office package has invalid ZIP size information");
+      throw new OfficeZipError("Office package has invalid ZIP size information");
     }
     bytes += part.uncompressedSize;
-    if (bytes > limit) throw new Error("Office package exceeds the uncompressed size limit (" + limit + " bytes)");
+    if (bytes > limit) throw new OfficeZipError("Office package exceeds the uncompressed size limit (" + limit + " bytes)");
     parts.push({ entry, part });
   }
   for (const { entry, part } of parts) {
     if (part.uncompressedSize > MAX_OFFICE_PART_BYTES) {
-      throw new Error(`Office package part ${JSON.stringify(entry.name)} exceeds the per-part size limit (${MAX_OFFICE_PART_BYTES} bytes)`);
+      throw new OfficeZipError(`exceeds the per-part size limit (${MAX_OFFICE_PART_BYTES} bytes)`, entry.name);
     }
   }
   // The sizes in the directory are claims. Validate every entry, but
@@ -61,7 +62,7 @@ export async function loadBoundedOfficeZip(
         entry.options.compression = part.compression.magic === "\x00\x00" ? "STORE" : "DEFLATE";
       }
     } catch {
-      throw new Error(`Office package part ${JSON.stringify(entry.name)} exceeds or does not match its uncompressed size`);
+      throw new OfficeZipError("exceeds or does not match its uncompressed size", entry.name);
     }
     partSizes?.set(entry.name, part.uncompressedSize);
   }

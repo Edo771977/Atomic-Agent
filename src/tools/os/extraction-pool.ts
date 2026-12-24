@@ -21,6 +21,8 @@ export function workerEntry(moduleUrl: string, name: string, embedded?: string):
   `;
 }
 
+type Outcome<T> = { status: "completed"; result: T } | { status: "timeout" | "failed" };
+
 /** Runtime-owned FIFO. Reserve before loading input and release only after termination. */
 export class ExtractionPool {
   private readonly closing = new AbortController();
@@ -76,9 +78,9 @@ export class ExtractionPool {
     getEntry: () => URL | string, job: unknown, signal: AbortSignal, until: number,
     progress?: (message: Update, reply: (value: unknown) => void, cancel: () => void) => void,
     transferList: ArrayBuffer[] = [],
-  ): Promise<Result | undefined> {
+  ): Promise<Outcome<Result>> {
     signal.throwIfAborted();
-    if (performance.now() >= until) return;
+    if (performance.now() >= until) return { status: "timeout" };
     let worker: Worker;
     try {
       const entry = getEntry();
@@ -87,25 +89,27 @@ export class ExtractionPool {
         stdout: true, stderr: true,
         resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
       });
-    } catch { return; }
+    } catch { return { status: "failed" }; }
     try {
-      return await new Promise<Result | undefined>((resolve) => {
+      return await new Promise<Outcome<Result>>((resolve) => {
         let settled = false;
-        const finish = (result?: Result) => {
+        const finish = (outcome: Outcome<Result>) => {
           if (settled) return;
           settled = true;
           signal.removeEventListener("abort", cancel);
           clearTimeout(timer);
-          resolve(result);
+          resolve(outcome);
         };
-        const cancel = () => finish();
-        const timer = setTimeout(cancel, Math.max(0, until - performance.now()));
+        const cancel = () => finish({ status: "failed" });
+        const timeout = () => finish({ status: "timeout" });
+        const timer = setTimeout(timeout, Math.max(0, until - performance.now()));
         signal.addEventListener("abort", cancel, { once: true });
         worker.once("error", cancel);
         worker.once("exit", cancel);
         worker.on("message", message => {
-          if (settled || signal.aborted || performance.now() >= until) return cancel();
-          if ("result" in message) return finish(message.result);
+          if (settled || signal.aborted) return cancel();
+          if (performance.now() >= until) return timeout();
+          if ("result" in message) return finish({ status: "completed", result: message.result });
           progress?.(message, value => { if (!settled) worker.postMessage(value); }, cancel);
         });
       });
