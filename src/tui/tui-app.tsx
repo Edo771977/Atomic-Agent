@@ -75,6 +75,7 @@ import type { TuiAction } from "./tui-action.js";
 import {
   approvalHotkey,
   codingModeMenuOwnsKey,
+  confirmsTurnAbort,
   mediaTextAttachmentOwnsEsc,
   handleAppKey,
   submitApprovalPath,
@@ -2163,15 +2164,13 @@ export function TuiApp({
    * the input history or send the draft behind it.
    */
   const composerClaimKey = useCallback(
-    (input: string, key: Key) =>
-      approvalHotkey(
-        state,
-        input,
-        key,
-        state.vimMode && vimClaimsEsc(vimEscClaim.current),
-      ) !== null ||
-      codingModeMenuOwnsKey(state, key) ||
-      mediaTextAttachmentOwnsEsc(state, key, state.vimMode && vimClaimsEsc(vimEscClaim.current)),
+    (input: string, key: Key) => {
+      const vimOwnsEsc = state.vimMode && vimClaimsEsc(vimEscClaim.current);
+      return approvalHotkey(state, input, key, vimOwnsEsc) !== null ||
+        (!state.pendingApproval && confirmsTurnAbort(state, input, key, vimOwnsEsc)) ||
+        codingModeMenuOwnsKey(state, key) ||
+        mediaTextAttachmentOwnsEsc(state, key, vimOwnsEsc);
+    },
     [state],
   );
 

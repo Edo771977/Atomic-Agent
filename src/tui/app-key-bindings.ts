@@ -361,6 +361,14 @@ export function codingModeMenuOwnsKey(state: TuiState, key: Key): boolean {
   return key.upArrow || key.downArrow || key.return || key.escape;
 }
 
+/** Both Ink listeners decide from the same render, before abort_requested disarms Esc. */
+export function confirmsTurnAbort(state: TuiState, input: string, key: Key, vimClaimsEsc?: boolean): boolean {
+  return state.status === "running" &&
+    input === "1" &&
+    !key.ctrl &&
+    (state.abortArmed || (key.meta && !vimClaimsEsc));
+}
+
 /** Claims the Esc that would otherwise reach the idle, empty composer. */
 export function mediaTextAttachmentOwnsEsc(state: TuiState, key: Key, vimClaimsEsc?: boolean): boolean {
   return key.escape && !vimClaimsEsc &&
@@ -386,6 +394,12 @@ export function handleAppKey(
   ctx: AppKeyContext,
 ): boolean {
   const { state, dispatch, callbacks, ctrlCArmed, setCtrlCArmed } = ctx;
+  // Even a shortcut that returns early (e.g. Ctrl+T) breaks the chord.
+  // Keep routing that key normally, including through the modal handlers.
+  const confirmsAbort = confirmsTurnAbort(state, input, key, ctx.vimClaimsEsc);
+  if (state.abortArmed && !key.escape && !confirmsAbort) {
+    dispatch({ type: "abort_disarmed" });
+  }
   // The right-click cut/copy/paste menu is dismissed by the next
   // keystroke, whatever it is — the way GUI menus behave. Esc is
   // consumed (its only meaning was "close this"); every other key falls
@@ -707,22 +721,10 @@ export function handleAppKey(
   // a reported Esc completes it too. `ctrl` is still excluded: ctrl+1
   // belongs to tab switching. In vim INSERT that Alt-prefixed `1` is the
   // Esc vim takes to leave INSERT, so it does not count (ATO-662).
-  if (
-    state.status === "running" &&
-    input === "1" &&
-    !key.ctrl &&
-    (state.abortArmed || (key.meta && !ctx.vimClaimsEsc))
-  ) {
+  if (confirmsAbort) {
     callbacks.onAbort();
     dispatch({ type: "abort_requested" });
     return true;
-  }
-  // Anything else stands the chord down. Done before the rest of the
-  // pipeline so the disarming key still does its own job: the cost of a
-  // stray Esc is one keystroke that did nothing, not a mode the
-  // operator has to notice and leave.
-  if (state.abortArmed && !key.escape) {
-    dispatch({ type: "abort_disarmed" });
   }
   if (
     state.uiMode === "chat" &&
