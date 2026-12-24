@@ -415,7 +415,7 @@ Rami indipendenti `night67/node-values`, `night67/html-prefix` e
 Nessun ramo di prova aggiuntivo. **Non eseguita** l'intera suite locale
 del repository. Nessuna PR unita.
 
-**Eseguita** la lettura dei job GitHub alle 15:10 CET. I conteggi sono
+**Eseguita** la lettura dei job GitHub alle 15:14 CET. I conteggi sono
 una fotografia delle teste indicate. Sulle prime due PR il secondo commit
 uniforma il solo fine riga del test nuovo. **Eseguito** il controllo
 `git diff --ignore-space-at-eol` e **simulate** di nuovo le 496 prove di
@@ -423,12 +423,35 @@ policy e le 2 sui documenti, tutte verdi.
 
 | Ordine e livello | PR | Testa | Verdi | In corso | In coda | Errori | Saltati |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 · sicurezza | [#689](https://github.com/Edo771977/Atomic-Agent/pull/689) | 1e70b57604 | 0 | 13 | 10 | 0 | 1 |
-| 2 · documenti | [#690](https://github.com/Edo771977/Atomic-Agent/pull/690) | 36241f9c11 | 0 | 6 | 17 | 0 | 1 |
-| 3 · doc/test | [#691](https://github.com/Edo771977/Atomic-Agent/pull/691) | 869d02d36d | 0 | 18 | 0 | 0 | 0 |
+| 1 · sicurezza | [#689](https://github.com/Edo771977/Atomic-Agent/pull/689) | 1e70b57604 | 12 | 11 | 0 | 0 | 1 |
+| 2 · documenti | [#690](https://github.com/Edo771977/Atomic-Agent/pull/690) | 36241f9c11 | 12 | 11 | 0 | 0 | 1 |
+| 3 · doc/test | [#691](https://github.com/Edo771977/Atomic-Agent/pull/691) | ec76036f7d | 6 | 12 | 0 | 0 | 1 |
 | Fuori sequenza · percorsi e preferiti cloud | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 0 | 1 | 0 |
 
-GitHub ha saltato `promptfoo` su #689 e #690. Le due teste precedenti
+GitHub ha saltato `promptfoo` su tutte e tre le PR. Le teste precedenti di #689 e #690
 avevano entrambe 12 verdi e 11 in corso alle 15:07. Resta rosso
 Windows core reliability della #437, estranea alla notte.
 L'aggiornamento della tabella avvia una nuova CI della #691.
+
+**Eseguito** il controllo del [primo errore della #689](https://github.com/Edo771977/Atomic-Agent/actions/runs/51601541748/job/159491273604).
+Il job Renderer network namespace ha superato 27 prove su 28. Timeout
+di 15.000 ms in `src/tools/app/app-renderer.test.ts:79` per l'alias
+dell'eseguibile con spazi. Per riprodurre su Ubuntu con Chrome, Bubblewrap,
+Node 25.9 e dipendenze del lockfile, il workflow usa
+
+```bash
+ATOMIC_AGENT_REQUIRE_BWRAP=1 ATOMIC_AGENT_BROWSER_EXECUTABLE_PATH=/opt/google/chrome/chrome \
+  npx vitest run src/tools/app/app-renderer.test.ts
+```
+
+Stessa firma [osservata nella #610](upstream-import-2027-01-04.md).
+Il [job sulla revisione precedente della #689](https://github.com/Edo771977/Atomic-Agent/actions/runs/51598661039/job/159481653600)
+era verde. **Non eseguita** una riproduzione identica sul merge di main.
+Nessun run di questo workflow per quello SHA. **Eseguito** il controllo
+preliminare nel contenitore Linux locale con Chromium e Bubblewrap,
+che non consente la creazione del namespace. Nessuna modifica al renderer,
+alle soglie o alla configurazione della CI. Causa non attribuita.
+
+**Eseguita** la [ripetizione del solo job](https://github.com/Edo771977/Atomic-Agent/actions/runs/51601541748/job/159493189809)
+sulla stessa testa della #689. Tutti i 28 test sono passati, compreso
+il caso dell'alias in 1.023 ms. La tabella riporta la ripetizione.
