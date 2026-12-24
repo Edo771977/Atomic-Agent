@@ -1091,19 +1091,33 @@ export class PlaywrightBackend implements BrowserBackend {
     return running.cdpUrl;
   }
 
-  private async requireContext(): Promise<PwBrowserContext> {
-    await this.ensureReady();
+  private checkSession(): void {
     this.checkRunning();
     if (this.closing) throw Error("Browser session is closing.");
-    if (this.context && isDisconnected(this.context)) {
-      // Chrome was quit or restarted under us: every call on the old
-      // handle would fail with "context closed". Drop it and attach
-      // again (re-reading `DevToolsActivePort` in the user's Chrome).
-      await this.shutdown();
-      this.lostConnection = true;
-      await this.ensureReady();
+  }
+
+  private async reconnect(): Promise<void> {
+    await this.shutdown();
+    // Re-read DevToolsActivePort without opening settings in personal Chrome.
+    this.lostConnection = true;
+    await this.ensureReady();
+  }
+
+  private async requireContext(): Promise<PwBrowserContext> {
+    // A peer can start recovery while we await ready. Join only a restart
+    // owned by requireContext. An offline shutdown still fences the old launch.
+    // Keep this wait out of ensureReady, which recovery itself must call.
+    if (!this.relaunching) await this.ensureReady();
+    if (!this.relaunching && this.context && isDisconnected(this.context)) {
+      this.checkSession();
+      this.relaunching = this.reconnect().finally(() => { this.relaunching = null; });
     }
-    if (this.wantsWindowNow()) await this.relaunchWithWindow();
+    if (this.relaunching) await this.relaunching;
+    this.checkSession();
+    if (this.wantsWindowNow()) {
+      await this.relaunchWithWindow();
+      this.checkSession();
+    }
     if (!this.context) {
       throw new Error("browser backend is not initialised");
     }
@@ -1160,10 +1174,12 @@ export class PlaywrightBackend implements BrowserBackend {
           .map((page) => ({ url: page.url(), owner: this.pageOwners.get(page) }));
         await this.shutdown();
         await this.ensureReady();
+        this.checkSession();
         const context = this.context as PwBrowserContext | null;
         if (!context) return;
         for (const { url, owner } of reopen) {
           const page = await context.newPage();
+          this.checkSession();
           if (owner !== undefined) this.claim(page, owner);
           await page.goto(url).catch(() => undefined);
         }
