@@ -19,7 +19,7 @@ const ORGANIZATION_NODE_VALUES = [...PERSONAL_NODE_VALUES, "--tls-cipher-list", 
   "--test-coverage-branches", "--test-coverage-exclude", "--test-coverage-functions",
   "--test-coverage-include", "--test-coverage-lines", "--test-random-seed",
   "--test-rerun-failures", "--trace-require-module", "--use-largepages",
-  "--v8-pool-size",
+  "--v8-pool-size", "--allow-fs-read", "--allow-fs-write",
 ];
 const PERSONAL_NODE_OPERATIONAL = /^(?:-c|--check|--test|--watch|--trace-warnings|--trace-deprecation|--no-warnings|--enable-source-maps|--use-strict|--pending-deprecation|--expose-gc|--no-deprecation|--trace-uncaught|--abort-on-uncaught-exception|--(?:no-)?experimental-strip-types|--experimental-vm-modules|--preserve-symlinks(?:-main)?|--test-only|--(?:experimental-)?permission|--(?:no-)?experimental-require-module|--no-addons|--inspect(?:-brk)?(?:=.*)?)$/;
 // Arity knowledge, not an allowlist: other long flags remain readable without
@@ -186,7 +186,12 @@ export function interpreterScript(words: readonly string[], cwd = process.cwd(),
       const value = shortValue ? arg.slice(2) : arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : args[i + 1];
       const values = analysis === "personal" ? PERSONAL_NODE_VALUES : ORGANIZATION_NODE_VALUES;
       if ((["-r", "--require", "--import", "--loader", "--experimental-loader"].includes(option) || analysis === "organization" && ORGANIZATION_NODE_MODULES.includes(option)) && /^data:/i.test(value?.trimStart() ?? "")) nodeCodeLoad = true;
-      if (values.includes(option) || /^--allow-fs-/.test(option)) {
+      const filesystem = option.startsWith("--allow-fs-");
+      if (analysis === "organization" && filesystem && !values.includes(option)) {
+        if (option === "--allow-fs-vfs") continue;
+        return { kind: "unknown" };
+      }
+      if (values.includes(option) || (analysis === "personal" && filesystem)) {
         if (value === undefined) return { kind: "unknown" };
         nodeInputType ||= option === "--input-type";
         if (!arg.includes("=") && !shortValue) i++;
