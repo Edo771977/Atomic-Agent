@@ -9,6 +9,7 @@ export class FragmentBudget {
   #parts = 0;
   #bytes = 0;
   #work = 0;
+  #prefixWork = 0;
   #exhausted = false;
   #formattingLimited = false;
   readonly maxOutputBytes: number;
@@ -43,6 +44,15 @@ export class FragmentBudget {
     this.#parts++;
     this.#bytes += accepted;
     return accepted;
+  }
+
+  /** Keep the first expensive body and never spend a later ordinary body's
+   * allowance on the cost of joining its predecessors. */
+  takePrefixWork(work: number): boolean {
+    if (work === 0) return true;
+    if (this.#prefixWork > 0 && work > MAX_RENDER_WORK - this.#prefixWork) return false;
+    this.#prefixWork += work;
+    return true;
   }
 
   /** Once formatting is exhausted, subsequent fragments can use plain text. */

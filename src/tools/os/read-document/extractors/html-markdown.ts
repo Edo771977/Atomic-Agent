@@ -297,6 +297,8 @@ function prepareHtml(html: string, recognizeSelfClosing: boolean) {
   let inText = false;
   let renderedDepth = 0;
   const siblings: number[] = [0];
+  const groupStart: number[] = [0];
+  let prefixChars = 0;
   let widestSiblings = 0;
   let openAnchor = -1;
   let anchorOpening = -1;
@@ -323,6 +325,10 @@ function prepareHtml(html: string, recognizeSelfClosing: boolean) {
     const count = (siblings[renderedDepth] ?? 0) + 1;
     siblings[renderedDepth] = count;
     widestSiblings = Math.max(widestSiblings, count);
+    // A long prefix followed by thousands of small children can be costly
+    // even below HTML_WIDE_SIBLINGS. Only count text already in this group.
+    const prefix = textMarkupLength - groupStart[renderedDepth]!;
+    if (count > 1_024 && prefix >= 128 * 1024) prefixChars += prefix;
   };
   const appendText = (text: string) => {
     if (!text) return;
@@ -499,6 +505,7 @@ function prepareHtml(html: string, recognizeSelfClosing: boolean) {
       if (!isVoid) {
         renderedDepth++;
         siblings[renderedDepth] = 0;
+        groupStart[renderedDepth] = textMarkupLength;
         if (!INLINE_ELEMENTS.has(name)) openBlocks++;
         emitted[emitted.length - 1] = name;
         if (name === "a" && !recognizeSelfClosing) {
@@ -551,7 +558,8 @@ function prepareHtml(html: string, recognizeSelfClosing: boolean) {
   const joinWork = Math.ceil(Math.max(0, widestSiblings - HTML_WIDE_SIBLINGS) * textMarkupLength / 512);
   const work = preparationWork + joinWork;
   if (joinWork > HTML_JOIN_WORK_LIMIT) limit ??= "sibling joins";
-  return { markup, title, limit, flattened, work, preWhitespaceTrimmed };
+  const prefixWork = Math.ceil(prefixChars / 512);
+  return { markup, title, limit, flattened, work, prefixWork, preWhitespaceTrimmed };
 }
 
 function isXhtml(html: string): boolean {
@@ -571,7 +579,7 @@ export function boundedHtmlToMarkdown(
   const prepared = budget?.canFormat === false ? undefined : prepareHtml(html, xhtml);
   let limit = prepared?.limit;
   const canRender = prepared && (!budget || budget.takeWork(prepared.work, wholeDocument));
-  if (prepared && !limit && canRender) {
+  if (prepared && !limit && canRender && (!budget || budget.takePrefixWork(prepared.prefixWork))) {
     try {
       let wideTable = false;
       const text = makeTurndown(() => { wideTable = true; }).turndown(prepared.markup)
