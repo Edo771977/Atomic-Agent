@@ -245,7 +245,7 @@ Per le 30 aggiunte ho ripetuto 20 volte la matrice con input sulla pipe,
 due forme e due versioni. Per giro, 100 esecuzioni del marcatore con codice
 0 e 20 errori di opzione sconosciuta con codice 9 e nessun marcatore.
 Totale 2.400 processi. I valori sono in
-[policy-node-value-options.test.ts](https://github.com/Edo771977/Atomic-Agent/blob/10ade19fba/src/policy/policy-node-value-options.test.ts).
+[policy-node-value-options.test.ts](https://github.com/Edo771977/Atomic-Agent/blob/1e70b57604/src/policy/policy-node-value-options.test.ts).
 Nessun processo reale aggiunto alla suite.
 
 **Limiti delle prove eseguite**. Help, versione, debugger in attesa, FIPS,
@@ -415,14 +415,20 @@ Rami indipendenti `night67/node-values`, `night67/html-prefix` e
 Nessun ramo di prova aggiuntivo. **Non eseguita** l'intera suite locale
 del repository. Nessuna PR unita.
 
-**Eseguita** la lettura dei job GitHub alle 15:07 CET. I conteggi sono
-una fotografia delle teste indicate.
+**Eseguita** la lettura dei job GitHub alle 15:10 CET. I conteggi sono
+una fotografia delle teste indicate. Sulle prime due PR il secondo commit
+uniforma il solo fine riga del test nuovo. **Eseguito** il controllo
+`git diff --ignore-space-at-eol` e **simulate** di nuovo le 496 prove di
+policy e le 2 sui documenti, tutte verdi.
 
-| Ordine e livello | PR | Testa | Verdi | In corso | Errori | Saltati |
-| --- | --- | --- | ---: | ---: | ---: | ---: |
-| 1 · sicurezza | [#689](https://github.com/Edo771977/Atomic-Agent/pull/689) | 10ade19fba | 12 | 11 | 0 | 0 |
-| 2 · documenti | [#690](https://github.com/Edo771977/Atomic-Agent/pull/690) | 7a021603a5 | 12 | 11 | 0 | 0 |
-| 3 · doc/test | Questo rapporto | prima del push | — | — | — | — |
-| Fuori sequenza · percorsi e preferiti cloud | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 1 | 0 |
+| Ordine e livello | PR | Testa | Verdi | In corso | In coda | Errori | Saltati |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 · sicurezza | [#689](https://github.com/Edo771977/Atomic-Agent/pull/689) | 1e70b57604 | 0 | 13 | 10 | 0 | 1 |
+| 2 · documenti | [#690](https://github.com/Edo771977/Atomic-Agent/pull/690) | 36241f9c11 | 0 | 6 | 17 | 0 | 1 |
+| 3 · doc/test | [#691](https://github.com/Edo771977/Atomic-Agent/pull/691) | 869d02d36d | 0 | 18 | 0 | 0 | 0 |
+| Fuori sequenza · percorsi e preferiti cloud | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 0 | 1 | 0 |
 
-Resta rosso Windows core reliability della #437, estranea alla notte.
+GitHub ha saltato `promptfoo` su #689 e #690. Le due teste precedenti
+avevano entrambe 12 verdi e 11 in corso alle 15:07. Resta rosso
+Windows core reliability della #437, estranea alla notte.
+L'aggiornamento della tabella avvia una nuova CI della #691.
