@@ -9,14 +9,15 @@
 //   node scripts/sample-run-memory.mjs --output samples.ndjson [--stop-private-mb N] [--interval-ms 1000] -- <command> [args...]
 //   node scripts/sample-run-memory.mjs --output samples.ndjson [--stop-private-mb N] --pid <pid>
 //
-// Windows: one long-lived PowerShell child prints Get-Process's
-// PrivateMemorySize64 and WorkingSet64 for the tree each interval. Linux:
+// Windows: a Job Object tracks descendants across launcher exits. Code 5
+// means monitoring or verified termination was unavailable. Linux:
 // /proc/<pid>/status (resident VmRSS; private RssAnon + VmSwap). macOS: ps
 // (resident only, private null). Exit: the command's own code (1 when it
 // ended on a signal), 0 when an attached process ends, 4 when stopped over
-// the limit, 2 on a usage error. Node built-ins only.
+// the limit, 2 on a usage error. No additional npm dependencies.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, openSync, readdirSync, readFileSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, rmSync, existsSync, openSync, readdirSync, readFileSync, writeSync } from 'node:fs';
 import { delimiter, extname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -121,62 +122,58 @@ function treeOf(rows, root) {
   return out;
 }
 
-// --- Windows: one long-lived PowerShell loop ---------------------------------
-
-/** The loop: refresh the tree from Win32_Process every 5 rounds, read each process with Get-Process every round. */
-export function windowsSamplerScript(root, intervalMs) {
-  return [
-    "$ErrorActionPreference = 'SilentlyContinue'",
-    `$root = ${Number(root)}`,
-    '$tree = @($root); $parent = @{}; $round = 0',
-    'while ($true) {',
-    '  if ($round % 5 -eq 0) {',
-    '    $all = @(Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId)',
-    '    $tree = @($root); $i = 0',
-    '    while ($i -lt $tree.Count) {',
-    '      $p = $tree[$i]',
-    '      foreach ($c in $all) { $id = [int]$c.ProcessId; if ([int]$c.ParentProcessId -eq $p -and $tree -notcontains $id) { $tree += $id; $parent[$id] = $p } }',
-    '      $i++',
-    '    }',
-    '  }',
-    '  $round++',
-    '  foreach ($id in $tree) {',
-    '    $p = Get-Process -Id $id',
-    '    if ($p) { $pp = $parent[$id]; if ($null -eq $pp) { $pp = 0 }; [Console]::Out.WriteLine("P $($p.Id) $pp $($p.PrivateMemorySize64) $($p.WorkingSet64) $($p.ProcessName)") }',
-    '  }',
-    '  [Console]::Out.WriteLine("E")',
-    '  [Console]::Out.Flush()',
-    `  Start-Sleep -Milliseconds ${Number(intervalMs)}`,
-    '}',
-  ].join('\n');
+// --- Windows: assign the suspended command to a private Job Object ----------
+function quoteWindows(value) {
+  // Standard Windows argv escaping. cmd.exe uses its own quoting below.
+  return '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/\\+$/, '$&$&') + '"';
 }
 
-function startWindowsSampler(root, intervalMs, onSample) {
-  const encoded = Buffer.from(windowsSamplerScript(root, intervalMs), 'utf16le').toString('base64');
-  const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
-    stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-  });
-  let buffered = '';
-  let rows = [];
-  ps.stdout.setEncoding('utf8');
-  ps.stdout.on('data', (chunk) => {
-    buffered += chunk;
-    let at;
-    while ((at = buffered.indexOf('\n')) >= 0) {
-      const line = buffered.slice(0, at).trim();
-      buffered = buffered.slice(at + 1);
-      const m = /^P (\d+) (\d+) (\d+) (\d+) ?(.*)$/.exec(line);
-      if (m) rows.push({ pid: Number(m[1]), ppid: Number(m[2]), name: m[5], privateBytes: Number(m[3]), residentBytes: Number(m[4]) });
-      else if (line === 'E') { onSample(rows); rows = []; }
+function windowsGuard(opts) {
+  const started = Date.now();
+  const system = process.env.SystemRoot;
+  const dir = mkdtempSync(join(tmpdir(), 'atomic-memory-'));
+  const helper = join(dir, 'guard.exe');
+  try {
+    const runtime = process.arch === 'ia32' ? 'Framework' : 'Framework64';
+    const compiler = join(system, 'Microsoft.NET', runtime, 'v4.0.30319', 'csc.exe');
+    const source = fileURLToPath(new URL('./windows-memory-guard.cs', import.meta.url));
+    const build = spawnSync(compiler, ['/nologo', '/noconfig', '/r:System.dll', '/r:System.Core.dll',
+      '/r:System.Web.Extensions.dll', '/out:' + helper, source], { cwd: dir, windowsHide: true });
+    if (build.status !== 0) {
+      process.stderr.write('sample-run-memory: Windows guard requires the system .NET Framework compiler. Command not started.\n');
+      return 5;
     }
-  });
-  ps.on('error', (err) => process.stderr.write(`sample-run-memory: PowerShell sampler failed: ${err.message}\n`));
-  return () => { try { ps.kill(); } catch { /* gone */ } };
+    let file = '', line = '';
+    if (opts.command) {
+      const [command, ...args] = opts.command;
+      let launch;
+      try { launch = windowsLaunch(command, args); }
+      catch {
+        process.stderr.write('sample-run-memory: cannot pass the supplied arguments to cmd.exe safely.\n');
+        return 2;
+      }
+      if (launch.shell) {
+        file = join(system, 'System32', 'cmd.exe');
+        line = quoteWindows(file) + ' /d /s /c "' + [launch.file, ...launch.args].join(' ') + '"';
+      } else {
+        file = resolvePath(launch.file);
+        line = [file, ...args].map(quoteWindows).join(' ');
+      }
+    }
+    const limit = opts.stopPrivateMb === null ? -1 : Math.round(opts.stopPrivateMb * MB);
+    const guard = spawnSync(helper, [resolvePath(opts.output), String(started), String(opts.intervalMs),
+      String(limit), String(opts.pid ?? 0), file, line, opts.command?.[0] ?? '', String((opts.command?.length ?? 1) - 1)],
+      { stdio: 'inherit' });
+    if (guard.status !== null && guard.status >= 0) return guard.status;
+    process.stderr.write('sample-run-memory: Windows guard failed, termination not verified.\n');
+    return 5;
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
 }
 
 /** Each interval, `onSample(rows)` with the tree under `root` (empty once it is gone). Returns a stop. */
 function startSampling(root, intervalMs, onSample) {
-  if (process.platform === 'win32') return startWindowsSampler(root, intervalMs, onSample);
   const read = process.platform === 'linux' ? linuxTree : psTree;
   const tick = () => onSample(read(root));
   tick();
@@ -185,10 +182,6 @@ function startSampling(root, intervalMs, onSample) {
 }
 
 function killTree(rows, root) {
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/PID', String(root), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-    return;
-  }
   for (const row of [...rows].reverse()) {
     try { process.kill(row.pid, 'SIGKILL'); } catch { /* gone */ }
   }
@@ -218,6 +211,7 @@ export async function main(argv = process.argv.slice(2)) {
     process.stderr.write(`sample-run-memory: ${opts.error}\n${USAGE}\n`);
     return 2;
   }
+  if (process.platform === 'win32') return windowsGuard(opts);
   const fd = openSync(opts.output, 'a');
   const started = Date.now();
   const write = (record) => { try { writeSync(fd, `${JSON.stringify({ elapsedMs: Date.now() - started, ...record })}\n`); } catch { /* full disk */ } };
@@ -229,7 +223,7 @@ export async function main(argv = process.argv.slice(2)) {
     const [command, ...args] = opts.command;
     let launch;
     try {
-      launch = process.platform === 'win32' ? windowsLaunch(command, args) : { file: command, args, shell: false };
+      launch = { file: command, args, shell: false };
     } catch (err) {
       process.stderr.write(`sample-run-memory: ${err.message}\n`);
       return 2;
