@@ -285,22 +285,24 @@ Le prove con provider simulato non sono sessioni con fornitori reali.
 
 ## PR e CI GitHub
 
-**Eseguiti** lint, imports:check, typecheck:tests e docs:check su A, B e C,
+**Eseguiti** lint, imports:check, typecheck:tests e docs:check su A, B, C ed E,
 senza nuovi errori. Su A anche il controllo TypeScript degli script.
-`git merge-tree --write-tree` pulito con main e fra A, B e C. Il rapporto
+`git merge-tree --write-tree` pulito per i quattro rami con main e per
+tutte le sei coppie della notte. Il rapporto
 è indipendente. Ordine consigliato dopo revisione, con B e C indipendenti
 dalla bozza A.
 
-**Eseguita** la lettura GitHub alle 22:51 CET. La tabella precede la
-pubblicazione del rapporto.
+**Eseguita** la lettura GitHub alle 22:53 CET. Stato dei controlli sulle
+teste indicate. L'aggiornamento del rapporto riavvia la CI della #695.
+Nessuno dei controlli elencati risultava saltato a questa rilevazione.
 
-| Ordine e livello | PR | Testa | Verdi | In corso | Errori |
-| --- | --- | --- | ---: | ---: | ---: |
-| 1 · sicurezza | [#693](https://github.com/Edo771977/Atomic-Agent/pull/693) | 482811b6ef | 12 | 11 | 0 |
-| 2 · strumenti | [#694](https://github.com/Edo771977/Atomic-Agent/pull/694) | df71d99812 | 6 | 12 | 0 |
-| 3 · sicurezza, bozza | [#692](https://github.com/Edo771977/Atomic-Agent/pull/692) | e211551bb0 | 12 | 11 | 0 |
-| 4 · doc/test | Rapporto della Notte 68 | da pubblicare | — | — | — |
-| Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 1 |
+| Ordine e livello | PR | Testa | Verdi | In corso | In coda | Errori |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 · sicurezza | [#693](https://github.com/Edo771977/Atomic-Agent/pull/693) | 482811b6ef | 12 | 11 | 0 | 0 |
+| 2 · strumenti | [#694](https://github.com/Edo771977/Atomic-Agent/pull/694) | df71d99812 | 7 | 11 | 0 | 0 |
+| 3 · sicurezza, bozza | [#692](https://github.com/Edo771977/Atomic-Agent/pull/692) | e211551bb0 | 12 | 11 | 0 | 0 |
+| 4 · doc/test | [#695](https://github.com/Edo771977/Atomic-Agent/pull/695) | 6992fa04fc | 0 | 6 | 12 | 0 |
+| Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 0 | 1 |
 
 La [verifica Windows della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493)
 è rossa sul ramo preesistente, lasciato invariato. Nessuna modifica alle
