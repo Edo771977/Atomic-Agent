@@ -47,6 +47,71 @@ function trackingCallbacks(counts: {
 }
 
 describe("Esc in the chat editor", () => {
+  it.each([
+    { keys: [ESC, "1"], draft: "" },
+    { keys: [ESC, "1"], draft: "ab" },
+    { keys: [ESC + "1"], draft: "ab" },
+  ])("consumes only the abort confirmation $keys with draft '$draft'", async ({ keys, draft }) => {
+    const counts = { quit: 0, abort: 0 };
+    const submitted: string[] = [];
+    const bus = makeTuiEventBus();
+    const callbacks = {
+      ...trackingCallbacks(counts),
+      onMessageSubmitted: (text: string) => submitted.push(text),
+    };
+    const { stdin, unmount } = render(<TuiApp session={SESSION} bus={bus} callbacks={callbacks} />);
+    const press = async (bytes: string) => { stdin.write(bytes); await settle(); };
+    try {
+      await settle();
+      bus.emitAgentEvent({ type: "turn_started", turnIndex: 0 });
+      await settle();
+      if (draft) {
+        await press(draft);
+        await press(ESC + "[D");
+      }
+      for (const key of keys) await press(key);
+      expect(counts.abort).toBe(1);
+      // A fresh digit is ordinary input even before the runtime reports completion.
+      await press("1");
+      bus.emitAgentEvent({
+        type: "turn_finished", turnIndex: 0, reason: "cancelled", stepCount: 0, durationMs: 1,
+      });
+      await settle();
+      await press("x");
+      await press("\r");
+      expect(submitted).toEqual([draft ? "a1xb" : "1x"]);
+      expect(counts.abort).toBe(1);
+    } finally { unmount(); }
+  });
+
+  it.each([
+    { name: "x", key: "x", expected: "1x1" },
+    { name: "Ctrl+T", key: "\x14", expected: "11" },
+  ])("types a bare 1 during a turn and lets $name disarm Esc", async ({ key, expected }) => {
+    const counts = { quit: 0, abort: 0 };
+    const bus = makeTuiEventBus();
+    const modes: string[] = [];
+    const callbacks: TuiAppCallbacks = {
+      ...trackingCallbacks(counts),
+      onWhileBusyModePersistRequested: mode => modes.push(mode),
+    };
+    const { stdin, lastFrame, unmount } = render(
+      <TuiApp session={SESSION} bus={bus} callbacks={callbacks} />,
+    );
+    try {
+      await settle();
+      bus.emitAgentEvent({ type: "turn_started", turnIndex: 0 });
+      await settle();
+      for (const bytes of ["1", ESC, key, "1"]) {
+        stdin.write(bytes);
+        await settle();
+      }
+      expect(counts.abort).toBe(0);
+      expect(modes).toEqual(key === "x" ? [] : ["queue"]);
+      expect(strip(lastFrame() ?? "")).toContain(expected);
+    } finally { unmount(); }
+  });
+
   it("opens the menu when there is nothing left to cancel", async () => {
     // Esc keeps every meaning it had; opening the menu is the last
     // branch, reached only when the key would otherwise have done
