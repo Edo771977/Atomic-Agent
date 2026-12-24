@@ -15,8 +15,8 @@ e #684 (`b8b979f99d`). Nessun nuovo candidato.
 indipendenti da `timeoutMs` di rete. Defuddle ha i primi 30 s. Se non
 finisce, Readability riparte in un altro worker nel tempo residuo.
 Su Prelude 4.18 i circa 8 s della [Notte 64](upstream-import-2027-02-06.md)
-e i 7,62 s osservati questa notte per Defuddle Markdown lasciano circa
-3,8 volte il tempo di riferimento prima del cambio di estrattore.
+e gli 8,32 s osservati sul build finale per Defuddle Markdown lasciano
+circa 3,6 volte il tempo di riferimento prima del cambio di estrattore.
 È un margine da convalidare anche su un PC più lento.
 
 ### Fattibilità prima della modifica
@@ -162,7 +162,7 @@ estrattori e avvisi. **Eseguito** di nuovo sul modulo compilato di
 
 - **Eseguiti** i test su main prima del codice. Tre fallimenti di comportamento e otto per il modulo assente. **Eseguita** la controprova aggiornata su main con tutti i 15 nuovi casi rossi. La prima suite sulla modifica ha rilevato un annullamento del trasporto robots assorbito dal crawl. Corretto mantenendo il test originale.
 - **Eseguita** la suite Windows con `ATOMIC_AGENT_WEB_WORKER_TEST=1` e `node node_modules/vitest/vitest.mjs run src/tools/os/web/ src/tools/os/web-search/ src/tools/os/read-document/ scripts/windows-sea.test.ts src/runtime/composition/runtime-lifecycle.test.ts`. Superati 942 test in 110 file. I due file con i nuovi test sono passati in 20 ripetizioni. **Simulati** i trasporti nelle suite.
-- **Eseguiti** su A lint, imports:check, typecheck:tests senza errori nuovi, docs:check, tipi degli script e build. Nessuna dipendenza di produzione aggiunta. Nessuna modifica alle regole dei percorsi o ai test instabili.
+- **Eseguiti** su A e C lint, imports:check, typecheck:tests senza errori nuovi e docs:check. **Eseguiti** su A anche il controllo dei tipi degli script e la build. Nessuna dipendenza di produzione aggiunta. Nessuna modifica alle regole dei percorsi o ai test instabili.
 - **Non eseguiti** il comando Stop dalla UI e l’uscita dal prodotto completo con cronometro della #681, l’inventario dei processi discendenti del prodotto completo, una sessione Fusion reale e il controllo del sentinel su tutti i payload del sidecar, trace, cronologia e log. **Non eseguita** la misura del runtime completo a riposo separata dal banco di estrazione. Il confronto di avvio misura la CLI e non una sessione con modello. **Eseguite** 20 letture corrette per ciascuna variante del percorso del worker compilato in sottocartelle con spazi, nome 8.3 e unità Z temporanea con `subst`. Il collegamento era una junction. **Non eseguita** la prova con symlink nativo perché Windows non ne ha consentito la creazione.
 - A resta in bozza fino al completamento delle prove mancanti e alla CI verde. Nessun ramo di prova pubblicato.
 
@@ -174,14 +174,17 @@ Nessun nuovo commit dopo `50b410e4e6`. Nessun import.
 
 ## C · Ordine di unione e CI GitHub
 
-**Eseguita** la lettura su GitHub il 24 dicembre 2026 alle 09:14 CET.
+**Eseguita** la lettura su GitHub il 24 dicembre 2026 alle 09:17 CET.
 A e C partono entrambe da main. Nessuna PR impilata. **Eseguito** `git merge-tree --write-tree` tra main e ciascun ramo e tra A e C, senza conflitti.
 
 | Ordine e livello | PR | Commit | Stato | Verdi | In attesa | Errori | Saltati |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | 1 · A [sicurezza] | [#685](https://github.com/Edo771977/Atomic-Agent/pull/685) | 9a1d9021b7 | bozza | 12 | 11 | 0 | 0 |
-| 2 · C [doc/test] | Questo rapporto | — | prima del push | — | — | — | — |
+| 2 · C [doc/test] | [#686](https://github.com/Edo771977/Atomic-Agent/pull/686) | 5a806e51c2 | aperta | 0 | 18 | 0 | 0 |
 | Fuori Notte 65 | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | aperta, in conflitto | 14 | 0 | 1 | 0 |
 
 La #437 ha un errore in [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493).
-Il suo ramo è rimasto invariato.
+Il suo ramo è rimasto invariato. Per la #685 gli undici job in attesa
+erano in esecuzione. Per la #686 i diciotto erano in coda. La tabella
+fotografa il primo push di C. Il commit di aggiornamento del rapporto
+avvia nuovi controlli.
