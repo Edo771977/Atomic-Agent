@@ -58,6 +58,23 @@ Remove-Item Env:ATOMIC_AGENT_RUN_MEMORY_TRACE, Env:NODE_OPTIONS
 
 The sampler writes private bytes and working set of the agent and its children every second and stops them all once private memory passes 8 GiB (exit 4), long before the machine runs out. `--heapsnapshot-near-heap-limit=1` writes a `.heapsnapshot` into `C:\e2e` only if the JS heap is what grows (a build that ignores `NODE_OPTIONS` writes none; the two files are still written).
 
+On Windows the sampler builds a temporary helper with the system .NET Framework
+compiler. It creates the command suspended, assigns it to a private Windows Job
+Object and flushes the first sample before resuming the command. That first
+sample describes the executable before initialization. Child processes remain
+in the job when a launcher exits. Each process record includes its PID and
+`started` (UTC ticks as a decimal string). A threshold stop targets the job
+itself and waits for an empty membership list. Only a verified stop returns
+4 and writes `verified: true` in the final record. An ordinary command returning
+4 maps to 1 on Windows.
+
+Windows exit 5 means monitoring or termination could not be verified. Check
+the last recorded process identities before retrying. In particular, if the
+compiler or job assignment fails the command is never resumed. Windows
+`--pid` observes an existing tree without owning it. Crossing the threshold in
+that mode reports 5 and leaves the processes running. For automatic shutdown
+use the command form above. Linux and macOS retain their existing behavior.
+
 Reading the two files: in the trace, the last `phase` records say what the run was doing. `main` lines with `heapUsed` growing mean the JS heap grows: open the heap snapshot, or repeat with an allocation profile (`--heap-prof`). `rss` (and the sampler's `privateBytes`) growing while `heapUsed` stays flat means buffers or native memory: `external` and `arrayBuffers` growing point at Buffers, such as writes queued on a stream nobody drains; neither growing points at native allocations. `main` lines that stop while `worker` lines go on with a growing `heartbeatAgeMs` mean the main loop stopped turning, inside the `phase` they name. The sampler's `processes` say which process grew.
 
 ## When the run passes
