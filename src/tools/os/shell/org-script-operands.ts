@@ -7,7 +7,20 @@ type ScriptAnalysis = "organization" | "personal";
 // Personal stdin detection retains its established option boundary. New
 // organization selectors must not silently change unrelated saved-rule matches.
 const PERSONAL_NODE_VALUES = ["-r", "--require", "--import", "--input-type", "--loader", "--experimental-loader", "--conditions", "--inspect-port", "--title", "--icu-data-dir", "--openssl-config", "--redirect-warnings", "--report-directory", "--report-filename", "--diagnostic-dir", "--unhandled-rejections", "--test-name-pattern", "--test-skip-pattern", "--test-concurrency", "--test-reporter", "--test-reporter-destination", "--test-shard", "--test-timeout", "--max-old-space-size", "--stack-trace-limit", "--stack-size", "--stack_size", "--env-file", "--env-file-if-exists", "--watch-path", "--disable-warning", "--dns-result-order", "--localstorage-file"];
-const ORGANIZATION_NODE_VALUES = [...PERSONAL_NODE_VALUES, "--tls-cipher-list", "--tls-keylog", "-C", "--max-semi-space-size", "--max-http-header-size", "--secure-heap", "--experimental-default-type", "--snapshot-blob", "--cpu-prof-dir", "--heap-prof-dir", "--cpu-prof-name", "--heap-prof-name", "--heapsnapshot-signal", "--report-signal", "--report-dir", "--trace-event-categories", "--trace-event-file-pattern", "--watch-kill-signal", "--test-isolation"];
+const ORGANIZATION_NODE_MODULES = ["--test-reporter", "--test-global-setup", "--bench-reporter"];
+const ORGANIZATION_NODE_VALUES = [...PERSONAL_NODE_VALUES, "--tls-cipher-list", "--tls-keylog", "-C", "--max-semi-space-size", "--max-http-header-size", "--secure-heap", "--experimental-default-type", "--snapshot-blob", "--cpu-prof-dir", "--heap-prof-dir", "--cpu-prof-name", "--heap-prof-name", "--heapsnapshot-signal", "--report-signal", "--report-dir", "--trace-event-categories", "--trace-event-file-pattern", "--watch-kill-signal", "--test-isolation",
+  ...ORGANIZATION_NODE_MODULES,
+  "--bench-isolation", "--bench-name-pattern", "--bench-reporter-destination",
+  "--bench-samples", "--bench-warmup", "--cpu-prof-interval",
+  "--debug-port", "--disable-proto", "--experimental-package-map",
+  "--experimental-test-isolation", "--experimental-test-tag-filter", "--heap-prof-interval",
+  "--heapsnapshot-near-heap-limit", "--inspect-publish-uid", "--max-old-space-size-percentage",
+  "--network-family-autoselection-attempt-timeout", "--process-timeout", "--secure-heap-min",
+  "--test-coverage-branches", "--test-coverage-exclude", "--test-coverage-functions",
+  "--test-coverage-include", "--test-coverage-lines", "--test-random-seed",
+  "--test-rerun-failures", "--trace-require-module", "--use-largepages",
+  "--v8-pool-size",
+];
 const PERSONAL_NODE_OPERATIONAL = /^(?:-c|--check|--test|--watch|--trace-warnings|--trace-deprecation|--no-warnings|--enable-source-maps|--use-strict|--pending-deprecation|--expose-gc|--no-deprecation|--trace-uncaught|--abort-on-uncaught-exception|--(?:no-)?experimental-strip-types|--experimental-vm-modules|--preserve-symlinks(?:-main)?|--test-only|--(?:experimental-)?permission|--(?:no-)?experimental-require-module|--no-addons|--inspect(?:-brk)?(?:=.*)?)$/;
 // Arity knowledge, not an allowlist: other long flags remain readable without
 // stdin, but their following word cannot prove a file when stdin is supplied.
@@ -172,7 +185,7 @@ export function interpreterScript(words: readonly string[], cwd = process.cwd(),
       if (/^-(?:e|p)(?:.|$)/.test(arg) || option === "--eval" || option === "--print") return { kind: "inline" };
       const value = shortValue ? arg.slice(2) : arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : args[i + 1];
       const values = analysis === "personal" ? PERSONAL_NODE_VALUES : ORGANIZATION_NODE_VALUES;
-      if ((["-r", "--require", "--import", "--loader", "--experimental-loader"].includes(option) || analysis === "organization" && option === "--test-reporter") && /^data:/i.test(value?.trimStart() ?? "")) nodeCodeLoad = true;
+      if ((["-r", "--require", "--import", "--loader", "--experimental-loader"].includes(option) || analysis === "organization" && ORGANIZATION_NODE_MODULES.includes(option)) && /^data:/i.test(value?.trimStart() ?? "")) nodeCodeLoad = true;
       if (values.includes(option) || /^--allow-fs-/.test(option)) {
         if (value === undefined) return { kind: "unknown" };
         nodeInputType ||= option === "--input-type";
