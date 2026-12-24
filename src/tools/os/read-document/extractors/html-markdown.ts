@@ -62,7 +62,8 @@ const ATTRIBUTES = new Map([
 type FormatLimit = "size" | "depth" | "nodes" | "output" | "sibling joins";
 
 class HtmlFormatLimit extends Error {
-  constructor(readonly limit: FormatLimit) { super(limit); }
+  readonly limit: FormatLimit;
+  constructor(limit: FormatLimit) { super(limit); this.limit = limit; }
 }
 
 // Turndown uses its own DOM implementation on Node.js. The production

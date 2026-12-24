@@ -40,7 +40,7 @@ export const emlExtractor: Extractor = async (input) => {
   const warnings: string[] = [];
   const raw = input.data.toString("latin1");
   const budget = new FragmentBudget(input.maxBytes);
-  const output = new FragmentOutput(budget.maxOutputBytes);
+  const output = new FragmentOutput(budget.maxOutputBytes, true, input.onExcerpt);
   const range: TextPartRange = {
     start: input.pagesFrom ?? 1,
     end: input.pagesTo ?? Infinity,
@@ -105,7 +105,7 @@ export const mboxExtractor: Extractor = async (input) => {
   const messages = splitMbox(input.data.toString("latin1"));
   const total = messages.length;
   const budget = new FragmentBudget(input.maxBytes);
-  const output = new FragmentOutput(budget.maxOutputBytes);
+  const output = new FragmentOutput(budget.maxOutputBytes, true, input.onExcerpt);
   const result = (text: string, extracted: number[]): ExtractResult => ({
     format: "mbox" satisfies DocumentFormat,
     text,

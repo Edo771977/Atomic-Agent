@@ -4,9 +4,11 @@ import { extname } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { resolveUserPath } from "../expand-home.js";
 import type { ToolDefinition } from "../../tool-registry.js";
+import { type WorkerFormat, DocumentExtraction, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
 import { DEFAULT_DOCUMENT_MAX_BYTES, DOCUMENT_FORMATS } from "./extractors/extractor-types.js";
 import type {
   DocumentFormat,
+  ExtractResult,
   Extractor,
   ExtractorInput,
 } from "./extractors/extractor-types.js";
@@ -15,6 +17,7 @@ const DEFAULT_MAX_PAGES = 50;
 const MAX_MSG_INPUT_BYTES = 32 * 1024 * 1024;
 
 export interface ReadDocumentOptions {
+  extraction?: DocumentExtraction;
   /**
    * Test-seam: inject a bag of extractors so unit tests can drive the
    * dispatcher in isolation, without the heavy PDF/OOXML libraries.
@@ -40,30 +43,44 @@ interface ReadArgs {
 export function buildOsFsReadDocumentTool(
   options: ReadDocumentOptions = {},
 ): ToolDefinition {
+  const extraction = options.extraction ?? new DocumentExtraction();
   return {
     name: "os.fs.read_document",
     description:
       "Extract plain text (with light structure markers) from PDF, DOCX, DOC (legacy), XLSX, RTF, ODT, PPTX, ODS, ODP, EPUB, HTML (as markdown), email (.eml, .mbox, Outlook .msg up to 32 MiB) and plain-text files. NOT for source code — read code with os.fs.read, which pages with offset/limit. Auto-detects format by extension; override with `format`, one of: pdf, docx, doc, xlsx, rtf, odt, pptx, ods, odp, epub, html, eml, mbox, msg, plain. pagesFrom/pagesTo/maxPages page through PDF pages, slides, EPUB chapters and mbox messages. For EML, pagesFrom/pagesTo select displayed MIME body parts. An attachment warning can give a pagesFrom value for the remaining listing. Read-only, no approval required.",
     readonly: true,
     async run(rawArgs, ctx) {
-      const args = await parseArgs(rawArgs, ctx.workingDir);
-      const extractor = await resolveExtractor(args.format, options);
-
-      const data = args.format === "msg" || extname(args.absolute).toLowerCase() === ".msg"
-        ? await readBoundedMsg(args.absolute, Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES))
-        : await readFile(args.absolute);
-      const input: ExtractorInput = {
-        data,
-        sourcePath: args.absolute,
-        maxBytes: args.maxBytes,
-        pagesFrom: args.pagesFrom,
-        pagesTo: args.pagesTo,
-        maxPages: args.maxPages ?? DEFAULT_MAX_PAGES,
-        sheets: args.sheets,
-        pageSeparators: args.pageSeparators,
-        includeTables: args.includeTables,
-      };
-      const result = await extractor(input);
+      const { signal } = ctx;
+      let args: ReadArgs;
+      let result: ExtractResult;
+      try {
+        args = await interruptible(signal, () => parseArgs(rawArgs, ctx.workingDir));
+        const { format, absolute, maxBytes, pagesFrom, pagesTo, maxPages, sheets, pageSeparators, includeTables } = args;
+        const load = async (stop: AbortSignal): Promise<ExtractorInput> => ({
+          data: format === "msg" || extname(absolute).toLowerCase() === ".msg"
+            ? await readBoundedMsg(absolute, Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES), stop)
+            : await readFile(absolute, { signal: stop }),
+          sourcePath: absolute, maxBytes, pagesFrom, pagesTo, maxPages: maxPages ?? DEFAULT_MAX_PAGES,
+          sheets, pageSeparators, includeTables,
+        });
+        const injected = options.extractors?.[format];
+        if (injected) {
+          result = await injected(await interruptible(signal, () => load(signal)));
+        } else if (isWorkerFormat(format)) {
+          result = await extraction.read(format, signal, load);
+        } else {
+          const extractor = await resolveExtractor(format);
+          result = await extractor(await interruptible(signal, () => load(signal)));
+        }
+        signal.throwIfAborted();
+      } catch (error) {
+        const aborted = signal.aborted || (error instanceof Error && error.name === "AbortError");
+        if (!aborted && !(error instanceof InterruptedRead)) throw error;
+        return compressToolResult({
+          tool: "os.fs.read_document", status: "error", details: {},
+          output: aborted ? "The operation was aborted" : (error as InterruptedRead).message,
+        });
+      }
 
       const { text, bytesTruncated } = capText(result.text, args.maxBytes);
       const details: Record<string, unknown> = {
@@ -95,7 +112,7 @@ export function buildOsFsReadDocumentTool(
   };
 }
 
-async function readBoundedMsg(path: string, maxBytes: number): Promise<Buffer> {
+async function readBoundedMsg(path: string, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
   const file = await open(path, "r");
   try {
     const info = await file.stat();
@@ -104,14 +121,17 @@ async function readBoundedMsg(path: string, maxBytes: number): Promise<Buffer> {
     if (info.size > maxBytes) throw tooLarge();
     // Leave one byte to detect growth on the same open handle. Never
     // allocate more than the allowed size and that sentinel.
-    const data = Buffer.alloc(info.size + 1);
+    const data = Buffer.alloc(info.size);
     let offset = 0;
     while (offset < data.length) {
+      signal.throwIfAborted();
       const { bytesRead } = await file.read(data, offset, data.length - offset, offset);
       if (bytesRead === 0) return data.subarray(0, offset);
       offset += bytesRead;
     }
-    if (offset > maxBytes) throw tooLarge();
+    signal.throwIfAborted();
+    if ((await file.read(Buffer.alloc(1), 0, 1, offset)).bytesRead === 0) return data;
+    if (offset === maxBytes) throw tooLarge();
     throw new Error("os.fs.read_document: Outlook .msg changed during the read; try again");
   } finally {
     await file.close();
@@ -386,11 +406,8 @@ function isKnownFormat(value: string): value is DocumentFormat {
  * request arrives.
  */
 async function resolveExtractor(
-  format: DocumentFormat,
-  options: ReadDocumentOptions,
+  format: Exclude<DocumentFormat, WorkerFormat>,
 ): Promise<Extractor> {
-  const injected = options.extractors?.[format];
-  if (injected) return injected;
   switch (format) {
     case "pdf":
       return (await import("./extractors/pdf-extractor.js")).pdfExtractor;
@@ -410,16 +427,6 @@ async function resolveExtractor(
       return (await import("./extractors/ods-extractor.js")).odsExtractor;
     case "odp":
       return (await import("./extractors/odp-extractor.js")).odpExtractor;
-    case "epub":
-      return (await import("./extractors/epub-extractor.js")).epubExtractor;
-    case "html":
-      return (await import("./extractors/html-extractor.js")).htmlExtractor;
-    case "eml":
-      return (await import("./extractors/email-extractor.js")).emlExtractor;
-    case "mbox":
-      return (await import("./extractors/email-extractor.js")).mboxExtractor;
-    case "msg":
-      return (await import("./extractors/msg-extractor.js")).msgExtractor;
     case "plain":
       return (await import("./extractors/plain-text-extractor.js"))
         .plainTextExtractor;

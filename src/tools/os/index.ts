@@ -27,6 +27,7 @@ import {
   buildOsFsArchiveExtractTool,
 } from "./archive/index.js";
 import { buildOsHttpRequestTool } from "./web/http-request.js";
+import { DocumentExtraction } from "./read-document/document-extraction.js";
 import { WebExtraction } from "./web/web-extraction.js";
 import { buildOsWebFetchTool } from "./web/web-fetch.js";
 import { buildOsWebCrawlTool } from "./web/web-crawl.js";
@@ -240,7 +241,7 @@ export interface RegisterOsToolsOptions extends DangerousToolOptions {
 
 /** What `registerOsTools` leaves running, for the runtime's shutdown. */
 export interface RegisteredOsTools {
-  extraction?: WebExtraction;
+  extraction?: { shutdown(): void };
   /** The after-edit language servers, when `tools.lsp.enabled`. */
   languageServers?: { dispose(): void };
 }
@@ -324,7 +325,8 @@ export function registerOsTools(
   registry.register(buildOsFsCodeMapTool());
   registry.register(buildOsFsGrepTool());
   registry.register(buildOsFsEditTool(fsMutation));
-  registry.register(buildOsFsReadDocumentTool());
+  const documents = new DocumentExtraction();
+  registry.register(buildOsFsReadDocumentTool({ extraction: documents }));
   // The same bag as os.fs.write: an input deck is refused, a replaced
   // one keeps a restore copy.
   registry.register(buildOsFsWritePptxTool(fsMutation));
@@ -445,5 +447,5 @@ export function registerOsTools(
       approvalRequired: options.approvalRequired,
     }),
   );
-  return { extraction, ...(lspDiagnostics ? { languageServers: lspDiagnostics } : {}) };
+  return { extraction: { shutdown() { extraction.shutdown(); documents.shutdown(); } }, ...(lspDiagnostics ? { languageServers: lspDiagnostics } : {}) };
 }

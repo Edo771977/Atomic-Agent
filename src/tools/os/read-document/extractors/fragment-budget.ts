@@ -72,13 +72,30 @@ export class FragmentOutput {
   framingCompacted = false;
   attachmentListingLimited = false;
 
-  constructor(readonly limit: number, private readonly compactFraming = true) {}
+  readonly limit: number;
+  private readonly compactFraming: boolean;
+  private onExcerpt?: (text: string) => void;
+
+  constructor(limit: number, compactFraming = true, onExcerpt?: (text: string) => void) {
+    this.limit = limit;
+    this.compactFraming = compactFraming;
+    this.onExcerpt = onExcerpt;
+  }
 
   get remaining(): number {
     return this.limit - this.#used;
   }
 
   append(value: string): string {
+    const text = this.fit(value);
+    if (text && this.onExcerpt) {
+      this.onExcerpt(text);
+      this.onExcerpt = undefined;
+    }
+    return text;
+  }
+
+  private fit(value: string): string {
     const limit = this.remaining;
     const size = Buffer.byteLength(value);
     if (size <= limit) {
