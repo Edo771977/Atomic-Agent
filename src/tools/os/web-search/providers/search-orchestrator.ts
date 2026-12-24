@@ -8,6 +8,7 @@ import {
   type ProviderCooldown,
 } from "../transport/provider-cooldown.js";
 import {
+  UnparsedSearchError,
   WebSearchBlockedError,
   WebSearchRateLimitedError,
   WebSearchUnavailableError,
@@ -54,6 +55,7 @@ export interface WebSearchOrchestratorInput {
 }
 
 export interface WebSearchOrchestratorResult {
+  incomplete?: boolean;
   results: WebSearchResult[];
   provider: WebSearchProviderName;
   fromCache: boolean;
@@ -92,6 +94,7 @@ export async function runWebSearchWithFallback(
 
   const now = input.now ?? Date.now;
   const cooldown = input.cooldown;
+  let incomplete = false;
   let lastEmpty: WebSearchOrchestratorResult | undefined;
   const degraded: string[] = [];
   // Plain-words line per provider that did not answer, for the error the
@@ -200,6 +203,7 @@ export async function runWebSearchWithFallback(
       // A Stop fails whatever provider was running. That is not a search
       // failure: no report, no key card, the abort goes up as it did.
       if (input.options.signal.aborted) throw err;
+      if (err instanceof UnparsedSearchError) incomplete = true;
       const freeTier = keylessExa && name === "exa";
       failures.push(describeFailure(name, err, freeTier));
       if (isConnectFailure(err)) connectFailures++;
@@ -224,7 +228,7 @@ export async function runWebSearchWithFallback(
     }
   }
 
-  if (lastEmpty) return finish(lastEmpty);
+  if (lastEmpty) return finish(incomplete ? { ...lastEmpty, incomplete } : lastEmpty);
   if (failures.length > 0) {
     // Nothing answered while Exa ran keyless: a key is the one change that
     // gives the chain a provider with its own quota, whatever Exa's

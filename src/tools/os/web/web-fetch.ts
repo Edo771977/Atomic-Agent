@@ -1,3 +1,4 @@
+import { WebExtraction } from "./web-extraction.js";
 import { webFetchStepEgress, type EgressClass } from "../../tool-egress.js";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,11 +15,7 @@ import {
 } from "../../../approval/dangerous-tool.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import type { AtomicAgentConfig, WebFetchConfig } from "../../../config/index.js";
-import {
-  extractWebContentAsync,
-  type DefuddleRunner,
-  type ExtractMode,
-} from "./web-fetch-extract.js";
+import type { DefuddleRunner, ExtractMode } from "./web-fetch-extract.js";
 import { CurlUnavailableError, isCurlMissingError } from "./ensure-curl.js";
 import { parseRetryAfterValueMs } from "./retry-after-header.js";
 import { explainCurlStderr, runCurl } from "./run-curl.js";
@@ -101,6 +98,7 @@ const CURL_META_MARKER = "__ATOMIC_WEBFETCH_META__";
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export interface OsWebFetchOptions {
+  extraction?: WebExtraction;
   runCommand?: typeof defaultRunCommand;
   lookup?: HostLookup;
   /**
@@ -178,6 +176,7 @@ export function buildOsWebFetchTool(
   options: OsWebFetchOptions = {},
 ): ToolDefinition {
   const runCommand = options.runCommand ?? defaultRunCommand;
+  const extraction = options.extraction ?? new WebExtraction();
   const fetchCfg = options.config?.web.fetch ?? DEFAULT_FETCH_CONFIG;
   const sleep = options.sleep ?? defaultSleep;
   return {
@@ -363,7 +362,7 @@ export function buildOsWebFetchTool(
         };
       }
 
-      const extracted = await extractWebContentAsync({
+      const input = {
         body: outcome.body,
         contentType: outcome.contentType,
         url: outcome.finalUrl,
@@ -371,8 +370,15 @@ export function buildOsWebFetchTool(
         // `?? "readability"`: configs built by hand (tests, embedders)
         // may predate the field.
         preferred: fetchCfg.extractor ?? "readability",
-        ...(options.runDefuddle ? { runDefuddle: options.runDefuddle } : {}),
+      };
+      const analysis = await extraction.page(input, ctx.signal, false, options.runDefuddle).catch(error => {
+        if (!ctx.signal.aborted && error?.name !== "AbortError") throw error;
+        return undefined;
       });
+      if (!analysis || ctx.signal.aborted) {
+        return compressToolResult({ tool: TOOL_NAME, status: "error", output: "The operation was aborted", details: {} });
+      }
+      const extracted = analysis.content;
       // Past step 1 the page opens with a line naming the step that read
       // it, so the model knows it came through the browser or a reader.
       const lead = (readVia === "curl" ? "" : `${describeReadVia(readVia)}\n\n`) +
@@ -508,7 +514,7 @@ export interface FetchRequestHooks {
   beforeRequest?: (url: URL, signal: AbortSignal) => Promise<void>;
   afterResponse?: (url: URL, status: number, retryAfterMs: number | null) => void;
   /** Asked before a redirect hop is requested; `false` stops there (robots.txt in `os.web.crawl`). */
-  allowRedirect?: (url: URL) => boolean;
+  allowRedirect?: (url: URL) => boolean | Promise<boolean>;
   authorizeRedirect?: (url: URL) => Promise<void>;
 }
 
@@ -593,7 +599,7 @@ async function fetchWithGuard(
       }
       const nextUrl = parseHttpUrl(res.redirectUrl);
       assertPolicyWebUrl(nextUrl.href, opts.cwd);
-      if (opts.hooks?.allowRedirect?.(nextUrl) === false) {
+      if (await opts.hooks?.allowRedirect?.(nextUrl) === false) {
         return {
           finalUrl: currentUrl.toString(),
           status: res.status,

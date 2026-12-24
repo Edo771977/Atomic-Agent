@@ -35,11 +35,13 @@ import {
   type CrawlReport,
 } from "./web-crawl-args.js";
 import { assertPolicyWebUrl } from "../../../policy/policy-web.js";
+import { WebExtraction, RobotsAnalysisError } from "./web-extraction.js";
 import { runCrawl, type CrawlScope } from "./web-crawl-run.js";
 import { currentProviderPolicy, resolveProjectConstraint } from "../../../llm/provider-policy.js";
 import { EgressNotAllowedError } from "../../tool-egress.js";
 
 export interface OsWebCrawlOptions {
+  extraction?: WebExtraction;
   runCommand?: typeof defaultRunCommand;
   lookup?: HostLookup;
   config?: Pick<AtomicAgentConfig, "web"> & Partial<Pick<AtomicAgentConfig, "http" | "projects">>;
@@ -64,6 +66,7 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export function buildOsWebCrawlTool(options: OsWebCrawlOptions = {}): ToolDefinition {
+  const extraction = options.extraction ?? new WebExtraction();
   const crawlCfg = options.config?.web.crawl ?? DEFAULT_CRAWL_CONFIG;
   const sleep = options.sleep ?? defaultSleep;
   const now = options.now ?? Date.now;
@@ -173,7 +176,7 @@ export function buildOsWebCrawlTool(options: OsWebCrawlOptions = {}): ToolDefini
 
       const fetchPage = (
         url: string,
-        allowRedirect?: (u: URL) => boolean,
+        allowRedirect?: (u: URL) => boolean | Promise<boolean>,
         binaryBody = false,
       ): Promise<FetchOutcome> =>
         fetchRawPage(url, {
@@ -212,75 +215,81 @@ export function buildOsWebCrawlTool(options: OsWebCrawlOptions = {}): ToolDefini
         });
       const robots = await loadRobots(start);
       if (fatal !== null) return errorResult(args, (fatal as Error).message, false);
-      if (!politeness.allows(robots, start)) {
-        const why =
-          robots.source === "unreachable"
-            ? `robots.txt of ${start.host} could not be read (server error or no answer), so the site is not crawled`
-            : `robots.txt of ${start.host} does not allow ${start.pathname}`;
-        return errorResult(
-          args,
-          `${why}. If this is the user's own site, they can add "${start.hostname}" to web.crawl.robotsExemptHosts.`,
-          false,
-          { robots: robots.source },
-        );
-      }
-
-      // Mutable: a start page that redirects within the site moves it.
-      const scope: CrawlScope = { start, robots };
-      currentScope = scope;
-      const report = await runCrawl({
-        args,
-        scope,
-        politeness,
-        signal: ctx.signal,
-        now,
-        deadline: now() + CRAWL_TIME_BUDGET_MS,
-        fetchPage: async (url, opts) => {
-          await authorizeUrl(parseHttpUrl(url));
-          const binary = opts?.binary === true;
-          const cacheKey = binary ? `bytes:${url}` : url;
-          const cached = pageCache.get(cacheKey);
-          if (cached !== undefined) {
-            await authorizeDestination(parseHttpUrl(url));
-            await authorizeDestination(parseHttpUrl(cached.finalUrl));
-            for (const hop of cached.redirectChain) await authorizeDestination(parseHttpUrl(hop));
-            return cached;
-          }
-          // A same-site redirect hop is checked against robots.txt before it
-          // is requested. An off-site hop is not requested at all: runCrawl
-          // decides whether the crawl moves there (start page only) after
-          // reading that site's robots.txt.
-          const res = await fetchPage(
-            url,
-            (u) => u.origin === scope.start.origin && politeness.allows(scope.robots, u),
-            binary,
+      try {
+        if (!await extraction.allowed(robots.policy, start, ctx.signal)) {
+          const why =
+            robots.source === "unreachable"
+              ? `robots.txt of ${start.host} could not be read (server error or no answer), so the site is not crawled`
+              : `robots.txt of ${start.host} does not allow ${start.pathname}`;
+          return errorResult(
+            args,
+            `${why}. If this is the user's own site, they can add "${start.hostname}" to web.crawl.robotsExemptHosts.`,
+            false,
+            { robots: robots.source },
           );
-          if (res.status >= 200 && res.status < 400) pageCache.set(cacheKey, res);
-          return res;
-        },
-        robotsFor: async (url) => {
-          await authorizeDestination(url);
-          const decision = await loadRobots(url);
-          if (fatal !== null) throw fatal;
-          return decision;
-        },
-        authorizeMove: authorizeDestination,
-      });
-      if (ctx.collectCrawlEvidence !== undefined && ctx.maskToolOutput !== undefined) {
-        ctx.signal.throwIfAborted();
-        const mask = ctx.maskToolOutput;
-        for (const page of report.pages) {
-          // A redacted URL must not become a different citation.
-          if (mask(page.url) !== page.url) continue;
-          ctx.collectCrawlEvidence({
-            url: page.url,
-            ...(page.title === undefined ? {} : { title: mask(page.title) }),
-            text: mask(page.text),
-            truncated: page.truncated,
-          });
         }
+
+        // Mutable: a start page that redirects within the site moves it.
+        const scope: CrawlScope = { start, robots };
+        currentScope = scope;
+        const report = await runCrawl({
+          extraction,
+          args,
+          scope,
+          politeness,
+          signal: ctx.signal,
+          now,
+          deadline: now() + CRAWL_TIME_BUDGET_MS,
+          fetchPage: async (url, opts) => {
+            await authorizeUrl(parseHttpUrl(url));
+            const binary = opts?.binary === true;
+            const cacheKey = binary ? `bytes:${url}` : url;
+            const cached = pageCache.get(cacheKey);
+            if (cached !== undefined) {
+              await authorizeDestination(parseHttpUrl(url));
+              await authorizeDestination(parseHttpUrl(cached.finalUrl));
+              for (const hop of cached.redirectChain) await authorizeDestination(parseHttpUrl(hop));
+              return cached;
+            }
+            // A same-site redirect hop is checked against robots.txt before it
+            // is requested. An off-site hop is not requested at all: runCrawl
+            // decides whether the crawl moves there (start page only) after
+            // reading that site's robots.txt.
+            const res = await fetchPage(
+              url,
+              (u) => u.origin === scope.start.origin && extraction.allowed(scope.robots.policy, u, ctx.signal),
+              binary,
+            );
+            if (res.status >= 200 && res.status < 400) pageCache.set(cacheKey, res);
+            return res;
+          },
+          robotsFor: async (url) => {
+            await authorizeDestination(url);
+            const decision = await loadRobots(url);
+            if (fatal !== null) throw fatal;
+            return decision;
+          },
+          authorizeMove: authorizeDestination,
+        });
+        if (ctx.collectCrawlEvidence !== undefined && ctx.maskToolOutput !== undefined) {
+          ctx.signal.throwIfAborted();
+          const mask = ctx.maskToolOutput;
+          for (const page of report.pages) {
+            // A redacted URL must not become a different citation.
+            if (mask(page.url) !== page.url) continue;
+            ctx.collectCrawlEvidence({
+              url: page.url,
+              ...(page.title === undefined ? {} : { title: mask(page.title) }),
+              text: mask(page.text),
+              truncated: page.truncated,
+            });
+          }
+        }
+        return resultFor(args, report, ctx.modelMode);
+      } catch (error) {
+        if (error instanceof RobotsAnalysisError) return errorResult(args, error.message, false);
+        throw error;
       }
-      return resultFor(args, report, ctx.modelMode);
     },
   };
 }

@@ -24,6 +24,7 @@ import type { SentryClient } from "../../error-reporting/sentry-client.js";
 import type { RuntimeShutdownOptions } from "../runtime-contract.js";
 
 export interface RuntimeLifecycleResources {
+  readonly extraction?: { shutdown(): void };
   readonly compaction?: { shutdown(): void };
   readonly sessionStore: Pick<SessionStore, "releaseOwnTurns" | "close">;
   readonly logger: Pick<StructuredLogger, "warn">;
@@ -137,6 +138,7 @@ export function createRuntimeLifecycle(resources: RuntimeLifecycleResources) {
   const shutdown = async (options: RuntimeShutdownOptions = {}): Promise<void> => {
     if (shutdownCalled) return;
     shutdownCalled = true;
+    resources.extraction?.shutdown();
     const step = phaseMarker(options.onPhase);
     let done = step("compaction");
     resources.compaction?.shutdown();

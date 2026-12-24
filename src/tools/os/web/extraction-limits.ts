@@ -1,5 +1,5 @@
 import { Parser } from "htmlparser2";
-import { readBoundedHtmlText } from "../read-document/extractors/html-plain-text.js";
+import { readBoundedHtmlText, readHtmlExcerpt } from "../read-document/extractors/html-plain-text.js";
 
 // A parser stack is cheap at ordinary depths. Scoring a deep subtree
 // repeatedly walks the same ancestors and their text. Charge the excess
@@ -15,6 +15,11 @@ const MAX_PLAIN = 500_000;
 const HIDDEN = new Set(["script", "style", "noscript", "head", "nav", "footer"]);
 
 export const REDUCED = "Formatting reduced to plain text because the page exceeded extraction limits.";
+
+// Sent before any parser or regular expression that might exceed the deadline.
+export function pageExcerpt(source: string): string {
+  return readHtmlExcerpt(source.slice(0, 1_000_000), HIDDEN, 16_384);
+}
 
 export function plainPage(source: string): string {
   // The document reader accepts XML self-closing tags. HTML raw-text

@@ -284,3 +284,13 @@ describe("runtime lifecycle ownership", () => {
   });
 
 });
+
+it("cancels the runtime's extraction queue at the start of shutdown", async () => {
+  const events: string[] = [];
+  const { resources } = fixture(events);
+  const lifecycle = createRuntimeLifecycle({
+    ...resources, extraction: { shutdown: () => { events.push("extraction.stop"); } },
+  });
+  await lifecycle.shutdown();
+  expect(events).toEqual(["extraction.stop", ...order]);
+});
