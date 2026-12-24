@@ -27,6 +27,7 @@ import {
   buildOsFsArchiveExtractTool,
 } from "./archive/index.js";
 import { buildOsHttpRequestTool } from "./web/http-request.js";
+import { WebExtraction } from "./web/web-extraction.js";
 import { buildOsWebFetchTool } from "./web/web-fetch.js";
 import { buildOsWebCrawlTool } from "./web/web-crawl.js";
 import type { PageRenderer } from "./web/web-fetch-ladder.js";
@@ -239,6 +240,7 @@ export interface RegisterOsToolsOptions extends DangerousToolOptions {
 
 /** What `registerOsTools` leaves running, for the runtime's shutdown. */
 export interface RegisteredOsTools {
+  extraction?: WebExtraction;
   /** The after-edit language servers, when `tools.lsp.enabled`. */
   languageServers?: { dispose(): void };
 }
@@ -344,8 +346,10 @@ export function registerOsTools(
       config: options.config,
     }),
   );
+  const extraction = new WebExtraction();
   registry.register(
     buildOsWebSearchTool({
+      extraction,
       config: options.config,
       stateDir: options.stateDir,
       ...(options.webSearchKeyHelp === undefined
@@ -355,6 +359,7 @@ export function registerOsTools(
   );
   registry.register(
     buildOsWebFetchTool({
+      extraction,
       config: options.config,
       dangerous: {
         approvals: options.approvals,
@@ -369,6 +374,7 @@ export function registerOsTools(
     }),
   );
   registry.register(buildOsWebCrawlTool({
+    extraction,
     config: options.config,
     dangerous: { approvals: options.approvals, approvalRequired: options.approvalRequired },
     ...(options.webFetchEgressRefusal === undefined ? {} : { egressRefusal: options.webFetchEgressRefusal }),
@@ -439,5 +445,5 @@ export function registerOsTools(
       approvalRequired: options.approvalRequired,
     }),
   );
-  return lspDiagnostics === undefined ? {} : { languageServers: lspDiagnostics };
+  return { extraction, ...(lspDiagnostics ? { languageServers: lspDiagnostics } : {}) };
 }

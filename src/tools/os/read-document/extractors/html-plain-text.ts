@@ -37,7 +37,7 @@ function textCollector(budget: number) {
 type TextCollector = ReturnType<typeof textCollector>;
 
 /** The extreme-depth path keeps a stack with O(1) pushes and matching-tag lookups. */
-function readDeepText(html: string, hiddenTags: ReadonlySet<string>, output: TextCollector): void {
+function readDeepText(html: string, hiddenTags: ReadonlySet<string>, output: TextCollector, rawHtml = false): void {
   const stack: Array<{ name: string; previous: number | undefined }> = [];
   const top = new Map<string, number>();
   let hiddenAt: number | undefined;
@@ -65,7 +65,7 @@ function readDeepText(html: string, hiddenTags: ReadonlySet<string>, output: Tex
   const scan: Tokenizer = new Tokenizer({ decodeEntities: true }, {
     onopentagname(start, end) { name = html.slice(start, end).toLowerCase(); },
     onopentagend() { open(false); },
-    onselfclosingtag() { open(true); },
+    onselfclosingtag() { open(!rawHtml || (name !== "script" && name !== "style")); },
     onclosetag(start, end) {
       const tag = html.slice(start, end).toLowerCase();
       const index = top.get(tag);
@@ -86,6 +86,13 @@ function readDeepText(html: string, hiddenTags: ReadonlySet<string>, output: Tex
   });
   scan.write(html);
   if (!stopped) scan.end();
+}
+
+/** Tokenize without building attribute maps or a DOM. Used only for early web excerpts. */
+export function readHtmlExcerpt(html: string, hidden: ReadonlySet<string>, budget: number): string {
+  const output = textCollector(budget);
+  readDeepText(html, hidden, output, true);
+  return output.result().text;
 }
 
 /** Stream normal HTML so implied closes end hidden regions with their parents. */

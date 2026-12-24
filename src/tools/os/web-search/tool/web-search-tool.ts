@@ -41,6 +41,7 @@ export interface OsWebSearchOptions {
   stateDir?: string;
   runCommand?: typeof defaultRunCommand;
   lookup?: HostLookup;
+  extraction?: import("../../web/web-extraction.js").WebExtraction;
   /** Process env source for the missing-key check; injectable for tests. */
   env?: NodeJS.ProcessEnv;
   /** Warning sink; defaults to stderr. Injectable for tests. */
@@ -146,6 +147,7 @@ export function buildOsWebSearchTool(
           deps: {
             runCommand: options.runCommand,
             lookup: options.lookup,
+            extraction: options.extraction,
           },
           options: {
             query: args.query,
@@ -169,7 +171,9 @@ export function buildOsWebSearchTool(
                 keyHintedSessions,
                 ctx.sessionId,
               ) +
-              renderResults(outcome.results),
+              (outcome.incomplete
+                ? "Search incomplete. Try another provider or a narrower query."
+                : renderResults(outcome.results)),
             details: {
               provider: outcome.provider,
               fromCache: outcome.fromCache,

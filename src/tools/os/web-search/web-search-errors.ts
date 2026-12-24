@@ -116,3 +116,9 @@ export class WebSearchUnavailableError extends WebSearchBlockedError {
     this.keyRequired = keyRequired;
   }
 }
+
+export class UnparsedSearchError extends Error {
+  constructor() {
+    super("DuckDuckGo results not parsed. Try another provider or a narrower query.");
+  }
+}

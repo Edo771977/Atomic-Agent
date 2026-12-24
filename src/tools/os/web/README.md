@@ -27,7 +27,22 @@ checked again before Turndown and can keep its plain text and title.
 If scoring is too expensive the document reader supplies bounded text
 (500,000 characters before tool caps). Fetch and crawl report reductions.
 Markdown-to-text checks quote and list markers before rendering and checks
-the resulting HTML. These estimates cannot interrupt synchronous JavaScript.
+the resulting HTML.
+
+[Web extraction](web-extraction.ts) admits two jobs per runtime, shared
+by concurrent turns. Stop removes a waiting job or terminates the active
+[worker](extraction-worker.ts). Each job has a fresh isolate, an empty
+environment and a 384 MiB old-generation limit. Shutdown aborts the queue.
+The 45 s analysis budget starts on admission, independent of network time.
+Defuddle gets 30 s before a fresh Readability attempt in the remaining time.
+An early excerpt keeps up to 16,384 characters from the first million
+input characters. Incomplete links and search results carry a warning.
+Sitemap parsing and robots rule matching also run in workers.
+
+The [SEA build](../../../../scripts/bundle-sea.ts) embeds the offline parser
+bundle. The npm build uses the compiled worker. To include real thread
+tests set `ATOMIC_AGENT_WEB_WORKER_TEST=1` when running Vitest on
+[web-extraction.test.ts](web-extraction.test.ts).
 
 [Crawl links](crawl-links.ts) use a separate streaming parser. A late base
 applies to earlier links and page-level nofollow overrides all of them.

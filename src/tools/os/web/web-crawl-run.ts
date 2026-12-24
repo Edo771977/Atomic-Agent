@@ -5,12 +5,12 @@
  * through the caller's `fetchPage`, which carries the pace and the cache.
  */
 import { CurlUnavailableError } from "./ensure-curl.js";
-import { extractPageLinks, inCrawlScope, normaliseCrawlUrl, parseSitemap } from "./crawl-links.js";
+import { inCrawlScope, normaliseCrawlUrl } from "./crawl-links.js";
 import type { CrawlPoliteness, RobotsDecision } from "./crawl-politeness.js";
 import { startMoveAllowed } from "./crawl-scope.js";
 import { decodeSitemapBody } from "./sitemap-body.js";
 import { detectChallenge } from "./web-fetch-challenge.js";
-import { extractWebContent } from "./web-fetch-extract.js";
+import type { WebExtraction } from "./web-extraction.js";
 import type { FetchOutcome } from "./web-fetch.js";
 import type { CrawlArgs, CrawlReport, CrawledPage, StopReason } from "./web-crawl-args.js";
 
@@ -34,6 +34,7 @@ export interface CrawlScope {
 }
 
 export interface RunCrawlInput {
+  extraction: WebExtraction;
   args: CrawlArgs;
   scope: CrawlScope;
   politeness: CrawlPoliteness;
@@ -73,12 +74,11 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
     if (!blockedByRobots.includes(key)) blockedByRobots.push(key);
   };
 
-  const enqueue = (url: URL, depth: number): boolean => {
-    if (!inCrawlScope(url, scope.start, args.pathPrefix)) return false;
+  const enqueue = (url: URL, depth: number, allowed: boolean): boolean => {
     const key = normaliseCrawlUrl(url);
     if (seen.has(key)) return false;
     seen.add(key);
-    if (!politeness.allows(scope.robots, url)) {
+    if (!allowed) {
       blockedByRobots.push(key);
       return false;
     }
@@ -127,7 +127,7 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
       stoppedBecause = "start-moved";
       return false;
     }
-    if (!politeness.allows(robots, target)) {
+    if (!await input.extraction.allowed(robots.policy, target, input.signal)) {
       notes.push(`The start page ${from} redirects to ${target.toString()}, which robots.txt of ${target.host} does not allow.`);
       block(normaliseCrawlUrl(target));
       stoppedBecause = "start-moved";
@@ -191,7 +191,7 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
     seen.add(finalKey);
     // Backstop for a redirect that ended on a disallowed path anyway (e.g. a
     // fetcher without the per-hop check): the page is dropped, not returned.
-    if (finalKey !== item.url && !politeness.allows(scope.robots, finalUrl)) {
+    if (finalKey !== item.url && !await input.extraction.allowed(scope.robots.policy, finalUrl, input.signal)) {
       block(finalKey);
       continue;
     }
@@ -210,12 +210,14 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
     consecutiveErrors = 0;
 
     const page = { body: res.body, contentType: res.contentType, truncated: res.truncated };
-    const extracted = extractWebContent({
-      body: page.body,
-      contentType: page.contentType,
-      url: res.finalUrl,
-      mode: args.mode,
+    const analysis = await input.extraction.page({
+      body: page.body, contentType: page.contentType, url: res.finalUrl, mode: args.mode,
+    }, input.signal, item.depth < args.maxDepth).catch(error => {
+      if (error?.name !== "AbortError" && !input.signal.aborted) throw error;
+      return undefined;
     });
+    if (!analysis || input.signal.aborted) { stoppedBecause = "aborted"; break; }
+    const extracted = analysis.content;
     if (extracted.warning) notes.push(`Page ${pages.length + 1}. ${extracted.warning}`);
     const truncated = page.truncated || extracted.text.length > args.maxCharsPerPage;
     pages.push({
@@ -228,15 +230,13 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
     });
 
     if (item.depth < args.maxDepth) {
-      const parsed = extractPageLinks(page.body, page.contentType, finalUrl);
-      if (parsed.warning) notes.push(`Page ${pages.length}. ${parsed.warning}`);
-      for (const link of parsed.links) {
-        enqueue(link, item.depth + 1);
-      }
+      const parsed = analysis.links;
+      if (!parsed || parsed.warning) notes.push(`Page ${pages.length}. ${parsed?.warning ?? "Page links could not be analysed."}`);
+      if (parsed) await addLinks(input, parsed.links, (url, allowed) => enqueue(url, item.depth + 1, allowed));
     }
     if (!sitemapLoaded) {
       sitemapLoaded = true;
-      sitemapPages = await loadSitemap(input, (url) => enqueue(url, 1), notes);
+      sitemapPages = await loadSitemap(input, (url, allowed) => enqueue(url, 1, allowed), notes);
     }
   }
 
@@ -265,7 +265,7 @@ export async function runCrawl(input: RunCrawlInput): Promise<CrawlReport> {
  */
 async function loadSitemap(
   input: RunCrawlInput,
-  add: (url: URL) => boolean,
+  add: (url: URL, allowed: boolean) => boolean,
   notes: string[],
 ): Promise<number> {
   const { scope } = input;
@@ -283,7 +283,7 @@ async function loadSitemap(
     }
     // Sitemaps on another host are not fetched: the crawl stays on one site.
     if (sitemapUrl.origin !== scope.start.origin) continue;
-    if (!input.politeness.allows(scope.robots, sitemapUrl)) continue;
+    if (!await input.extraction.allowed(scope.robots.policy, sitemapUrl, input.signal)) continue;
     files++;
     let res: FetchOutcome;
     try {
@@ -299,15 +299,42 @@ async function loadSitemap(
       notes.push(`Sitemap ${sitemapUrl.toString()}: ${text.reason}.`);
       continue;
     }
-    const entries = parseSitemap(text.xml);
-    pending.push(...entries.sitemaps);
-    for (const page of entries.pages) {
-      try {
-        if (add(new URL(page))) queued++;
-      } catch {
-        // A malformed <loc> is skipped.
-      }
+    const entries = await input.extraction.sitemap(text.xml, input.signal);
+    if (!entries) {
+      notes.push("Sitemap links could not be analysed. Try a smaller sitemap.");
+      continue;
     }
+    for (const child of entries.sitemaps) pending.push(child);
+    queued += await addLinks(input, entries.pages, add);
+  }
+  return queued;
+}
+
+// Match whole batches off the event loop. Never dispatch a link on an
+// incomplete robots decision, including after a redirect or on cache hits.
+async function addLinks(
+  input: RunCrawlInput,
+  links: string[],
+  add: (url: URL, allowed: boolean) => boolean,
+): Promise<number> {
+  let queued = 0;
+  for (let start = 0; start < links.length; start += 1024) {
+    input.signal.throwIfAborted();
+    const urls: URL[] = [];
+    for (const href of links.slice(start, start + 1024)) {
+      try {
+        const url = new URL(href);
+        if (inCrawlScope(url, input.scope.start, input.args.pathPrefix)) urls.push(url);
+      } catch { /* malformed sitemap location */ }
+    }
+    const policy = input.scope.robots.policy;
+    const allowed = policy.rules.length && urls.length
+      ? await input.extraction.robots(policy, urls.map(url => url.href), input.signal)
+      : urls.map(() => true);
+    for (const [i, url] of urls.entries()) {
+      if (add(url, allowed[i] === true)) queued++;
+    }
+    if (start + 1024 < links.length) await new Promise<void>(resolve => setImmediate(resolve));
   }
   return queued;
 }

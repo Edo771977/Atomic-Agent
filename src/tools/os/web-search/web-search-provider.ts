@@ -26,4 +26,5 @@ export interface WebSearchProvider {
 export interface WebSearchHttpDeps {
   runCommand?: typeof defaultRunCommand;
   lookup?: HostLookup;
+  extraction?: import("../web/web-extraction.js").WebExtraction;
 }
