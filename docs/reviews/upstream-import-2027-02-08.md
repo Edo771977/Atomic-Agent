@@ -155,7 +155,8 @@ dimostrano un guadagno di velocità.
 **Non eseguite** di nuovo le prove Linux già fornite in revisione.
 Nessuna prova con servizi a pagamento o dati personali. Il symlink
 nativo resta da verificare. La junction copre il requisito minimo.
-Stato della CI e della bozza nella tabella finale.
+**Eseguiti** aggiornamento della descrizione e passaggio a pronta per
+la revisione dopo la CI verde. Titolo e commit invariati.
 
 ## B · Conferma dello Stop nella TUI
 
@@ -201,19 +202,23 @@ Nessun nuovo commit dopo `50b410e4e6`.
 ## D · Ordine di unione e CI GitHub
 
 **Eseguiti** lint, imports:check, typecheck:tests senza errori nuovi e
-docs:check su B e D. **Eseguito** `git merge-tree --write-tree` con
-main e tra le PR di questa notte, senza conflitti. I rami B e D partono
-da main, indipendenti dalla #685. **Eseguito** il controllo delle PR
-aperte sul fork alle 09:51 CET, prima di pubblicare D.
+docs:check su B e D. **Eseguito** `git merge-tree --write-tree` per
+tutte le dieci coppie fra main, #685, #686, B e D, senza conflitti.
+B e D partono da main e si possono integrare separatamente.
+**Eseguita** la lettura dei controlli GitHub del fork alle 09:56 CET
+dopo il primo push di D.
 
-| Ordine e livello | PR | Testa | Stato | Verdi | In corso o in coda | Errori | Saltati |
+| Ordine e livello | PR | Testa | Stato | Verdi | In corso | Errori | Saltati |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
-| 1 · [tui] | [#687](https://github.com/Edo771977/Atomic-Agent/pull/687) | 0418e8ff36 | aperta | 9 | 12 | 0 | 0 |
-| 2 · [sicurezza] | [#685](https://github.com/Edo771977/Atomic-Agent/pull/685) | 9a1d9021b7 | bozza | 22 | 1 | 0 | 0 |
-| 3 · [doc/test] | [#686](https://github.com/Edo771977/Atomic-Agent/pull/686) | dc0d648fb5 | aperta | 20 | 1 | 0 | 1 |
-| Fuori sequenza · preferiti cloud | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | in conflitto | 14 | 0 | 1 | 0 |
+| 1 · [tui] | [#687](https://github.com/Edo771977/Atomic-Agent/pull/687) | 0418e8ff36 | aperta | 10 | 11 | 0 | 0 |
+| 2 · [sicurezza] | [#685](https://github.com/Edo771977/Atomic-Agent/pull/685) | 9a1d9021b7 | pronta per revisione | 26 | 0 | 0 | 0 |
+| 3 · [doc/test] | [#686](https://github.com/Edo771977/Atomic-Agent/pull/686) | dc0d648fb5 | aperta | 21 | 0 | 0 | 1 |
+| 4 · [doc/test] | [#688](https://github.com/Edo771977/Atomic-Agent/pull/688) | 3eb19c5fd0 | aperta | 7 | 11 | 0 | 0 |
+| Fuori sequenza · percorsi e preferiti cloud | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | in conflitto | 14 | 0 | 1 | 0 |
 
-La #685 attende il campione W10.2 native_tools 3 e l’esito finale della CI.
-La #686 attende Windows core reliability. Invariato l’errore della #437 in
+La #685 è uscita dalla bozza dopo i 26 esiti positivi, inclusi i tre
+verdetti W10.2. Sulla #686 GitHub ha saltato Prompt regression.
+Invariato l’errore della #437 in
 [Windows core reliability](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493).
-Il rapporto D viene per quarto. Nessuna PR unita.
+L’aggiornamento della tabella avvia una nuova CI della #688.
+Nessuna PR unita.
