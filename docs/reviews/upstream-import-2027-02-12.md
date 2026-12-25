@@ -265,7 +265,10 @@ build e controllo TypeScript degli script. **Eseguito** il controllo
 `git merge-tree --write-tree` con main e fra i rami. Nessun conflitto.
 Nessun ramo di prova da eliminare. Nessuna unione effettuata.
 
-**Eseguita** la lettura di GitHub Actions alle 17:30 CET.
+**Eseguita** la lettura di GitHub Actions alle 17:34 CET. I conteggi
+si riferiscono alle teste indicate. Il push che registra questa lettura
+riavvia la CI della #699. Entrambe le PR partono da main. L'ordine è
+consigliato dopo revisione e la #698 resta in bozza fino a CI verde.
 La [prima esecuzione bubblewrap root](https://github.com/Edo771977/Atomic-Agent/actions/runs/51813395467/job/160183382191)
 ha segnalato `Premature close` in `sandbox-git-integration.test.ts`
 su Linux x64. Il [nuovo tentativo](https://github.com/Edo771977/Atomic-Agent/actions/runs/51813395467/job/160185653839)
@@ -275,5 +278,5 @@ rimane rossa sul ramo preesistente, lasciato invariato.
 | Ordine e livello | PR | Testa | Verdi | In corso | In coda | Saltati | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 · sicurezza, bozza | [#698](https://github.com/Edo771977/Atomic-Agent/pull/698) | 6c31403255 | 12 | 11 | 0 | 0 | 0 |
-| 2 · doc/test | Rapporto indipendente | Prima del push | — | — | — | — | — |
+| 2 · doc/test | [#699](https://github.com/Edo771977/Atomic-Agent/pull/699) | abcbcbe0a5 | 0 | 3 | 15 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 0 | 0 | 1 |
