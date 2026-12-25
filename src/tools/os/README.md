@@ -65,9 +65,9 @@ The outer message and all embedded Outlook messages share the same input, format
 
 HTML conversion also accounts for joining very wide groups of sibling nodes. Very wide groups with enough text to exceed the per-document allowance use plain-text extraction.
 
-HTML, EML, MBOX, MSG, EPUB, DOCX, DOC, XLSX, PPTX, RTF, ODT, ODS and ODP
-use fresh extraction threads. DOC passes bytes directly to the reader. PDF
-and plain text run on the calling thread. Document and research verification
+HTML, EML, MBOX, MSG, EPUB, DOCX, DOC, XLSX, PPTX, RTF, ODT, ODS, ODP and PDF
+use fresh extraction threads. DOC passes bytes directly to the reader. Plain
+text runs on the calling thread. Document and research verification
 still use their own child process. Each runtime
 admits two reads and queues up to 32 requests before loading file contents.
 The web queue is independent. Stop and shutdown discard partial results.
@@ -76,16 +76,21 @@ timeout or an unexpected worker exit can return the first available excerpt
 with a warning specific to the cause. File resolution, reads and final output
 limits stay in the dispatcher. Injected test extractors run in the calling thread.
 
-### Office extraction memory
+### Office and PDF extraction memory
 
 Each runtime shares two document slots across turns. Office workers use an
-8 MiB stack. Effective RAM is the smaller of physical memory and any nonzero
+8 MiB stack. PDF workers use 1,176 KiB to approximate the main thread’s
+stack after the worker reserve and preserve the dense-line layout fallback. Effective RAM is the smaller of physical memory and any nonzero
 `process.constrainedMemory()` limit. The high old-space limit is the smallest
 of half that RAM, the main V8 heap limit and 4 GiB. First attempts use at most
 one eighth of effective RAM, 1 GiB and the high limit. Only one retry can run
-at a time, keeping combined Office old space within five eighths of effective
+at a time, keeping combined old space within five eighths of effective
 RAM and 5 GiB. These limits exclude young generation, external allocations
 and other process memory. They do not bound RSS.
+
+PDF text extraction always substitutes the optional canvas module during
+PDF.js import. It reads glyphs without loading Skia. A timeout can return
+a prefix of completed pages and suggests narrowing the requested range.
 
 Only `ERR_WORKER_OUT_OF_MEMORY` triggers a retry, and only if the high limit
 is larger. The failed worker terminates and releases its slot before the

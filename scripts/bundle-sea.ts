@@ -52,15 +52,21 @@ async function main(): Promise<number> {
 
   // The executable has no adjacent JS files. Only the offline parser graph
   // goes into the eval worker, separate from the CLI and its configuration.
-  const bundleWorker = (entry: string) => esbuild.build({
+  const bundleWorker = (entry: string, options: Pick<esbuild.BuildOptions, "define" | "banner"> = {}) => esbuild.build({
     entryPoints: [join(ROOT, "src/tools/os", entry)],
     bundle: true, platform: "node", target: "node22", format: "cjs",
     // ExcelJS imports unzipper. Its unused S3 adapter has an optional peer.
     external: ["@aws-sdk/client-s3"],
     minify: true, legalComments: "none", write: false,
+    ...options,
   });
   const worker = await bundleWorker("web/extraction-worker.ts");
-  const documents = await bundleWorker("read-document/document-worker.ts");
+  const documents = await bundleWorker("read-document/document-worker.ts", {
+    // PDF.js uses createRequire(import.meta.url) at startup. The eval worker
+    // has no module URL, so anchor it to the executable independently of cwd.
+    define: { "import.meta.url": "__documentWorkerUrl" },
+    banner: { js: 'const __documentWorkerUrl = require("node:url").pathToFileURL(process.execPath).href;' },
+  });
   await esbuild.build({
     absWorkingDir: ROOT,
     entryPoints: [ENTRY],

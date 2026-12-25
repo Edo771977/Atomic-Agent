@@ -29,9 +29,9 @@ const formats = Object.keys(office) as Format[];
 it.each(formats)("routes %s through the cancellable reader", format => {
   expect(isWorkerFormat(format)).toBe(true);
 });
-it("keeps plain text and PDF local", () => {
+it("keeps plain text local", () => {
   expect(isWorkerFormat("plain")).toBe(false);
-  expect(isWorkerFormat("pdf")).toBe(false);
+  expect(isWorkerFormat("pdf")).toBe(true);
 });
 
 const zip = (path: string, value: string) =>

@@ -1,4 +1,4 @@
-import Module, { createRequire } from "node:module";
+import Module from "node:module";
 
 import type { Extractor, ExtractResult } from "./extractor-types.js";
 import { assessAndOcr, type OcrEngine } from "./ocr-engine.js";
@@ -12,10 +12,7 @@ import {
 /**
  * Text-only PDF extractor backed by pdfjs-dist (Mozilla's library).
  *
- * We use the `legacy` build which ships as standard ESM and requires no
- * worker in Node — pdfjs detects `DOMMatrix` absence and runs synchronously
- * inside the main thread. Bundle size impact in the SEA: ~1.8 MB (worth it
- * for native PDF support without shelling out to poppler).
+ * PDF.js runs in the calling isolate (document worker or verification child).
  *
  * We deliberately skip font rendering and graphics — text is what the LLM
  * needs. Pages without a text layer (scans, photos) are detected and
@@ -55,6 +52,7 @@ export function createPdfExtractor(
     const separators = input.pageSeparators !== false;
 
     const pages: PageText[] = [];
+    let excerpt = "";
 
     for (let pageNum = start; pageNum <= end; pageNum++) {
       if (pages.length >= maxPages) break;
@@ -70,8 +68,18 @@ export function createPdfExtractor(
         });
       } catch (err) {
         warnings.push(
-          `page ${pageNum}: failed to extract (${(err as Error).message})`,
+          `page ${pageNum}: failed to extract (${pdfDiagnostic(err)})`,
         );
+        continue;
+      }
+      // Keep progress bounded even for a single page with millions of glyphs.
+      if (input.onExcerpt && excerpt.length < 16_384) {
+        const text = pages[pages.length - 1]!.text;
+        const chunk = separators ? `--- page ${pageNum} ---\n${text}` : text;
+        if (chunk) {
+          excerpt = (excerpt ? excerpt + "\n\n" + chunk : chunk).slice(0, 16_384);
+          input.onExcerpt(excerpt);
+        }
       }
     }
 
@@ -106,6 +114,26 @@ export function createPdfExtractor(
     };
     return result;
   };
+}
+
+// Only fixed PDF.js diagnostics may cross the worker boundary. Other
+// messages can interpolate file contents, object names or internal paths.
+const safeDiagnostics = new Set([
+  "The PDF file is empty, i.e. its size is zero bytes.",
+  "Invalid PDF structure.",
+  "Invalid Root reference.",
+  "Invalid XRef structure.",
+  "No password given",
+  "Incorrect Password",
+  "Page dictionary kid reference points to wrong type of object.",
+  "Invalid page request.",
+  "Page tree contains circular reference.",
+  "PDF reader unavailable.",
+]);
+
+export function pdfDiagnostic(error: unknown): string {
+  return error instanceof Error && safeDiagnostics.has(error.message)
+    ? error.message : "The PDF could not be read.";
 }
 
 export const pdfExtractor: Extractor = createPdfExtractor();
@@ -177,55 +205,17 @@ function loadPdfJs(): Promise<
   return pdfJsPromise;
 }
 
-/**
- * pdfjs's `node_utils` module tries to `require("@napi-rs/canvas")` at import
- * time to polyfill `DOMMatrix`/`ImageData`/`Path2D`. That package is an
- * *optional* dependency of pdfjs-dist and is deliberately not shipped in our
- * SEA bundle, nor installed by `npm ci --omit=optional`. When it is absent
- * pdfjs prints four warnings straight to stdout:
- *
- *   Warning: Cannot load "@napi-rs/canvas" package: ...
- *   Warning: Cannot polyfill `DOMMatrix`, rendering may be broken.
- *   Warning: Cannot polyfill `ImageData`, rendering may be broken.
- *   Warning: Cannot polyfill `Path2D`, rendering may be broken.
- *
- * They are non-actionable for us: those three globals only matter when
- * *rendering* pages to a canvas, and this extractor only ever reads glyph
- * runs via `getTextContent()`. But they read like extraction failures.
- *
- * `verbosity: 0` on `getDocument` cannot suppress them — pdfjs keeps
- * verbosity in a module-level variable, and the warnings above are emitted by
- * top-level code while the module is still being imported, long before any
- * per-document option applies. `setVerbosityLevel` is not exported, so there
- * is no public API to mute it ahead of the import either.
- *
- * So we satisfy the require instead of silencing the complaint: hand pdfjs a
- * stub carrying the three constructors it looks for. Scoped deliberately:
- *
- *   - Only the exact `@napi-rs/canvas` specifier is intercepted; every other
- *     request falls through to the real loader untouched.
- *   - `Module._load` is restored in a `finally`, so a failed import cannot
- *     leave the hook installed.
- *   - We never touch `console` — global console interception would hide
- *     unrelated diagnostics and is unsafe under concurrent reads.
- *
- * If the real `@napi-rs/canvas` *is* installed we leave it alone, so a normal
- * npm install keeps genuine canvas support.
- */
+// PDF.js probes canvas during import, before verbosity takes effect. Loading
+// the optional native addon in successive workers can crash the Windows
+// process. Supply only the text reader's stand-ins, even on a full install.
 async function withQuietCanvasResolution<T>(
   load: () => Promise<T>,
 ): Promise<T> {
-  if (canvasPackageIsInstalled()) return load();
-
-  // `Module._load` is a private Node API, but it is the only interception
-  // point for the `createRequire(...)` call pdfjs makes internally. It has
-  // been stable across Node's entire CJS lifetime; if it ever disappears we
-  // fall back to loading normally (noisy, but never broken).
   const nodeModule = Module as unknown as {
     _load?: (...args: unknown[]) => unknown;
   };
   const originalLoad = nodeModule._load;
-  if (typeof originalLoad !== "function") return load();
+  if (typeof originalLoad !== "function") throw new Error("PDF reader unavailable.");
 
   nodeModule._load = function patchedLoad(...args: unknown[]) {
     if (args[0] === CANVAS_PACKAGE) return CANVAS_STUB;
@@ -251,15 +241,6 @@ const CANVAS_STUB = {
   ImageData: class ImageDataStub {},
   Path2D: class Path2DStub {},
 };
-
-function canvasPackageIsInstalled(): boolean {
-  try {
-    createRequire(import.meta.url).resolve(CANVAS_PACKAGE);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // pdfjs-dist does not ship `.d.ts` declarations for the worker entry point
 // (only the main `pdf.mjs` is typed). At runtime the module exports
