@@ -1,10 +1,11 @@
+import type { Stats } from "node:fs";
 import { open, readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { resolveUserPath } from "../expand-home.js";
 import type { ToolDefinition } from "../../tool-registry.js";
-import { type WorkerFormat, DocumentExtraction, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
+import { type WorkerFormat, DocumentExtraction, isOfficeFormat, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
 import { DEFAULT_DOCUMENT_MAX_BYTES, DOCUMENT_FORMATS } from "./extractors/extractor-types.js";
 import type {
   DocumentFormat,
@@ -28,6 +29,7 @@ export interface ReadDocumentOptions {
 }
 
 interface ReadArgs {
+  info: Stats;
   path: string;
   absolute: string;
   format: DocumentFormat;
@@ -56,9 +58,11 @@ export function buildOsFsReadDocumentTool(
       try {
         args = await interruptible(signal, () => parseArgs(rawArgs, ctx.workingDir));
         const { format, absolute, maxBytes, pagesFrom, pagesTo, maxPages, sheets, pageSeparators, includeTables } = args;
+        const msg = format === "msg" || extname(absolute).toLowerCase() === ".msg";
         const load = async (stop: AbortSignal): Promise<ExtractorInput> => ({
-          data: format === "msg" || extname(absolute).toLowerCase() === ".msg"
-            ? await readBoundedMsg(absolute, Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES), stop)
+          data: msg || isOfficeFormat(format)
+            ? await readCheckedFile(absolute, stop, isOfficeFormat(format) ? args.info : undefined,
+              msg ? Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES) : undefined)
             : await readFile(absolute, { signal: stop }),
           sourcePath: absolute, maxBytes, pagesFrom, pagesTo, maxPages: maxPages ?? DEFAULT_MAX_PAGES,
           sheets, pageSeparators, includeTables,
@@ -112,11 +116,17 @@ export function buildOsFsReadDocumentTool(
   };
 }
 
-async function readBoundedMsg(path: string, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+async function readCheckedFile(path: string, signal: AbortSignal, original?: Stats, maxBytes?: number): Promise<Buffer> {
   const file = await open(path, "r");
   try {
     const info = await file.stat();
     if (!info.isFile()) throw new Error(`os.fs.read_document: ${path} is not a regular file`);
+    // Both Office attempts must open the file admitted by parseArgs,
+    // even if a link or a parent directory was replaced while queued.
+    if (original && (info.dev !== original.dev || info.ino !== original.ino || info.size !== original.size)) {
+      throw new InterruptedRead("Document changed during reading. Please retry.");
+    }
+    if (maxBytes === undefined) return await file.readFile({ signal });
     const tooLarge = () => new Error(`os.fs.read_document: Outlook .msg input exceeds ${maxBytes} bytes`);
     if (info.size > maxBytes) throw tooLarge();
     // Leave one byte to detect growth on the same open handle. Never
@@ -171,6 +181,7 @@ async function parseArgs(
   const includeTables = rawArgs.includeTables !== false;
 
   return {
+    info,
     path,
     absolute,
     format,
@@ -402,7 +413,7 @@ function isKnownFormat(value: string): value is DocumentFormat {
 
 /**
  * Lazy-load the concrete extractor implementation so the dispatcher (and
- * its tests) do not pull in 3 MB of PDF/XLSX runtime until a real document
+ * its tests) do not pull in the PDF runtime until a real document
  * request arrives.
  */
 async function resolveExtractor(
@@ -411,22 +422,6 @@ async function resolveExtractor(
   switch (format) {
     case "pdf":
       return (await import("./extractors/pdf-extractor.js")).pdfExtractor;
-    case "docx":
-      return (await import("./extractors/docx-extractor.js")).docxExtractor;
-    case "doc":
-      return (await import("./extractors/doc-extractor.js")).docExtractor;
-    case "xlsx":
-      return (await import("./extractors/xlsx-extractor.js")).xlsxExtractor;
-    case "rtf":
-      return (await import("./extractors/rtf-extractor.js")).rtfExtractor;
-    case "odt":
-      return (await import("./extractors/odt-extractor.js")).odtExtractor;
-    case "pptx":
-      return (await import("./extractors/pptx-extractor.js")).pptxExtractor;
-    case "ods":
-      return (await import("./extractors/ods-extractor.js")).odsExtractor;
-    case "odp":
-      return (await import("./extractors/odp-extractor.js")).odpExtractor;
     case "plain":
       return (await import("./extractors/plain-text-extractor.js"))
         .plainTextExtractor;

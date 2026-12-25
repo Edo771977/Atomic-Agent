@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildOsFsReadDocumentTool } from "./read-document.js";
 import { WebExtraction } from "../web/web-extraction.js";
+import { ExtractionPool } from "../extraction-pool.js";
+import { DocumentExtraction } from "./document-extraction.js";
+import { rtfExtractor } from "./extractors/rtf-extractor.js";
 
 const io = vi.hoisted(() => ({ read: vi.fn(async () => Buffer.from("<p>Article</p>")) }));
 vi.mock("node:fs/promises", async importOriginal => ({
@@ -31,6 +34,26 @@ it("honours Stop during the read even when the file system has not returned yet"
 
 const setup = 'const { parentPort: port, workerData: job } = require("node:worker_threads");';
 const loop = 'port.postMessage({ excerpt: "partial" }); for (;;) {}';
+const budget = { first: 32, high: 128 };
+
+// resourceLimits can report the requested value even when V8 ignores it.
+// Check the effective heap before making any allocation pressure.
+async function checkHeapLimits() {
+  const pool = new ExtractionPool(1);
+  const probe = () => setup + 'port.postMessage({result:require("node:v8").getHeapStatistics().heap_size_limit / 2**20})';
+  const measure = async (mb?: number) => {
+    const outcome = await pool.run<number>(probe, {}, ctx().signal, performance.now() + 5000, undefined, [],
+      mb === undefined ? undefined : { maxOldGenerationSizeMb: mb, stackSizeMb: 8 });
+    if (outcome.status !== "completed") throw Error("Worker heap probe failed");
+    return outcome.result;
+  };
+  const first = await measure(budget.first);
+  const high = await measure(budget.high);
+  const web = await measure();
+  expect([high - first, web - first],
+    `Effective worker heaps (MiB): ${first}, ${high}, ${web}. Check NODE_OPTIONS and --max-old-space-size overrides.`,
+  ).toEqual([budget.high - budget.first, 384 - budget.first]);
+}
 async function create(entry?: () => string | undefined, onExcerpt?: () => void) {
   const { DocumentExtraction } = await import("./document-extraction.js");
   const extraction = new DocumentExtraction({ entry, onExcerpt });
@@ -128,8 +151,43 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document threa
   it.each(["process.exit(0)", "throw Error('internal-path')", "function f(){f()} f()"])("contains %s", checkWorkerFailure);
 
   it("contains worker heap exhaustion", async () => {
-    await checkWorkerFailure("const a=[];for(;;)a.push(new Array(100000).fill(1))");
+    await checkHeapLimits();
+    await checkWorkerFailure("const a=[];for(let i=0;i<650;i++)a.push(new Array(100000).fill(1));port.postMessage({result:{}})");
   }, 60_000);
+
+  it("retries a real Office OOM once, discards excerpts and can read again after two OOMs", async () => {
+    await checkHeapLimits();
+    const exhaust = setup + `
+      port.postMessage({excerpt:"private"});
+      const a=[];for(let i=0;i<240;i++)a.push(new Array(100000).fill(1));
+      port.postMessage({result:{readerError:"Worker limit ignored"}});
+    `;
+    const entry = vi.fn<() => string | undefined>().mockReturnValueOnce(exhaust);
+    const reader = new DocumentExtraction({ budget, entry });
+    const load = vi.fn(async () => ({ sourcePath: "", data: Buffer.from("{\\rtf1 hello}") }));
+    const read = () => reader.read("rtf", ctx().signal, load);
+    const expected = await rtfExtractor(await load());
+    load.mockClear();
+    try {
+      await expect(read()).resolves.toStrictEqual(expected);
+      expect(load).toHaveBeenCalledTimes(2);
+      entry.mockReturnValueOnce(exhaust).mockReturnValueOnce(exhaust);
+      await expect(read()).rejects.toThrow(/^This document requires too much memory\. Try a smaller document\.$/);
+      expect(entry).toHaveBeenCalledTimes(4);
+      await expect(read()).resolves.toStrictEqual(expected);
+    } finally { reader.shutdown(); }
+  });
+
+  it.each(["process.exit(0)", "function f(){f()} f()", 'port.postMessage({result:{readerError:"Corrupted ZIP archive."}})'])(
+    "never retries Office failure %s", async code => {
+      const entry = vi.fn(() => setup + code);
+      const reader = new DocumentExtraction({ budget, entry });
+      await expect(reader.read("xlsx", ctx().signal, async () => ({
+        data: Buffer.from("broken"), sourcePath: "",
+      }))).rejects.toThrow(/resource limits|Corrupted ZIP/);
+      expect(entry).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each(["epub", "mbox", "eml", "html"])("keeps the excerpt after %s worker exit", async format => {
     const { extraction } = await create(() => setup + 'port.postMessage({excerpt:"partial"});');

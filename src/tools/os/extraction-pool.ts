@@ -21,7 +21,7 @@ export function workerEntry(moduleUrl: string, name: string, embedded?: string):
   `;
 }
 
-type Outcome<T> = { status: "completed"; result: T } | { status: "timeout" | "failed" };
+type Outcome<T> = { status: "completed"; result: T } | { status: "timeout" | "failed" | "oom" };
 
 /** Runtime-owned FIFO. Reserve before loading input and release only after termination. */
 export class ExtractionPool {
@@ -29,10 +29,7 @@ export class ExtractionPool {
   private readonly waiting = new Set<() => void>();
   private active = 0;
 
-  constructor(
-    private readonly concurrency: number,
-    private readonly queue?: { limit: number; full: () => Error },
-  ) {}
+  constructor(private readonly concurrency: number) {}
 
   shutdown(): void {
     this.closing.abort();
@@ -42,7 +39,6 @@ export class ExtractionPool {
     const stop = AbortSignal.any([signal, this.closing.signal]);
     stop.throwIfAborted();
     if (this.active >= this.concurrency) {
-      if (this.queue && this.waiting.size >= this.queue.limit) throw this.queue.full();
       await new Promise<void>((resolve, reject) => {
         const resume = () => {
           stop.removeEventListener("abort", cancel);
@@ -78,6 +74,7 @@ export class ExtractionPool {
     getEntry: () => URL | string, job: unknown, signal: AbortSignal, until: number,
     progress?: (message: Update, reply: (value: unknown) => void, cancel: () => void) => void,
     transferList: ArrayBuffer[] = [],
+    limits?: { maxOldGenerationSizeMb: number; stackSizeMb: number },
   ): Promise<Outcome<Result>> {
     signal.throwIfAborted();
     if (performance.now() >= until) return { status: "timeout" };
@@ -87,7 +84,7 @@ export class ExtractionPool {
       worker = new Worker(entry, {
         eval: typeof entry === "string", workerData: job, transferList, env: {}, execArgv: [],
         stdout: true, stderr: true,
-        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4, ...limits },
       });
     } catch { return { status: "failed" }; }
     try {
@@ -104,7 +101,10 @@ export class ExtractionPool {
         const timeout = () => finish({ status: "timeout" });
         const timer = setTimeout(timeout, Math.max(0, until - performance.now()));
         signal.addEventListener("abort", cancel, { once: true });
-        worker.once("error", cancel);
+        worker.once("error", (error: NodeJS.ErrnoException) => {
+          if (error?.code === "ERR_WORKER_OUT_OF_MEMORY") finish({ status: "oom" });
+          else cancel();
+        });
         worker.once("exit", cancel);
         worker.on("message", message => {
           if (settled || signal.aborted) return cancel();

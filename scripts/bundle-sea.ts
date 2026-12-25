@@ -55,6 +55,8 @@ async function main(): Promise<number> {
   const bundleWorker = (entry: string) => esbuild.build({
     entryPoints: [join(ROOT, "src/tools/os", entry)],
     bundle: true, platform: "node", target: "node22", format: "cjs",
+    // ExcelJS imports unzipper. Its unused S3 adapter has an optional peer.
+    external: ["@aws-sdk/client-s3"],
     minify: true, legalComments: "none", write: false,
   });
   const worker = await bundleWorker("web/extraction-worker.ts");

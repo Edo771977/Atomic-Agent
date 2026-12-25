@@ -1,4 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
+import { docxWarning, officeDiagnostic, slideWarning } from "./office-diagnostics.js";
 import { OfficeZipError } from "../ooxml/office-zip-error.js";
 import type { DocumentJob, DocumentResult } from "./document-extraction.js";
 import { emlExtractor, mboxExtractor } from "./extractors/email-extractor.js";
@@ -20,21 +21,53 @@ function zipDiagnostic(error: Error): string | undefined {
   return undefined;
 }
 
+async function resolveExtractor(format: DocumentJob["format"]) {
+  switch (format) {
+    case "docx":
+      return (await import("./extractors/docx-extractor.js")).docxExtractor;
+    case "doc":
+      return (await import("./extractors/doc-extractor.js")).docExtractor;
+    case "xlsx":
+      return (await import("./extractors/xlsx-extractor.js")).xlsxExtractor;
+    case "rtf":
+      return (await import("./extractors/rtf-extractor.js")).rtfExtractor;
+    case "odt":
+      return (await import("./extractors/odt-extractor.js")).odtExtractor;
+    case "pptx":
+      return (await import("./extractors/pptx-extractor.js")).pptxExtractor;
+    case "ods":
+      return (await import("./extractors/ods-extractor.js")).odsExtractor;
+    case "odp":
+      return (await import("./extractors/odp-extractor.js")).odpExtractor;
+    case "epub":
+      return (await import("./extractors/epub-extractor.js")).epubExtractor;
+    default:
+      return extractors[format];
+  }
+}
+
 async function execute({ format, data, ...options }: DocumentJob): Promise<DocumentResult> {
+  const bytes = Buffer.from(data.buffer);
   try {
-    const extract = format === "epub"
-      ? (await import("./extractors/epub-extractor.js")).epubExtractor : extractors[format];
-    return await extract({
-      ...options, data: Buffer.from(data.buffer), sourcePath: "",
+    const extract = await resolveExtractor(format);
+    const result = await extract({
+      ...options, data: bytes, sourcePath: "",
       onExcerpt: text => parentPort!.postMessage({ excerpt: text.slice(0, 16_384) }),
     });
+    if (format === "docx") result.warnings = result.warnings.map(docxWarning);
+    if (format === "pptx") result.warnings = result.warnings.map(slideWarning);
+    return result;
   } catch (error) {
     // A stack overflow can reach this catch before the isolate exits.
     if (error instanceof RangeError && error.message === "Maximum call stack size exceeded") throw error;
     if (error instanceof InvalidMessage && typeof error.cause === "string") {
       return { invalidMsg: error.cause };
     }
-    const reason = format === "epub" && error instanceof Error ? zipDiagnostic(error) : undefined;
+    let reason: string | undefined;
+    if (error instanceof Error) {
+      if (format === "epub") reason = zipDiagnostic(error);
+      else if (!(format in extractors)) reason = officeDiagnostic(format, bytes, error, zipDiagnostic(error));
+    }
     return { readerError: reason ?? "The document could not be read." };
   }
 }
