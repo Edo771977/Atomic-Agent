@@ -1,5 +1,5 @@
 import { parentPort, workerData } from "node:worker_threads";
-import { officeDiagnostic, officeWarning } from "./office-diagnostics.js";
+import { docxWarning, officeDiagnostic, slideWarning } from "./office-diagnostics.js";
 import { OfficeZipError } from "../ooxml/office-zip-error.js";
 import type { DocumentJob, DocumentResult } from "./document-extraction.js";
 import { emlExtractor, mboxExtractor } from "./extractors/email-extractor.js";
@@ -54,7 +54,8 @@ async function execute({ format, data, ...options }: DocumentJob): Promise<Docum
       ...options, data: bytes, sourcePath: "",
       onExcerpt: text => parentPort!.postMessage({ excerpt: text.slice(0, 16_384) }),
     });
-    if (format === "docx" || format === "pptx") result.warnings = result.warnings.map(officeWarning);
+    if (format === "docx") result.warnings = result.warnings.map(docxWarning);
+    if (format === "pptx") result.warnings = result.warnings.map(slideWarning);
     return result;
   } catch (error) {
     // A stack overflow can reach this catch before the isolate exits.

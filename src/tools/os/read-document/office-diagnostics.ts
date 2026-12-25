@@ -51,9 +51,14 @@ export function officeDiagnostic(format: WorkerFormat, data: Buffer, error: Erro
 
 // These two extractors can also put library diagnostics in successful
 // results. Never pass through parser context, paths or arbitrary style names.
-export function officeWarning(warning: string): string {
+export function slideWarning(warning: string): string {
   const slide = /^(slide \d+: failed to parse) \((.*)\)$/s.exec(warning);
-  if (slide) return slide[1] + " (" + xmlDiagnostic(slide[2]!) + ")";
+  // Only parse failures contain library text. Other messages are constants
+  // from the slide reader, including "no slides found".
+  return slide ? slide[1] + " (" + xmlDiagnostic(slide[2]!) + ")" : warning;
+}
+
+export function docxWarning(warning: string): string {
   if (/^warning: (?:An unrecognised element was ignored: w:(?:tblPrEx|proofErr|lastRenderedPageBreak)|Could not find image file for a:blip element|A v:imagedata element without a relationship ID was ignored|Ignoring complex field (?:end|separator) character without corresponding start character|unexpected non-(?:row element in table|cell element in table row), cell merging may be incorrect)$/.test(warning)) return warning;
   if (warning.startsWith("warning: An unrecognised element was ignored: ")) return "warning: An unrecognised element was ignored";
   if (warning.startsWith("warning: Unrecognised paragraph style: ")) return "warning: Unrecognised paragraph style";

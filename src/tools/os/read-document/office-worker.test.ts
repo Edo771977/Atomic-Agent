@@ -174,6 +174,14 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("Office worker"
     await expect(read(format, await fixture("doc", 0))).rejects.toThrow(/^Can't find end of central directory/);
   });
 
+  it("preserves empty workbook, absent slides and missing content warnings", async () => {
+    const data = await zip("unrelated", "text");
+    for (const format of ["xlsx", "pptx", "odt", "ods", "odp"] as const) {
+      expect(await read(format, data)).toStrictEqual(await office[format]({ data, sourcePath: "" }));
+    }
+    await expect(read("doc", data)).rejects.toThrow(/^Invalid Open Office XML: missing content types$/);
+  });
+
   it("reports missing parts, invalid text and malformed XML without parser context", async () => {
     await expect(read("doc", Buffer.from("text"))).rejects.toThrow(/^Unable to read this type of file$/);
     await expect(read("docx", await zip("missing", "x"))).rejects.toThrow(/^Could not find main document part/);
