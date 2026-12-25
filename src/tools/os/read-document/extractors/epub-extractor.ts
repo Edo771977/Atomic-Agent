@@ -66,7 +66,7 @@ export const epubExtractor: Extractor = async (input) => {
   }
 
   const budget = new FragmentBudget(input.maxBytes);
-  const output = new FragmentOutput(budget.maxOutputBytes);
+  const output = new FragmentOutput(budget.maxOutputBytes, true, input.onExcerpt);
   const title = head.join("\n");
   let next = start;
   let partialChapter = false;

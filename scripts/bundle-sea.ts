@@ -52,11 +52,13 @@ async function main(): Promise<number> {
 
   // The executable has no adjacent JS files. Only the offline parser graph
   // goes into the eval worker, separate from the CLI and its configuration.
-  const worker = await esbuild.build({
-    entryPoints: [join(ROOT, "src/tools/os/web/extraction-worker.ts")],
+  const bundleWorker = (entry: string) => esbuild.build({
+    entryPoints: [join(ROOT, "src/tools/os", entry)],
     bundle: true, platform: "node", target: "node22", format: "cjs",
     minify: true, legalComments: "none", write: false,
   });
+  const worker = await bundleWorker("web/extraction-worker.ts");
+  const documents = await bundleWorker("read-document/document-worker.ts");
   await esbuild.build({
     absWorkingDir: ROOT,
     entryPoints: [ENTRY],
@@ -92,6 +94,7 @@ async function main(): Promise<number> {
     // Bake the published version into the binary so `getAppVersion()`
     // (see src/version.ts) resolves without a shipped package.json.
     define: {
+      __DOCUMENT_WORKER_SOURCE__: JSON.stringify(documents.outputFiles[0]!.text),
       __WEB_WORKER_SOURCE__: JSON.stringify(worker.outputFiles[0]!.text),
       __ATOMIC_AGENT_VERSION__: JSON.stringify(version),
       // React ships as two builds behind a runtime

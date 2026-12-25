@@ -36,6 +36,8 @@ export const DEFAULT_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;
 
 export interface ExtractorInput {
   data: Buffer;
+  /** Worker-local progress only, never sent across the thread boundary. */
+  onExcerpt?: (text: string) => void;
   /** Original file path, purely informational (used in warnings/errors). */
   sourcePath: string;
   /** Output limit requested by the caller, before the dispatcher applies the exact UTF-8 cap. */

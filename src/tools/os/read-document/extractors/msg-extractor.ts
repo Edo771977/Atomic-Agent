@@ -61,6 +61,8 @@ const HEADER_TOP = 32;
 const HEADER_EMBEDDED = 24;
 const HEADER_CHILD = 8;
 
+export class InvalidMessage extends Error {}
+
 export const msgExtractor: Extractor = async (input) => {
   const warnings: string[] = [];
   let cfb: CfbFile;
@@ -68,8 +70,8 @@ export const msgExtractor: Extractor = async (input) => {
     cfb = openCfb(input.data);
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(
-      `os.fs.read_document: ${input.sourcePath} is not a readable Outlook .msg file (${reason})`,
+    throw new InvalidMessage(
+      `os.fs.read_document: ${input.sourcePath} is not a readable Outlook .msg file (${reason})`, { cause: reason },
     );
   }
   const hasProps = [...cfb.root.children.keys()].some(
@@ -79,7 +81,7 @@ export const msgExtractor: Extractor = async (input) => {
     warnings.push("no Outlook message properties found; this compound file may not be a .msg");
   }
   const budget = new FragmentBudget(input.maxBytes);
-  const output = new FragmentOutput(budget.maxOutputBytes);
+  const output = new FragmentOutput(budget.maxOutputBytes, true, input.onExcerpt);
   const htmlBody = { truncated: false };
   const text = renderMessage({ cfb, warnings, budget, output, htmlBody }, cfb.root, HEADER_TOP, 0);
   const sharedTruncated = budget.exhausted || output.truncated;
