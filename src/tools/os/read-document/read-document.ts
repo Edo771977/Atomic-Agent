@@ -5,7 +5,7 @@ import { extname } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { resolveUserPath } from "../expand-home.js";
 import type { ToolDefinition } from "../../tool-registry.js";
-import { type WorkerFormat, DocumentExtraction, isOfficeFormat, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
+import { DocumentExtraction, usesMemoryRetry, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
 import { DEFAULT_DOCUMENT_MAX_BYTES, DOCUMENT_FORMATS } from "./extractors/extractor-types.js";
 import type {
   DocumentFormat,
@@ -60,8 +60,8 @@ export function buildOsFsReadDocumentTool(
         const { format, absolute, maxBytes, pagesFrom, pagesTo, maxPages, sheets, pageSeparators, includeTables } = args;
         const msg = format === "msg" || extname(absolute).toLowerCase() === ".msg";
         const load = async (stop: AbortSignal): Promise<ExtractorInput> => ({
-          data: msg || isOfficeFormat(format)
-            ? await readCheckedFile(absolute, stop, isOfficeFormat(format) ? args.info : undefined,
+          data: msg || usesMemoryRetry(format)
+            ? await readCheckedFile(absolute, stop, usesMemoryRetry(format) ? args.info : undefined,
               msg ? Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES) : undefined)
             : await readFile(absolute, { signal: stop }),
           sourcePath: absolute, maxBytes, pagesFrom, pagesTo, maxPages: maxPages ?? DEFAULT_MAX_PAGES,
@@ -73,8 +73,8 @@ export function buildOsFsReadDocumentTool(
         } else if (isWorkerFormat(format)) {
           result = await extraction.read(format, signal, load);
         } else {
-          const extractor = await resolveExtractor(format);
-          result = await extractor(await interruptible(signal, () => load(signal)));
+          const { plainTextExtractor } = await import("./extractors/plain-text-extractor.js");
+          result = await plainTextExtractor(await interruptible(signal, () => load(signal)));
         }
         signal.throwIfAborted();
       } catch (error) {
@@ -121,7 +121,7 @@ async function readCheckedFile(path: string, signal: AbortSignal, original?: Sta
   try {
     const info = await file.stat();
     if (!info.isFile()) throw new Error(`os.fs.read_document: ${path} is not a regular file`);
-    // Both Office attempts must open the file admitted by parseArgs,
+    // Both attempts must open the file admitted by parseArgs,
     // even if a link or a parent directory was replaced while queued.
     if (original && (info.dev !== original.dev || info.ino !== original.ino || info.size !== original.size)) {
       throw new InterruptedRead("Document changed during reading. Please retry.");
@@ -409,23 +409,6 @@ function detectFormat(absolute: string, override: unknown): DocumentFormat {
 
 function isKnownFormat(value: string): value is DocumentFormat {
   return (DOCUMENT_FORMATS as readonly string[]).includes(value);
-}
-
-/**
- * Lazy-load the concrete extractor implementation so the dispatcher (and
- * its tests) do not pull in the PDF runtime until a real document
- * request arrives.
- */
-async function resolveExtractor(
-  format: Exclude<DocumentFormat, WorkerFormat>,
-): Promise<Extractor> {
-  switch (format) {
-    case "pdf":
-      return (await import("./extractors/pdf-extractor.js")).pdfExtractor;
-    case "plain":
-      return (await import("./extractors/plain-text-extractor.js"))
-        .plainTextExtractor;
-  }
 }
 
 function capText(

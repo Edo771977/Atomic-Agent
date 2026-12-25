@@ -7,8 +7,8 @@ import type { DocumentFormat, ExtractorInput, ExtractResult } from "./extractors
 
 declare const __DOCUMENT_WORKER_SOURCE__: string;
 
-const office = ["docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "doc"] as const;
-const formats = ["html", "eml", "mbox", "msg", "epub", ...office] as const;
+const retryable = ["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "doc"] as const;
+const formats = ["html", "eml", "mbox", "msg", "epub", ...retryable] as const;
 export type WorkerFormat = typeof formats[number];
 export function isWorkerFormat(format: DocumentFormat): format is WorkerFormat {
   return formats.some(value => value === format);
@@ -36,7 +36,7 @@ export async function interruptible<T>(signal: AbortSignal, start: () => Promise
 }
 
 function interruption(format: WorkerFormat, status: "timeout" | "failed") {
-  const hint = format === "epub" || format === "mbox" || format === "pptx" ? " Try pagesFrom, pagesTo or maxPages."
+  const hint = format === "epub" || format === "mbox" || format === "pptx" || format === "pdf" ? " Try pagesFrom, pagesTo or maxPages."
     : format === "eml" ? " Try pagesFrom or pagesTo." : " Try a smaller document.";
   const reason = status === "timeout" ? "Document reading was interrupted."
     : "The document could not be read within the worker's resource limits.";
@@ -51,8 +51,8 @@ function owned(bytes: Buffer): Uint8Array<ArrayBuffer> {
     ? new Uint8Array(buffer) : new Uint8Array(bytes);
 }
 
-export function isOfficeFormat(format: DocumentFormat): boolean {
-  return office.some(value => value === format);
+export function usesMemoryRetry(format: DocumentFormat): boolean {
+  return retryable.some(value => value === format);
 }
 
 // Budget old space across both slots. One retry and one first attempt
@@ -65,6 +65,10 @@ export function officeBudget(
   return { first: Math.floor(Math.min(high, mb / 8, 1024)), high };
 }
 
+// Approximate the main V8 stack (984 KiB) plus Node's worker reserve.
+// More stack can change PDF layout on dense lines: a huge spread succeeds
+// instead of triggering the existing stream-order fallback.
+const PDF_STACK_MB = (984 + 192) / 1024;
 const DEADLINE_MS = 120_000;
 type Load = (signal: AbortSignal) => Promise<ExtractorInput>;
 interface Hooks {
@@ -95,26 +99,26 @@ export class DocumentExtraction {
     if (this.admitted >= 2 + 32) throw new InterruptedRead("Document reader busy. Please retry after another read finishes.");
     this.admitted++;
     try {
-      const officeRead = isOfficeFormat(format);
+      const retryableRead = usesMemoryRetry(format);
       let remaining = DEADLINE_MS;
       let digest: string | undefined;
       const attempt = async (stop: AbortSignal, limit?: number) => {
         const start = performance.now();
-        const input = officeRead
-          ? await loadOffice(stop, load, remaining)
+        const input = retryableRead
+          ? await loadForAttempt(stop, load, remaining, format)
           : await interruptible(stop, () => load(stop));
-        if (officeRead) {
+        if (retryableRead) {
           const current = hash("sha256", input.data);
           if (digest !== undefined && current !== digest) throw new InterruptedRead("Document changed during reading. Please retry.");
           digest = current;
         }
-        const until = (officeRead ? start : performance.now()) + remaining;
+        const until = (retryableRead ? start : performance.now()) + remaining;
         const result = await this.extract(format, input, stop, until, limit);
         remaining = until - performance.now();
         return result;
       };
 
-      const result = await this.pool.slot(signal, stop => attempt(stop, officeRead ? this.budget.first : undefined));
+      const result = await this.pool.slot(signal, stop => attempt(stop, retryableRead ? this.budget.first : undefined));
       if (result) return result;
       if (remaining <= 0) throw new InterruptedRead(interruption(format, "timeout"));
       if (this.budget.high > this.budget.first) {
@@ -131,7 +135,7 @@ export class DocumentExtraction {
     }
   }
 
-  // Only an Office worker OOM returns undefined. Excerpts are attempt-local.
+  // Only a retryable worker OOM returns undefined. Excerpts are attempt-local.
   private async extract(
     format: WorkerFormat, input: ExtractorInput, stop: AbortSignal, until: number, limit?: number,
   ): Promise<ExtractResult | undefined> {
@@ -146,7 +150,7 @@ export class DocumentExtraction {
       job, stop, until, update => {
         excerpt = update.excerpt;
         this.hooks.onExcerpt?.();
-      }, [data.buffer], limit === undefined ? undefined : { maxOldGenerationSizeMb: limit, stackSizeMb: 8 },
+      }, [data.buffer], limit === undefined ? undefined : { maxOldGenerationSizeMb: limit, stackSizeMb: format === "pdf" ? PDF_STACK_MB : 8 },
     );
     stop.throwIfAborted();
     if (outcome.status === "completed") {
@@ -164,14 +168,14 @@ export class DocumentExtraction {
   }
 }
 
-async function loadOffice(stop: AbortSignal, load: Load, remaining: number) {
+async function loadForAttempt(stop: AbortSignal, load: Load, remaining: number, format: WorkerFormat) {
   const timeout = AbortSignal.timeout(Math.ceil(remaining));
   const signal = AbortSignal.any([stop, timeout]);
   try {
     return await interruptible(signal, () => load(signal));
   } catch (error) {
     stop.throwIfAborted();
-    if (timeout.aborted) throw new InterruptedRead("Document reading was interrupted.");
+    if (timeout.aborted) throw new InterruptedRead(format === "pdf" ? interruption(format, "timeout") : "Document reading was interrupted.");
     throw error;
   }
 }

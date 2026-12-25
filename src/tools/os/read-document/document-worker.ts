@@ -3,10 +3,11 @@ import { docxWarning, officeDiagnostic, slideWarning } from "./office-diagnostic
 import { OfficeZipError } from "../ooxml/office-zip-error.js";
 import type { DocumentJob, DocumentResult } from "./document-extraction.js";
 import { emlExtractor, mboxExtractor } from "./extractors/email-extractor.js";
+import { pdfDiagnostic, pdfExtractor } from "./extractors/pdf-extractor.js";
 import { htmlExtractor } from "./extractors/html-extractor.js";
 import { InvalidMessage, msgExtractor } from "./extractors/msg-extractor.js";
 
-const extractors = { html: htmlExtractor, eml: emlExtractor, mbox: mboxExtractor, msg: msgExtractor };
+const extractors = { pdf: pdfExtractor, html: htmlExtractor, eml: emlExtractor, mbox: mboxExtractor, msg: msgExtractor };
 
 // JSZip has no error codes. Never forward a free-form suffix (some include
 // archive contents), parser context, or the original error object.
@@ -65,7 +66,8 @@ async function execute({ format, data, ...options }: DocumentJob): Promise<Docum
     }
     let reason: string | undefined;
     if (error instanceof Error) {
-      if (format === "epub") reason = zipDiagnostic(error);
+      if (format === "pdf") reason = pdfDiagnostic(error);
+      else if (format === "epub") reason = zipDiagnostic(error);
       else if (!(format in extractors)) reason = officeDiagnostic(format, bytes, error, zipDiagnostic(error));
     }
     return { readerError: reason ?? "The document could not be read." };
