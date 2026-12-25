@@ -73,10 +73,35 @@ admits two reads and queues up to 32 requests before loading file contents.
 The web queue is independent. Stop and shutdown discard partial results.
 Reader errors discard excerpts and report a safe diagnostic. A 120-second
 timeout or an unexpected worker exit can return the first available excerpt
-with a warning specific to the cause. Office extraction uses an 8 MiB stack
-and up to 4 GiB of V8 old space per read (6 GiB for DOCX). Process RSS,
-external allocations and OS permissions are outside those limits. File resolution, reads and final output limits stay in
-the dispatcher. Injected test extractors run in the calling thread.
+with a warning specific to the cause. File resolution, reads and final output
+limits stay in the dispatcher. Injected test extractors run in the calling thread.
+
+### Office extraction memory
+
+Each runtime shares two document slots across turns. Office workers use an
+8 MiB stack. Effective RAM is the smaller of physical memory and any nonzero
+`process.constrainedMemory()` limit. The high old-space limit is the smallest
+of half that RAM, the main V8 heap limit and 4 GiB. First attempts use at most
+one eighth of effective RAM, 1 GiB and the high limit. Only one retry can run
+at a time, keeping combined Office old space within five eighths of effective
+RAM and 5 GiB. These limits exclude young generation, external allocations
+and other process memory. They do not bound RSS.
+
+Only `ERR_WORKER_OUT_OF_MEMORY` triggers a retry, and only if the high limit
+is larger. The failed worker terminates and releases its slot before the
+request waits for the high limit. A retry takes a regular slot, reopens the
+admitted path, checks file identity, size and SHA-256, and starts with no
+excerpt. Both attempts share 120 seconds of active time including file I/O.
+Queue time is excluded. Stop and shutdown cancel either attempt or wait.
+Exhausting the final allowance reports that the document needs too much memory.
+
+**Node and single executable applications (SEA)** can inherit V8 flags such
+as `--max-old-space-size` through the command line or `NODE_OPTIONS`. These
+can override **all** worker heap limits, including web, even with empty worker
+`env` and `execArgv`. Remove heap overrides before launching the agent or
+running memory tests. With `ATOMIC_AGENT_WEB_WORKER_TEST=1`, the tests check
+effective V8 heap sizes before stressing workers because reported
+`resourceLimits` alone can still show the requested values.
 
 `os.fs.read_document` reads Outlook `.msg` files up to 32 MiB (33,554,432 bytes). Larger files fail with `Outlook .msg input exceeds 33554432 bytes` before extraction. The `maxBytes` argument limits returned text and does not raise the input limit. A plain body can occupy up to 8 MiB within the compound file's shared work budget and is preferred when present. HTML conversion removes comments, styles, scripts and the head before applying its Markdown limits. It keeps only attributes used by the converter (up to 2 KiB each). Data URI links keep their labels and inline data URI images keep their alternative text. The Markdown budgets cover 768 Ki characters of decoded text and retained markup, 576 Ki characters of output and 30,000 nodes, excluding whitespace-only text. The renderer flattens only the affected structure beyond 128 rendered elements in depth or 32 nested quotations. It folds nested tables into their outer cells and reports nesting beyond 64 levels separately from tables wider than 64 columns, which are flattened locally. If the document exceeds a global budget or 2,048 levels of input nesting, the reader switches to plain text with a separate 384 Ki-character limit and warns if text was truncated. A compressed RTF-only body produces a warning.
 

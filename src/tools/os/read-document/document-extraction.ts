@@ -1,3 +1,6 @@
+import { hash } from "node:crypto";
+import { totalmem } from "node:os";
+import { getHeapStatistics } from "node:v8";
 import { isMarkedAsUntransferable } from "node:worker_threads";
 import { ExtractionPool, workerEntry } from "../extraction-pool.js";
 import type { DocumentFormat, ExtractorInput, ExtractResult } from "./extractors/extractor-types.js";
@@ -48,58 +51,127 @@ function owned(bytes: Buffer): Uint8Array<ArrayBuffer> {
     ? new Uint8Array(buffer) : new Uint8Array(bytes);
 }
 
-// XML trees and workbook models can occupy much more than the ZIP size.
-// Match a desktop Node heap, with extra room for Mammoth's intermediate
-// trees (1.3M paragraphs). Only the high-water mark is bounded, not reserved.
-function officeLimits(format: WorkerFormat) {
-  if (!office.some(value => value === format)) return undefined;
-  return { maxOldGenerationSizeMb: format === "docx" ? 6144 : 4096, stackSizeMb: 8 };
+export function isOfficeFormat(format: DocumentFormat): boolean {
+  return office.some(value => value === format);
+}
+
+// Budget old space across both slots. One retry and one first attempt
+// together can use at most 5/8 of effective RAM, even on a small host.
+export function officeBudget(
+  heap = getHeapStatistics().heap_size_limit, ram = totalmem(), container = process.constrainedMemory(),
+) {
+  const mb = Math.min(ram, container || ram) / 2 ** 20;
+  const high = Math.floor(Math.min(heap / 2 ** 20, mb / 2, 4096));
+  return { first: Math.floor(Math.min(high, mb / 8, 1024)), high };
 }
 
 const DEADLINE_MS = 120_000;
+type Load = (signal: AbortSignal) => Promise<ExtractorInput>;
 interface Hooks {
   entry?: () => string | undefined;
   onExcerpt?: () => void;
+  budget?: ReturnType<typeof officeBudget>;
+  onRetry?: () => void;
 }
 
 export class DocumentExtraction {
-  private readonly pool = new ExtractionPool(2, {
-    // Pending requests hold metadata only. Leave room for several Fusion
-    // turns without retaining an unlimited number of callers.
-    limit: 32, full: () => new InterruptedRead("Document reader busy. Please retry after another read finishes."),
-  });
-  constructor(private readonly hooks: Hooks = {}) {}
+  private readonly pool = new ExtractionPool(2);
+  private readonly retries = new ExtractionPool(1);
+  private readonly budget;
+  private admitted = 0;
 
-  shutdown() { this.pool.shutdown(); }
+  constructor(private readonly hooks: Hooks = {}) {
+    this.budget = hooks.budget ?? officeBudget();
+  }
 
-  read(format: WorkerFormat, signal: AbortSignal, load: (signal: AbortSignal) => Promise<ExtractorInput>) {
-    return this.pool.slot(signal, async stop => {
-      const input = await interruptible(stop, () => load(stop));
-      const { maxBytes, pagesFrom, pagesTo, maxPages, pageSeparators, includeTables, sheets } = input;
-      const data = owned(input.data);
-      const job: DocumentJob = { format, data, maxBytes, pagesFrom, pagesTo, maxPages, pageSeparators, includeTables,
-        sheets: format === "xlsx" || format === "ods" ? sheets : undefined };
-      let excerpt: string | undefined;
-      const outcome = await this.pool.run<DocumentResult>(
-        () => this.hooks.entry?.() ?? workerEntry(import.meta.url, "./document-worker",
-          typeof __DOCUMENT_WORKER_SOURCE__ === "undefined" ? undefined : __DOCUMENT_WORKER_SOURCE__),
-        job, stop, performance.now() + DEADLINE_MS, update => {
-          excerpt = update.excerpt;
-          this.hooks.onExcerpt?.();
-        }, [data.buffer], officeLimits(format),
-      );
-      stop.throwIfAborted();
-      if (outcome.status === "completed") {
-        const { result } = outcome;
-        if ("invalidMsg" in result) {
-          throw new Error(`os.fs.read_document: ${input.sourcePath} is not a readable Outlook .msg file (${result.invalidMsg})`);
+  shutdown() {
+    this.retries.shutdown();
+    this.pool.shutdown();
+  }
+
+  async read(format: WorkerFormat, signal: AbortSignal, load: Load): Promise<ExtractResult> {
+    signal.throwIfAborted();
+    // Count each request once across both queues, including the handoff.
+    if (this.admitted >= 2 + 32) throw new InterruptedRead("Document reader busy. Please retry after another read finishes.");
+    this.admitted++;
+    try {
+      const officeRead = isOfficeFormat(format);
+      let remaining = DEADLINE_MS;
+      let digest: string | undefined;
+      const attempt = async (stop: AbortSignal, limit?: number) => {
+        const start = performance.now();
+        const input = officeRead
+          ? await loadOffice(stop, load, remaining)
+          : await interruptible(stop, () => load(stop));
+        if (officeRead) {
+          const current = hash("sha256", input.data);
+          if (digest !== undefined && current !== digest) throw new InterruptedRead("Document changed during reading. Please retry.");
+          digest = current;
         }
-        if ("readerError" in result) throw new Error(result.readerError);
+        const until = (officeRead ? start : performance.now()) + remaining;
+        const result = await this.extract(format, input, stop, until, limit);
+        remaining = until - performance.now();
         return result;
+      };
+
+      const result = await this.pool.slot(signal, stop => attempt(stop, officeRead ? this.budget.first : undefined));
+      if (result) return result;
+      if (remaining <= 0) throw new InterruptedRead(interruption(format, "timeout"));
+      if (this.budget.high > this.budget.first) {
+        this.hooks.onRetry?.();
+        // Wait for exclusive access BEFORE taking a regular slot. Only
+        // the digest and request metadata survive the failed attempt.
+        const retry = await this.retries.slot(signal, exclusive =>
+          this.pool.slot(exclusive, stop => attempt(stop, this.budget.high)));
+        if (retry) return retry;
       }
-      const warning = interruption(format, outcome.status);
-      if (!excerpt) throw new InterruptedRead(warning);
-      return { format, text: excerpt, truncated: true, warnings: [warning] };
-    });
+      throw new InterruptedRead("This document requires too much memory. Try a smaller document.");
+    } finally {
+      this.admitted--;
+    }
+  }
+
+  // Only an Office worker OOM returns undefined. Excerpts are attempt-local.
+  private async extract(
+    format: WorkerFormat, input: ExtractorInput, stop: AbortSignal, until: number, limit?: number,
+  ): Promise<ExtractResult | undefined> {
+    const { maxBytes, pagesFrom, pagesTo, maxPages, pageSeparators, includeTables, sheets } = input;
+    const data = owned(input.data);
+    const job: DocumentJob = { format, data, maxBytes, pagesFrom, pagesTo, maxPages, pageSeparators, includeTables,
+      sheets: format === "xlsx" || format === "ods" ? sheets : undefined };
+    let excerpt: string | undefined;
+    const outcome = await this.pool.run<DocumentResult>(
+      () => this.hooks.entry?.() ?? workerEntry(import.meta.url, "./document-worker",
+        typeof __DOCUMENT_WORKER_SOURCE__ === "undefined" ? undefined : __DOCUMENT_WORKER_SOURCE__),
+      job, stop, until, update => {
+        excerpt = update.excerpt;
+        this.hooks.onExcerpt?.();
+      }, [data.buffer], limit === undefined ? undefined : { maxOldGenerationSizeMb: limit, stackSizeMb: 8 },
+    );
+    stop.throwIfAborted();
+    if (outcome.status === "completed") {
+      const { result } = outcome;
+      if ("invalidMsg" in result) {
+        throw new Error(`os.fs.read_document: ${input.sourcePath} is not a readable Outlook .msg file (${result.invalidMsg})`);
+      }
+      if ("readerError" in result) throw new Error(result.readerError);
+      return result;
+    }
+    if (outcome.status === "oom" && limit !== undefined) return undefined;
+    const warning = interruption(format, outcome.status === "timeout" ? "timeout" : "failed");
+    if (!excerpt) throw new InterruptedRead(warning);
+    return { format, text: excerpt, truncated: true, warnings: [warning] };
+  }
+}
+
+async function loadOffice(stop: AbortSignal, load: Load, remaining: number) {
+  const timeout = AbortSignal.timeout(Math.ceil(remaining));
+  const signal = AbortSignal.any([stop, timeout]);
+  try {
+    return await interruptible(signal, () => load(signal));
+  } catch (error) {
+    stop.throwIfAborted();
+    if (timeout.aborted) throw new InterruptedRead("Document reading was interrupted.");
+    throw error;
   }
 }
