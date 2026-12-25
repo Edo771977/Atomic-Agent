@@ -177,8 +177,10 @@ fosse già terminato.
   in coda prima del caricamento per DOC, DOCX e XLSX.
 - **Eseguite** 20 serie di letture DOC su sottocartella con spazi,
   percorso 8.3, junction e V: temporanea. **Non eseguito** il symlink
-  nativo, negato da Windows con privilegio 1314. La junction copre
-  solo il proprio caso.
+  nativo, negato da Windows con privilegio 1314. **Eseguite** inoltre 20 letture DOC su
+  symlink di file reali in una sottocartella con spazi in un contenitore
+  Linux locale senza rete, Node 26.15.1, bundle con worker incorporato.
+  Questa prova non stabilisce il comportamento dei symlink Windows.
 
 **Eseguite** misure di lettura in ConPTY su file reali piccoli con
 provider **simulato**. Intervallo tra richiesta del tool e successiva
@@ -283,8 +285,7 @@ Nessun nuovo commit dopo `50b410e4e6`. Nessun import o candidato avviato.
 
 ## Lacune e PR
 
-**Non eseguite** prove locali su altri sistemi operativi, su Windows
-ARM64, con un fornitore reale o con l'intera suite del repository.
+**Non eseguite** prove locali su macOS o Windows ARM64, con un fornitore reale o con l'intera suite del repository.
 Le prove Office coprono i campioni indicati e i casi di protezione
 descritti. Le stringhe libere di libreria non sono un contratto di
 equivalenza. Nessun ramo di prova da eliminare. Banco locale separato,
@@ -293,19 +294,20 @@ main aggiornato. Nessuna unione effettuata.
 
 **Eseguite** le verifiche di lint, imports:check, typecheck:tests e
 docs:check prima delle rispettive PR. Nessun errore di tipo nuovo.
-Su A anche build e controllo TypeScript degli script. Verifiche con
-`git merge-tree --write-tree` di A e D con main e fra i due rami.
+Su A anche build e controllo TypeScript degli script. `git merge-tree --write-tree`
+ha dato esito pulito per A e D con main e fra i due rami.
 
-**Eseguita** la lettura di GitHub Actions alle 13:21 CET. Il rapporto
-precede il proprio push. L'ordine indica la sequenza suggerita dopo
+**Eseguita** la lettura di GitHub Actions alle 13:25 CET. I dati si
+riferiscono alle teste indicate. Il push di questo aggiornamento della
+#697 riavvia le sue verifiche. L'ordine indica la sequenza suggerita dopo
 revisione, senza dipendenze di codice.
 
 | Ordine e livello | PR | Testa | Verdi | In corso | In coda | Saltati | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 · sicurezza, bozza | [#696](https://github.com/Edo771977/Atomic-Agent/pull/696) | 35c3b14c48 | 10 | 13 | 0 | 1 | 0 |
-| 2 · doc/test | Rapporto | prima del push | — | — | — | — | — |
+| 1 · sicurezza, bozza | [#696](https://github.com/Edo771977/Atomic-Agent/pull/696) | 35c3b14c48 | 12 | 11 | 0 | 1 | 0 |
+| 2 · doc/test | [#697](https://github.com/Edo771977/Atomic-Agent/pull/697) | 8a1ee477d2 | 3 | 15 | 0 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | 56ab053911 | 14 | 0 | 0 | 0 | 1 |
 
-GitHub ha saltato promptfoo sulla #696. Il controllo Windows core
-reliability della #437 resta rosso sul ramo preesistente, lasciato
+GitHub ha saltato promptfoo sulla #696. Il [controllo Windows core
+reliability della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) resta rosso sul ramo preesistente, lasciato
 invariato.
