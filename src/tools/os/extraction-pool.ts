@@ -78,6 +78,7 @@ export class ExtractionPool {
     getEntry: () => URL | string, job: unknown, signal: AbortSignal, until: number,
     progress?: (message: Update, reply: (value: unknown) => void, cancel: () => void) => void,
     transferList: ArrayBuffer[] = [],
+    limits?: { maxOldGenerationSizeMb: number; stackSizeMb: number },
   ): Promise<Outcome<Result>> {
     signal.throwIfAborted();
     if (performance.now() >= until) return { status: "timeout" };
@@ -87,7 +88,7 @@ export class ExtractionPool {
       worker = new Worker(entry, {
         eval: typeof entry === "string", workerData: job, transferList, env: {}, execArgv: [],
         stdout: true, stderr: true,
-        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
+        resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4, ...limits },
       });
     } catch { return { status: "failed" }; }
     try {

@@ -402,7 +402,7 @@ function isKnownFormat(value: string): value is DocumentFormat {
 
 /**
  * Lazy-load the concrete extractor implementation so the dispatcher (and
- * its tests) do not pull in 3 MB of PDF/XLSX runtime until a real document
+ * its tests) do not pull in the PDF runtime until a real document
  * request arrives.
  */
 async function resolveExtractor(
@@ -411,22 +411,6 @@ async function resolveExtractor(
   switch (format) {
     case "pdf":
       return (await import("./extractors/pdf-extractor.js")).pdfExtractor;
-    case "docx":
-      return (await import("./extractors/docx-extractor.js")).docxExtractor;
-    case "doc":
-      return (await import("./extractors/doc-extractor.js")).docExtractor;
-    case "xlsx":
-      return (await import("./extractors/xlsx-extractor.js")).xlsxExtractor;
-    case "rtf":
-      return (await import("./extractors/rtf-extractor.js")).rtfExtractor;
-    case "odt":
-      return (await import("./extractors/odt-extractor.js")).odtExtractor;
-    case "pptx":
-      return (await import("./extractors/pptx-extractor.js")).pptxExtractor;
-    case "ods":
-      return (await import("./extractors/ods-extractor.js")).odsExtractor;
-    case "odp":
-      return (await import("./extractors/odp-extractor.js")).odpExtractor;
     case "plain":
       return (await import("./extractors/plain-text-extractor.js"))
         .plainTextExtractor;
