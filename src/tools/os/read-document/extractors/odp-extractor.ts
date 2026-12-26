@@ -37,6 +37,7 @@ export const odpExtractor: Extractor = async (input) => {
   const maxPages = input.maxPages ?? slideCount;
   const separators = input.pageSeparators !== false;
 
+  const cut: { textOmitted?: boolean } = {};
   const chunks: string[] = [];
   const extracted: number[] = [];
   for (let n = start; n <= end; n++) {
@@ -44,7 +45,7 @@ export const odpExtractor: Extractor = async (input) => {
     const page = pages[n - 1];
     if (!page) continue;
     const lines: string[] = [];
-    collectSlideText(nodeChildren(page, "draw:page"), lines);
+    collectSlideText(nodeChildren(page, "draw:page"), lines, cut);
     const text = lines.join("\n").trim();
     if (separators) chunks.push(`--- slide ${n} ---\n${text}`);
     else if (text.length > 0) chunks.push(text);
@@ -61,6 +62,7 @@ export const odpExtractor: Extractor = async (input) => {
     text: joinExtracted(chunks.map((c) => `${c}\n\n`)),
     slideCount,
     pagesExtracted: extracted,
+    ...cut,
     warnings,
   };
 };
@@ -77,13 +79,13 @@ function collectPages(nodes: XmlNode[], out: XmlNode[]): void {
   }
 }
 
-function collectSlideText(nodes: XmlNode[], out: string[]): void {
+function collectSlideText(nodes: XmlNode[], out: string[], cut: { textOmitted?: boolean }): void {
   for (const item of nodes) {
     const tag = nodeTag(item);
     if (!tag || tag === "#text") continue;
     if (tag === "presentation:notes" || tag === "office:annotation") continue;
     if (tag === "text:p" || tag === "text:h") {
-      const text = odfInlineText(nodeChildren(item, tag)).trim();
+      const text = odfInlineText(nodeChildren(item, tag), cut).trim();
       if (text.length > 0) out.push(text);
       continue;
     }
@@ -93,12 +95,12 @@ function collectSlideText(nodes: XmlNode[], out: string[]): void {
         const cellTag = nodeTag(cell);
         if (cellTag !== "table:table-cell") continue;
         const inner: string[] = [];
-        collectSlideText(nodeChildren(cell, cellTag), inner);
+        collectSlideText(nodeChildren(cell, cellTag), inner, cut);
         cells.push(inner.join(" "));
       }
       if (cells.some((c) => c.length > 0)) out.push(cells.join(" | "));
       continue;
     }
-    collectSlideText(nodeChildren(item, tag), out);
+    collectSlideText(nodeChildren(item, tag), out, cut);
   }
 }

@@ -12,9 +12,9 @@ export const htmlExtractor: Extractor = async (input) => {
   const warnings: string[] = [];
   const decoded = decodeBytes(input.data, sniffHtmlCharset(input.data));
   if (decoded.warning) warnings.push(decoded.warning);
-  const { text, title } = boundedHtmlToMarkdown(decoded.text, warnings);
+  const { text, title, truncated } = boundedHtmlToMarkdown(decoded.text, warnings);
   const startsWithTitle = title !== undefined && text.startsWith(`# ${title}`);
   const body = title && !startsWithTitle ? `# ${title}\n\n${text}` : text;
   if (body.length === 0) warnings.push("no visible text in the HTML body");
-  return { format: "html", text: body, warnings };
+  return { format: "html", text: body, warnings, ...(truncated && { textOmitted: true }) };
 };

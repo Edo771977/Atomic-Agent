@@ -145,21 +145,25 @@ export const ODF_MAX_INLINE_CHARS = 100_000;
  * Annotations (comments) and change-tracking bodies are skipped: they are
  * not part of the visible text. Output is bounded by the two caps above.
  */
-export function odfInlineText(nodes: XmlNode[]): string {
-  const budget = { left: ODF_MAX_INLINE_CHARS };
+export function odfInlineText(nodes: XmlNode[], cut?: { textOmitted?: boolean }): string {
+  const budget = { left: ODF_MAX_INLINE_CHARS, cut };
   return collectOdfInline(nodes, budget);
 }
 
-function collectOdfInline(nodes: XmlNode[], budget: { left: number }): string {
+function collectOdfInline(nodes: XmlNode[], budget: { left: number; cut?: { textOmitted?: boolean } }): string {
   const parts: string[] = [];
   const push = (text: string): void => {
+    if (budget.cut && text.length > budget.left) budget.cut.textOmitted = true;
     if (budget.left <= 0 || text.length === 0) return;
     const piece = text.length > budget.left ? text.slice(0, budget.left) : text;
     budget.left -= piece.length;
     parts.push(piece);
   };
   for (const item of nodes) {
-    if (budget.left <= 0) break;
+    if (budget.left <= 0) {
+      if (budget.cut) budget.cut.textOmitted = true;
+      break;
+    }
     const tag = nodeTag(item);
     if (!tag) continue;
     if (tag === "#text") {

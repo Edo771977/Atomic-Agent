@@ -87,7 +87,10 @@ export const msgExtractor: Extractor = async (input) => {
   const sharedTruncated = budget.exhausted || output.truncated;
   if (sharedTruncated) warnings.push("Outlook document text was truncated by the shared extraction budget.");
   const truncated = sharedTruncated || htmlBody.truncated;
-  return { format: "msg", text: text.trim(), warnings: [...new Set(warnings)], ...(truncated && { truncated: true }) };
+  return {
+    format: "msg", text: text.trim(), warnings: [...new Set(warnings)],
+    ...budget.limits(output), ...(truncated && { truncated: true }),
+  };
 };
 
 interface MessageReader {
@@ -168,6 +171,7 @@ function readStream(ctx: MessageCtx, name: string, maxBytes = MAX_PROPERTY_BYTES
   const entry = ctx.cfb.child(ctx.storage, name);
   if (!entry || entry.type !== "stream") return undefined;
   if (entry.size > maxBytes) {
+    ctx.budget.textOmitted = true;
     ctx.warnings.push(`skipped unreadable property ${name}: too large (max ${maxBytes} bytes)`);
     return undefined;
   }
@@ -270,6 +274,7 @@ function childStorages(ctx: MessageCtx, prefix: string, label: string): CfbEntry
     const entry = ctx.cfb.entry(index);
     if (entry.type !== "storage") continue;
     if (children.length === MAX_CHILD_STORAGES) {
+      ctx.budget.textOmitted = true;
       ctx.warnings.push(`${label} limited to ${MAX_CHILD_STORAGES} entries`);
       break;
     }
@@ -364,6 +369,7 @@ function readAttachments(
     const embedded = ctx.cfb.child(storage, substgName(PR_ATTACH_DATA, PT_OBJECT));
     if (method === ATTACH_EMBEDDED_MSG && embedded?.type === "storage") {
       if (depth + 1 > MAX_DEPTH) {
+        ctx.budget.textOmitted = true;
         ctx.warnings.push(`attached messages nested deeper than ${MAX_DEPTH} levels were cut`);
         continue;
       }

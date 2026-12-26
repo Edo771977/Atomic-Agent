@@ -81,7 +81,9 @@ export function buildOsFsReadDocumentTool(
         args = await interruptible(signal, () => parseArgs(rawArgs, ctx.workingDir));
         const { format, absolute, maxBytes, pagesFrom, pagesTo, maxPages, sheets, pageSeparators, includeTables } = args;
         const msg = format === "msg" || extname(absolute).toLowerCase() === ".msg";
-        key = digest([ctx.sessionId, ctx.sessionBirthId, absolute]);
+        // Retain independent evidence for each selection within the same 16-entry budget.
+        key = digest([ctx.sessionId, ctx.sessionBirthId, absolute, format, maxBytes, pagesFrom, pagesTo,
+          maxPages ?? DEFAULT_MAX_PAGES, sheets, pageSeparators, includeTables]);
         previous = positions.version(key);
         const load = async (stop: AbortSignal): Promise<ExtractorInput> => {
           const data = await readCheckedFile(absolute, stop, args.info,
@@ -89,8 +91,7 @@ export function buildOsFsReadDocumentTool(
           const input = { data, sourcePath: absolute, maxBytes, pagesFrom, pagesTo,
             maxPages: maxPages ?? DEFAULT_MAX_PAGES, sheets, pageSeparators, includeTables };
           const { dev, ino, birthtimeMs } = args.info;
-          version = digest([key, dev, ino, birthtimeMs, hash("sha256", data), format,
-            maxBytes, pagesFrom, pagesTo, input.maxPages, sheets, pageSeparators, includeTables, rules]);
+          version = digest([key, dev, ino, birthtimeMs, hash("sha256", data), rules]);
           if (offset > 0 && previous && previous !== version) {
             throw new InterruptedRead("Document, options or masking changed. Restart from the beginning without offset.");
           }
@@ -125,13 +126,18 @@ export function buildOsFsReadDocumentTool(
       if (rules !== maskVersion()) throw new Error("Masking changed. Restart without offset.");
       if (!cached) {
         const { text, bytesTruncated } = capText(result.text, args.maxBytes, mask);
+        // The dispatcher knows the exact size before masking. Container readers
+        // may instead have stopped inside their own output budget.
+        const retryMaxBytes = bytesTruncated ? Buffer.byteLength(result.text)
+          : result.byteLimited ? Math.max(DEFAULT_DOCUMENT_MAX_BYTES, args.maxBytes * 2) : undefined;
         result = { ...result, text: mask(text), warnings: result.warnings.map(mask),
-          truncated: bytesTruncated || result.truncated === true };
+          ...(retryMaxBytes && { retryMaxBytes }), truncated: bytesTruncated || result.truncated === true };
       }
       positions.remember(key, version, result);
       const { start, points } = locate(result.text, offset);
       const notice = offset > 0 && !previous ? "[Continuity unverified. Check the source.]\n" : "";
-      if (offset > 0 && start === result.text.length) {
+      const truncated = result.truncated === true || (local && result.textOmitted === true);
+      if (offset > 0 && start === result.text.length && !(local && truncated)) {
         return compressToolResult({ tool: "os.fs.read_document", status: "ok",
           output: notice + "End of extracted text (" + points + " Unicode code points)." });
       }
@@ -146,7 +152,8 @@ export function buildOsFsReadDocumentTool(
         ...(mask(args.path) !== args.path || args.sheets?.some(s => typeof s === "string" && mask(s) !== s)
           ? { privateArgs: true } : {}),
         format: result.format,
-        truncated: result.truncated === true,
+        truncated,
+        ...(local && result.retryMaxBytes && { retryMaxBytes: result.retryMaxBytes }),
         warnings: result.warnings,
       };
       if (result.pageCount !== undefined) details.pageCount = result.pageCount;

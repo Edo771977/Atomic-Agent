@@ -61,6 +61,12 @@ export interface ExtractResult {
   text: string;
   /** The extractor returned a prefix because it reached an input or output budget. */
   truncated?: boolean;
+  /** Text omitted by a fixed reader limit, reported only on the local wire. */
+  textOmitted?: boolean;
+  /** A container's output budget, distinct from fixed extraction limits. */
+  byteLimited?: boolean;
+  /** Larger output limit suggested by the dispatcher, retained with cached text. */
+  retryMaxBytes?: number;
   /** Total pages/slides/sheets in the source, regardless of extraction range. */
   pageCount?: number;
   sheetCount?: number;

@@ -1,5 +1,6 @@
-import { capDocumentSummary } from "./document-summary.js";
+import { documentPart } from "./document-summary.js";
 import {
+  TOOL_RESULT_RENDER_CAP_CHARS,
   capReadSummary,
   readStartLineOf,
 } from "../session/conversation-turn.js";
@@ -36,7 +37,7 @@ export function capBatchSummaries(
   );
   return results.map((r, i) => {
     if (r.tool === "os.fs.read_document" && r.details?.format) {
-      return capDocumentSummary(r.summary, r.details, calls[i]?.args ?? {}, share, r.truncated);
+      return documentPart(r.summary, r.details, calls[i]?.args ?? {}, Math.min(share, TOOL_RESULT_RENDER_CAP_CHARS));
     }
     if (r.summary.length <= share) return r.summary;
     if (r.tool === "os.fs.read") {
