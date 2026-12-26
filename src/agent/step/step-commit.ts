@@ -21,11 +21,13 @@ import { resourceClassFor } from "../tool-resource-class.js";
 import { recordProgressNote, formatProgressNoteNotice, progressNoteText } from "../progress-note-reply.js";
 import { CancelledError } from "../../llm/index.js";
 import type { StepEvent } from "../step-events.js";
+import { fitCloudDocuments, type DocumentLink } from "../cloud-document.js";
 import { shortDocument } from "../document-summary.js";
 import { capBatchSummaries } from "../batch-summary-cap.js";
 import { assistantToolCallTurn, toolResultTurn, assistantReplyTurn } from "../../session/conversation-turn.js";
 import { polishReply, replyChannelForAnswer, type PolishReplyOptions } from "../reply-polish.js";
 export interface StepCommitArgs {
+  documentLink?: DocumentLink;
   ctx: StepContext;
   deps: StepDependencies;
   prompt: BuiltPrompt;
@@ -246,6 +248,10 @@ export function commitStepBatch(args: StepCommitArgs): StepOutcome {
           ? notice
           : `${trimmedBatchNotice}\n\n${notice}`;
     }
+  }
+
+  if (modelMode === "cloud" && args.documentLink && stepResults.some(result => result.tool === "os.fs.read_document")) {
+    nextSession = fitCloudDocuments(nextSession, workSession.turns.length, stepResults, args.documentLink);
   }
 
   void stepDurationMs; // captured for future cross-call observability hooks

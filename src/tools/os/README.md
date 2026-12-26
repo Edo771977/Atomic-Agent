@@ -59,7 +59,12 @@ Each read checks the file again. A live session or Fusion worker remembers
 up to 16 source and option digests and one masked extraction (at most
 2,097,152 UTF-16 units and 64 KiB of metadata). Changes require restarting
 without offset. A restored session warns that continuity is unverified.
-Extraction limits still apply. Cloud receives the full obtained text.
+Extraction limits still apply. Cloud keeps the complete selection if it
+fits or the link has no known window. Otherwise the [commit step](../../agent/cloud-document.ts)
+shares 80% of the remaining input space among this batch's documents,
+after accounting for the response, safety margin and other messages.
+A smaller fallback may omit complete document pairs from its own view with
+an explicit warning. The saved transcript retains the original bytes.
 
 ### EPUB and MIME document reads
 
