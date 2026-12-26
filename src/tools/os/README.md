@@ -56,9 +56,15 @@ fits text and continuation inside 8,000 UTF-16 units and the batch share.
 A complete short local read keeps its usual whitespace compression.
 
 Each read checks the file again. A live session or Fusion worker remembers
-up to 16 source and option digests and one masked extraction (at most
-2,097,152 UTF-16 units and 64 KiB of metadata). Changes require restarting
-without offset. A restored session warns that continuity is unverified.
+up to 16 selections across all files and one masked extraction (at most
+2,097,152 UTF-16 units and 64 KiB of metadata). Sheets and page ranges can
+be interleaved. Changed content, file identity or masking requires restarting
+that selection without offset. New, evicted and restored selections warn
+that continuity is unverified when resumed.
+
+The last local part reports missing source text, including for offsets past
+the extracted end. A byte-limited result can suggest restarting with a larger
+`maxBytes`. Formatting-only warnings do not indicate missing text.
 Extraction limits still apply. Cloud receives the full obtained text.
 
 ### EPUB and MIME document reads
