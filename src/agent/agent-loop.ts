@@ -649,11 +649,24 @@ export class AgentLoop {
         // not only at send time. All-local preparation retains its existing path.
         const contextSlice = contextProviderId && (initialMode?.mode === "cloud" || modelMode?.mode === "cloud")
           ? this.deps.resolveLlmSlice?.(contextProviderId) ?? pinnedSlice : pinnedSlice;
+        const control = loopFinal === null ? this.deps.compaction : undefined;
+        const maintenanceOptions = {
+          signal: requestDeadline.signal,
+          ...(options.providerId ? { providerId: options.providerId } : {}),
+          ...(options.ephemeral ? { ephemeral: true } : {}),
+          onSpend: (usd: number) => recordCompactionSpend(turn, usd),
+        };
         const stepDeps: StepDependencies = {
             knownSecrets: this.deps.knownSecrets,
             prepareWorkspace: this.deps.prepareWorkspace,
             registry: this.deps.registry,
             compactPromptLatch: this.compactPromptLatch,
+            ...(control ? {
+              compactForDocument: (input: BuildPromptInput) => {
+                const attempt = control.beforeStep(compactionPlanInput(input), { ...maintenanceOptions, pendingDocument: true });
+                return attempt ?? (control.automaticEnabled?.() === false ? "disabled" as const : undefined);
+              },
+            } : {}),
             personaLatch: this.personaLatch,
             ...(this.deps.projectStore ? { projectStore: this.deps.projectStore } : {}),
             ...(!options.ephemeral && this.deps.writeMilestoneReport ? { writeMilestoneReport: this.deps.writeMilestoneReport } : {}),
@@ -841,14 +854,9 @@ export class AgentLoop {
             tracker: loopTracker,
           };
         refreshStepWorkspace(stepContext, stepDeps);
-        if (this.deps.compaction && loopFinal === null) {
+        if (control) {
           compactionInput = prepareStepPrompt(stepContext, stepDeps).promptInput;
-          let maintenance = this.deps.compaction.beforeStep(compactionPlanInput(compactionInput), {
-            signal: requestDeadline.signal,
-            ...(options.providerId ? { providerId: options.providerId } : {}),
-            ...(options.ephemeral ? { ephemeral: true } : {}),
-            onSpend: (usd) => recordCompactionSpend(turn, usd),
-          });
+          let maintenance = control.beforeStep(compactionPlanInput(compactionInput), maintenanceOptions);
           while (maintenance) {
             state = await maintenance;
             // Messages arriving during summarization join this inference, not the next one.
@@ -864,12 +872,7 @@ export class AgentLoop {
             stepContext.session = state;
             if (!late.length) break;
             compactionInput = prepareStepPrompt(stepContext, stepDeps).promptInput;
-            maintenance = this.deps.compaction.beforeStep(compactionPlanInput(compactionInput), {
-              signal: requestDeadline.signal,
-              ...(options.providerId ? { providerId: options.providerId } : {}),
-              ...(options.ephemeral ? { ephemeral: true } : {}),
-              onSpend: (usd) => recordCompactionSpend(turn, usd),
-            });
+            maintenance = control.beforeStep(compactionPlanInput(compactionInput), maintenanceOptions);
           }
           // A compaction summarized away the reads it covered (#827).
           forgetReadsBefore(state.compaction?.coveredThrough ?? 0);

@@ -148,7 +148,7 @@ it.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")(
           const link = params.prepareForLink?.({ modelMode: mode, contextWindow: window, transport: "native_tools" });
           const body = buildOpenAiChatBody({ ...params, ...link, modelMode: mode }, "model", false);
           const messages = body.messages as { role: string; content: string }[];
-          if (!first) {
+          if (!first && pending.length) {
             const results = messages.filter(m => m.role === "tool").slice(-pending.length);
             expect(results).toHaveLength(pending.length);
             pending = pending.flatMap(({ sheet }, i) => {
@@ -184,6 +184,11 @@ it.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")(
         expect(sheet.parts).toBeGreaterThan(1);
         expect(sheet.joined === sheet.expected).toBe(true);
       }
+      store.save(result.session);
+      const next = await loop.runTurn(store.load("sheets")!,
+        { userMessage: "Answer OK.", maxSteps: 30, signal: new AbortController().signal, modelModePolicy });
+      expect(next.reason).toBe("reply");
+      expect(failures).toEqual([]);
     } finally {
       store.close();
       await rm(workingDir, { recursive: true, force: true });

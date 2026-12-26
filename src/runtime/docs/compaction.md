@@ -95,6 +95,17 @@ no mechanical packer fallback: an oversized cloud request fails without hidden
 clipping if no useful checkpoint can be made. The journal candidate is committed
 before inference, including when there is no compaction to perform.
 
+An oversized cloud document batch can also signal pressure at the end of
+dispatch, before its results enter the journal. The [document budget](../../agent/cloud-document.ts)
+uses the stricter of the flat and serialized request estimates. When a
+useful part cannot fit, the normal automatic control can checkpoint the
+already sent history through its final safe boundary. The completed batch
+provides the fresh tail. Its results, including the next offsets, stay out
+of that summary and together through the next pre-inference check. This
+path respects the automatic switch, failure and timeout holds, cancellation,
+summary checks and persistence. It reprices once without replaying tools
+or consuming the separate provider refusal retry.
+
 Checkpoint and corresponding transcript are saved before the next inference,
 without ending the turn or clearing its owner. A deferred first session receives
 an owner when its first checkpoint creates the row. Fusion workers retain their

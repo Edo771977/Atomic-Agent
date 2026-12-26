@@ -99,6 +99,10 @@ export const EXACT_COUNT_TRIGGER_BAND = { low: 0.8, high: 1.25 } as const;
 export interface CompactionDecisionModel {
   prefixReuse?: PrefixReuse;
   measuredActiveTokens?: number;
+  /** New results waiting to be shown must survive the cut as a single batch. */
+  cloudCutLimit?: number;
+  /** The completed batch is still outside this input and supplies the fresh tail. */
+  pendingDocument?: boolean;
 }
 
 /**
@@ -128,27 +132,28 @@ export function planCompaction(state: SessionState, prompt: BuiltPrompt, config:
 
 export function decideCompaction(state: SessionState, prompt: BuiltPrompt, config: CompactionConfig, requested?: "manual" | "overflow", model: CompactionDecisionModel = {}): CompactionDecision {
   const reduced = model.prefixReuse === "none" && NO_PREFIX_REUSE_TARGET_RATIO < config.targetRatio;
-  const measured = model.measuredActiveTokens;
-  const decision = decideAtRatio(state, prompt, config, requested, reduced ? NO_PREFIX_REUSE_TARGET_RATIO : config.targetRatio, measured);
+  const decision = decideAtRatio(state, prompt, config, requested, reduced ? NO_PREFIX_REUSE_TARGET_RATIO : config.targetRatio, model);
   // The smaller tail is a preference, not a requirement. On a small window
   // (a 16k model leaves about 3k of history) 35% of the allowance minus the
   // summary reserve is about 500 tokens, less than one tool step, so no cut
   // fitted, nothing was compacted and trimming dropped turns instead. The
   // configured target is still tried before giving up.
   if (reduced && decision.plan === null && decision.skip !== undefined && decision.skip !== "already_compact") {
-    const wider = decideAtRatio(state, prompt, config, requested, config.targetRatio, measured);
+    const wider = decideAtRatio(state, prompt, config, requested, config.targetRatio, model);
     if (wider.plan) return wider;
   }
   return decision;
 }
 
-function decideAtRatio(state: SessionState, prompt: BuiltPrompt, config: CompactionConfig, requested: "manual" | "overflow" | undefined, targetRatio: number, measured?: number): CompactionDecision {
+function decideAtRatio(state: SessionState, prompt: BuiltPrompt, config: CompactionConfig, requested: "manual" | "overflow" | undefined, targetRatio: number, model: CompactionDecisionModel): CompactionDecision {
   const budget = prompt.compactionBudget;
   if (!budget || state.turns.length < 2) return { plan: null };
   const reason = requested ?? (budget.activePairs > prompt.conversationPairsCap ? "pairs" : "threshold");
   // The exact size, when measured, decides whether the threshold is reached.
+  const measured = model.measuredActiveTokens;
+  const pending = prompt.cloudContext && model.pendingDocument;
   const triggerTokens = measured !== undefined && Number.isFinite(measured) && measured >= 0 ? measured : budget.activeTokens;
-  if (!requested && (!config.auto || (reason !== "pairs" && triggerTokens < budget.cap * config.triggerRatio))) return { plan: null };
+  if (!requested && (!config.auto || (!pending && reason !== "pairs" && triggerTokens < budget.cap * config.triggerRatio))) return { plan: null };
   const projection = projectSessionConversation(state);
   const targetTokens = Math.floor(targetRatio * (requested === "manual" ? Math.min(budget.cap, budget.activeTokens) : budget.cap));
   const summaryMaxTokens = Math.min(config.summaryMaxTokens, summaryReserve(budget.cap, targetTokens));
@@ -165,8 +170,11 @@ function decideAtRatio(state: SessionState, prompt: BuiltPrompt, config: Compact
   // Finished-turn cuts first, so a request stays with its answer; then cuts inside a turn.
   const cuts = preferredCompactionCuts(state.turns);
   if (prompt.cloudContext) {
+    // While a document waits, keep the new batch as the tail. A shorter
+    // cut based on plain text could leave most of the escaped body in place.
+    const limit = model.cloudCutLimit ?? state.turns.length - 1;
     for (const through of cuts) {
-      if (through <= projection.offset || through >= state.turns.length) continue;
+      if (through <= projection.offset || (pending ? through !== state.turns.length : through > limit)) continue;
       const entries = cloudContextEntries(prompt.cloudContext, through);
       const tokens = estimateTokens(entries.map((entry) => renderCloudTurn(entry.turn)).join("\n")) + entries.length * 12;
       const pins = estimateTokens(renderCompactionContext("", compactionPins(state, through)));

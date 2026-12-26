@@ -70,6 +70,15 @@ Extraction limits still apply. Cloud keeps the complete selection if it
 fits or the link has no known window. Otherwise the [commit step](../../agent/cloud-document.ts)
 shares 80% of the remaining input space among this batch's documents,
 after accounting for the response, safety margin and other messages.
+It checks both the flat prompt and the serialized native request, including
+JSON escapes. In the agent loop, a partial batch needs at least a quarter
+of the history allowance (and at least 1,024 estimated tokens). After an
+80% part the next quota would be about 16%, then 3.2%. The quarter floor
+stops that sequence before the second part. Complete results always take
+precedence, including a short final remainder. When space runs low, the
+[compaction service](../../runtime/docs/compaction.md) gets one opportunity
+to free history before the batch is priced again. If automatic compaction
+is off or space is still insufficient, the result explains how to proceed.
 A smaller fallback may omit complete document pairs from its own view with
 an explicit warning. The saved transcript retains the original bytes.
 

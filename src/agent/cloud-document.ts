@@ -5,7 +5,7 @@ import type { BuildPromptInput, BuiltPrompt } from "../prompt/build-prompt-types
 import { estimateTokens } from "../prompt/token-budget.js";
 import type { SessionState } from "../session/session-state.js";
 import { documentPart } from "./document-summary.js";
-import type { LlmStreamParams } from "./step/step-contract.js";
+import type { LlmStreamParams, StepDependencies } from "./step/step-contract.js";
 
 export interface DocumentLink extends Pick<LlmStreamParams, "tools" | "toolWireNames"> {
   input: BuildPromptInput;
@@ -85,9 +85,11 @@ function prefixCap(text: string, tokens: number) {
 
 /** Only price this batch, before any of its turns enter the append-only journal. */
 export function fitCloudDocuments(
-  state: SessionState, first: number, results: readonly CompressedToolResult[], link: DocumentLink,
-): SessionState {
+  state: SessionState, previous: SessionState, results: readonly CompressedToolResult[], link: DocumentLink,
+  compact?: StepDependencies["compactForDocument"],
+): SessionState | Promise<SessionState> {
   if (link.input.modelMode?.mode !== "cloud") return state;
+  const first = previous.turns.length;
   const documents = results.flatMap((result, i) => {
     const index = first + 2 * i + 1;
     const call = state.turns[index - 1];
@@ -101,9 +103,7 @@ export function fitCloudDocuments(
     const input = { ...link.input, session };
     return room(linkedProjection(buildPrompt(input), { ...link, input }), link);
   };
-  if (remaining(state) >= 0) return state;
-
-  function project(parts: string[]) {
+  function project(state: SessionState, parts: string[]) {
     const turns = state.turns.slice();
     let latestResult = state.latestResult;
     documents.forEach(({ index, turn, latest }, i) => {
@@ -115,17 +115,47 @@ export function fitCloudDocuments(
     return { ...state, turns, latestResult };
   }
 
-  const free = remaining(project(documents.map(() => "")));
-  const lengths = documents.map(({ turn }) => cost(turn.summary));
-  // Leave space for the next action. Recheck the entire message,
-  // including hints and any JSON escapes they introduced.
-  for (let total = Math.floor(free * 0.8); total > 0; total = Math.floor(total / 2)) {
-    const quotas = shares(lengths, total);
-    const candidate = project(documents.map(({ turn, args, details }, i) => {
-      if (lengths[i]! <= quotas[i]!) return turn.summary;
-      return documentPart(turn.summary, details, args, prefixCap(turn.summary, quotas[i]!), true);
-    }));
-    if (remaining(candidate) >= 0) return candidate;
+  function fit(session: SessionState) {
+    if (remaining(session) >= 0) return session;
+    const empty = project(session, documents.map(() => ""));
+    const input = { ...link.input, session: empty };
+    const prompt = linkedProjection(buildPrompt(input), { ...link, input });
+    const free = room(prompt, link);
+    // At 80% per batch the next allowance is at most 16% of a fresh
+    // history budget. A quarter rejects that geometric tail, while leaving
+    // room for other tools. Standalone steps have no maintenance control.
+    const minimum = Math.max(1024, compact ? Math.ceil(prompt.conversationCapEffective / 4) : 0);
+    const total = Math.floor(free * 0.8);
+    if (total < minimum) return;
+    const lengths = documents.map(({ turn }) => cost(turn.summary));
+    // Reprice the actual continuation hints and JSON escapes as well.
+    for (let allowance = total; allowance >= minimum; allowance = Math.floor(allowance / 2)) {
+      const quotas = shares(lengths, allowance);
+      const candidate = project(session, documents.map(({ turn, args, details }, i) => {
+        if (lengths[i]! <= quotas[i]!) return turn.summary;
+        return documentPart(turn.summary, details, args, prefixCap(turn.summary, quotas[i]!), true);
+      }));
+      if (remaining(candidate) >= 0) return candidate;
+    }
   }
-  return project(documents.map(() => "Document cannot fit. Ask the user to compact history or choose a larger window and retry."));
+
+  const fitted = fit(state);
+  if (fitted) return fitted;
+  const warn = (disabled = false) => project(state, documents.map(() => disabled
+    ? "Document cannot fit. Automatic compaction is disabled. Ask the user to run /compact or choose a larger window."
+    : "Document cannot fit. Not enough free context for a useful part. Ask the user to compact history or choose a larger window."));
+  const attempt = compact?.({ ...link.input, session: previous });
+  if (!attempt || attempt === "disabled") return warn(attempt === "disabled");
+  return attempt.then(saved => {
+    if (saved.compaction === previous.compaction) return warn();
+    // Keep state effects from this batch, but carry the durable checkpoint
+    // and its original journal. No result or tool invocation is replayed.
+    const next = { ...state, compaction: saved.compaction, cloudContext: saved.cloudContext,
+      contextUsage: saved.contextUsage };
+    delete next.rollingSummary;
+    delete next.conversationPackStart;
+    delete next.compactionWarning;
+    return fit(next) ?? project(next, documents.map(() =>
+      "Document cannot fit. Compaction left too little free context. Ask the user to choose a larger window."));
+  });
 }

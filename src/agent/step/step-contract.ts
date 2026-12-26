@@ -184,6 +184,9 @@ export interface StepDependencies {
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../../session/workspace-context.js").WorkspacePrepareOptions) => import("../../session/workspace-context.js").SessionWorkspace;
   /** Publish completed cloud tool pairs even if the batch then cancels. */
   commitSession?: (state: SessionState) => void;
+  /** One automatic attempt on the already sent history, before appending document results. */
+  compactForDocument?: (input: import("../../prompt/build-prompt-types.js").BuildPromptInput) =>
+    Promise<SessionState> | "disabled" | undefined;
   /** Issue #109: the fusion project's folder store (`foldProjectUpdate`). */
   projectStore?: import("../../session/session-project-store.js").SessionProjectStore;
   writeMilestoneReport?: import("../../session/project-milestone-receipt.js").SavedMilestoneReport;
