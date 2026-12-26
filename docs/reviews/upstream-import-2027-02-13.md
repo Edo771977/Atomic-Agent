@@ -252,7 +252,7 @@ Per A anche il controllo TypeScript degli script. **Eseguito**
 
 ## PR e GitHub Actions
 
-**Eseguita** la lettura dei job GitHub alle 14:28 CET del 26 dicembre.
+**Eseguita** la lettura dei job GitHub alle 14:30 CET del 26 dicembre.
 Le PR sono indipendenti su main. Ordine consigliato dopo revisione.
 Il [primo job renderer di #701](https://github.com/Edo771977/Atomic-Agent/actions/runs/51953487198/job/160630386638)
 ha superato 15 s nel caso dell'alias nativo con spazi, in
@@ -269,5 +269,8 @@ rimane rosso. Ramo lasciato invariato.
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 · doc/test | [#700](https://github.com/Edo771977/Atomic-Agent/pull/700) | `131438a68a` | 7 | 11 | 0 | 0 | 0 |
 | 2 · prodotto | [#701](https://github.com/Edo771977/Atomic-Agent/pull/701) | `73ce195e30` | 12 | 11 | 0 | 0 | 0 |
-| 3 · doc/test | Questo rapporto, in preparazione | — | — | — | — | — | — |
+| 3 · doc/test | [#702](https://github.com/Edo771977/Atomic-Agent/pull/702) | `f9009b2b4c` | 0 | 14 | 4 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 14 | 0 | 0 | 0 | 1 |
+
+La riga del rapporto fotografa il primo push. Il commit che registra
+questa lettura riavvia le verifiche di questa sola PR.
