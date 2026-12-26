@@ -1,3 +1,13 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AgentLoop } from "./agent-loop.js";
+import { buildOsFsReadDocumentTool } from "../tools/os/read-document/read-document.js";
+import { compressToolResult } from "../compressor/result-compressor.js";
+import { createContextCompaction } from "../runtime/context-compaction.js";
+import { TurnController } from "../runtime/turn-controller.js";
+import { SessionStore } from "../session/session-store.js";
+import { getConfig } from "../config/index.js";
 import { describe, expect, it } from "vitest";
 import { prepareStepInference } from "./step/step-inference.js";
 import { executeStep } from "./step-executor.js";
@@ -88,3 +98,94 @@ describe("cloud document commitment", () => {
     }
   });
 });
+
+it.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")(
+  "reassembles two oversized sheets from one cloud batch across compactions", async () => {
+    const workingDir = await mkdtemp(join(tmpdir(), "cloud sheets "));
+    const store = new SessionStore({ dbFile: ":memory:" });
+    try {
+      const Excel = (await import("exceljs")).default;
+      const book = new Excel.Workbook();
+      const path = "book.xlsx";
+      const secret = "document-boundary-private-value";
+      const sheets = ["Entrate", "Uscite"].map(name => {
+        const sheet = book.addWorksheet(name);
+        const rows = Array.from({ length: 600 }, (_, i) =>
+          name + i + " " + ("parola " + secret + " ").repeat(24) + "end");
+        for (const row of rows) sheet.addRow([row]);
+        const text = "## Sheet: " + name + "\n\n" + rows.join("\n");
+        return { name, expected: text.replaceAll(secret, "[redacted:fixture]"), joined: "", parts: 0 };
+      });
+      await book.xlsx.writeFile(join(workingDir, path));
+      const registry = new ToolRegistry({ knownSecrets: () => [{ label: "fixture", value: secret, exact: true }] });
+      registry.register(buildOsFsReadDocumentTool());
+      registry.register({ name: "reply", description: "reply", readonly: true,
+        async run() { return compressToolResult({ tool: "reply", status: "ok", output: "done" }); } });
+      const common = {
+        capabilities: { platform: process.platform, arch: process.arch, browserChannel: "chrome" as const,
+          workingDir, hasClipboard: false, hasWmctrl: false, hasNotifications: false },
+        toolDescriptors: DEFAULT_TOOL_DESCRIPTORS, skillCatalog: [], profile: PLAIN_INSTRUCT_PROFILE,
+        toolTransport: "native_tools" as const,
+      };
+      const window = 128000;
+      let compacted = 0;
+      const compaction = createContextCompaction({
+        config: () => getConfig().agent.compaction, sessionStore: store, turnController: new TurnController(),
+        complete: async () => fakeAnswer("cloud", "Reading two sheets. Continue from the visible offsets."),
+        route: () => ({ providerId: "cloud", transport: "native_tools", serverTemplate: true }),
+        sideCallSlotId: () => 2, persist: state => store.save(state),
+        emit: event => { if (event.type === "compaction_completed") compacted++; },
+        promptInput: session => ({ ...common, session, contextWindow: window }),
+      });
+      let pending = sheets.map(sheet => ({ sheet, args: { path, sheets: [sheet.name], offset: 0 } }));
+      let first = true;
+      const failures: string[] = [];
+      const loop = new AgentLoop({
+        onEvent: event => { if (event.type === "loop_failed") failures.push(event.error.message); },
+        ...common, registry, slotManager: new SlotManager(1), grammar: "", supportsSlotAffinity: false,
+        contextWindow: () => window, persistContext: state => store.save(state), compaction: compaction.control,
+        llmComplete: async params => {
+          const link = params.prepareForLink?.({ modelMode: mode, contextWindow: window, transport: "native_tools" });
+          const body = buildOpenAiChatBody({ ...params, ...link, modelMode: mode }, "model", false);
+          const messages = body.messages as { role: string; content: string }[];
+          if (!first) {
+            const results = messages.filter(m => m.role === "tool").slice(-pending.length);
+            expect(results).toHaveLength(pending.length);
+            pending = pending.flatMap(({ sheet }, i) => {
+              const content = results[i]!.content;
+              expect(content).not.toMatch(/unverified|restart|document-boundary|private-value/i);
+              const hint = /\n… \[truncated\] (\{.*\}) \(truncated\)$/.exec(content);
+              const part = hint ? content.slice(0, hint.index) : content;
+              expect(sheet.expected.startsWith(part, sheet.joined.length)).toBe(true);
+              expect(part).not.toMatch(/\[redacted:[^\]]*$/);
+              sheet.joined += part;
+              sheet.parts++;
+              if (!hint) return [];
+              const call = JSON.parse(hint[1]!);
+              expect(call).toMatchObject({ tool: name, args: { path, sheets: [sheet.name], offset: sheet.joined.length } });
+              return [{ sheet, args: call.args }];
+            });
+          }
+          first = false;
+          const toolCalls = pending.length ? pending.map(({ args }) => ({
+            function: { name: "os__fs__read_document", arguments: JSON.stringify(args) },
+          })) : [{ function: { name: "reply", arguments: '{"text":"done"}' } }];
+          return { ...fakeAnswer("cloud"), toolCalls };
+        },
+      });
+      const modelModePolicy = captureModelModePolicy({ activeTextProvider: "cloud", activeEmbeddingProvider: "cloud",
+        toolTransport: "auto", providers: [{ id: "cloud", kind: "openrouter", modelMode: "cloud" }] });
+      const result = await loop.runTurn(createEmptySessionState({ id: "sheets", workingDir }),
+        { userMessage: "Read both sheets.", maxSteps: 30, signal: new AbortController().signal, modelModePolicy });
+      expect(failures).toEqual([]);
+      expect(result.reason).toBe("reply");
+      expect(compacted).toBeGreaterThan(0);
+      for (const sheet of sheets) {
+        expect(sheet.parts).toBeGreaterThan(1);
+        expect(sheet.joined === sheet.expected).toBe(true);
+      }
+    } finally {
+      store.close();
+      await rm(workingDir, { recursive: true, force: true });
+    }
+  }, 30_000);
