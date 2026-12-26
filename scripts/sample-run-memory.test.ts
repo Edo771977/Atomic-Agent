@@ -48,7 +48,7 @@ describe("sample-run-memory", () => {
     dir = mkdtempSync(join(tmpdir(), "aa-sampler-ok-"));
     const out = join(dir, "samples.ndjson");
     const ran = await sampler(["--output", out, "--interval-ms", "200", "--", process.execPath, "-e", "setTimeout(() => process.exit(7), 4000)"]);
-    expect(ran.code).toBe(7);
+    expect(ran.code, ran.stderr).toBe(7);
     const records = read(out);
     expect(records[0]).toMatchObject({ kind: "start", platform: process.platform, intervalMs: 200 });
     const samples = records.filter((r) => r.kind === "sample");
@@ -67,7 +67,7 @@ describe("sample-run-memory", () => {
     dir = mkdtempSync(join(tmpdir(), "aa-sampler-stop-"));
     const out = join(dir, "samples.ndjson");
     const ran = await sampler(["--output", out, "--interval-ms", "200", "--stop-private-mb", "200", "--", process.execPath, "-e", GROWER]);
-    expect(ran.code).toBe(4);
+    expect(ran.code, ran.stderr).toBe(4);
     expect(ran.stderr).toMatch(/sample-run-memory: private memory .* over 200 MB/);
     const records = read(out);
     const stop = records.find((r) => r.kind === "stop")!;
@@ -85,7 +85,7 @@ describe("sample-run-memory", () => {
     const out = join(dir, "samples.ndjson");
     const launcher = `const { spawn } = require("node:child_process"); const c = spawn(process.execPath, ["-e", ${JSON.stringify(GROWER)}], { stdio: "inherit" }); c.on("exit", (code) => process.exit(code ?? 1));`;
     const ran = await sampler(["--output", out, "--interval-ms", "200", "--stop-private-mb", "200", "--", process.execPath, "-e", launcher]);
-    expect(ran.code).toBe(4);
+    expect(ran.code, ran.stderr).toBe(4);
     const stop = read(out).find((r) => r.kind === "stop")!;
     expect((stop.processes as unknown[]).length).toBeGreaterThanOrEqual(2);
     const pid = Number(/pid (\d+)/.exec(ran.stderr)?.[1]);
@@ -98,7 +98,7 @@ describe("sample-run-memory", () => {
     const out = join(dir, "samples.ndjson");
     const target = spawn(process.execPath, ["-e", "setTimeout(() => {}, 4000)"], { stdio: "ignore" });
     const ran = await sampler(["--output", out, "--interval-ms", "200", "--pid", String(target.pid)]);
-    expect(ran.code).toBe(0);
+    expect(ran.code, ran.stderr).toBe(0);
     const records = read(out);
     expect(records[0]).toMatchObject({ kind: "start", pid: target.pid, attached: true });
     expect(records.filter((r) => r.kind === "sample").length).toBeGreaterThanOrEqual(2);

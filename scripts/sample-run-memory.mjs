@@ -128,21 +128,28 @@ function quoteWindows(value) {
   return '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/\\+$/, '$&$&') + '"';
 }
 
+function guardFailure(step, result) {
+  // Node exposes libuv errors for spawn failures, not GetLastError().
+  const code = result.error?.code ?? result.code;
+  const detail = code ? 'node=' + code : 'exit=' + result.status;
+  process.stderr.write('sample-run-memory: ' + step + ' failed, win32=n/a, ' + detail + '\n');
+  return 5;
+}
+
 function windowsGuard(opts) {
   const started = Date.now();
   const system = process.env.SystemRoot;
-  const dir = mkdtempSync(join(tmpdir(), 'atomic-memory-'));
-  const helper = join(dir, 'guard.exe');
+  let dir, step = 'create temporary directory';
   try {
+    dir = mkdtempSync(join(tmpdir(), 'atomic-memory-'));
+    const helper = join(dir, 'guard.exe');
+    step = 'compile guard';
     const runtime = process.arch === 'ia32' ? 'Framework' : 'Framework64';
     const compiler = join(system, 'Microsoft.NET', runtime, 'v4.0.30319', 'csc.exe');
     const source = fileURLToPath(new URL('./windows-memory-guard.cs', import.meta.url));
     const build = spawnSync(compiler, ['/nologo', '/noconfig', '/r:System.dll', '/r:System.Core.dll',
       '/r:System.Web.Extensions.dll', '/out:' + helper, source], { cwd: dir, windowsHide: true });
-    if (build.status !== 0) {
-      process.stderr.write('sample-run-memory: Windows guard requires the system .NET Framework compiler. Command not started.\n');
-      return 5;
-    }
+    if (build.status !== 0) return guardFailure(step, build);
     let file = '', line = '';
     if (opts.command) {
       const [command, ...args] = opts.command;
@@ -161,14 +168,16 @@ function windowsGuard(opts) {
       }
     }
     const limit = opts.stopPrivateMb === null ? -1 : Math.round(opts.stopPrivateMb * MB);
+    step = 'launch guard';
     const guard = spawnSync(helper, [resolvePath(opts.output), String(started), String(opts.intervalMs),
       String(limit), String(opts.pid ?? 0), file, line, opts.command?.[0] ?? '', String((opts.command?.length ?? 1) - 1)],
       { stdio: 'inherit' });
     if (guard.status !== null && guard.status >= 0) return guard.status;
-    process.stderr.write('sample-run-memory: Windows guard failed, termination not verified.\n');
-    return 5;
+    return guardFailure(step, guard);
+  } catch (error) {
+    return guardFailure(step, error);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
