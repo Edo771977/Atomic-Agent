@@ -203,7 +203,7 @@ coppie della notte senza conflitti. Nessun ramo di prova da eliminare.
 Nessuna PR unita. Su B, con base diversa da main, GitHub espone solo
 cinque job. Il loro esito non copre la matrice completa di main.
 
-**Eseguita** la lettura delle PR aperte e dei job GitHub alle 17:59 CET.
+**Eseguita** la lettura delle PR aperte e dei job GitHub alle 18:00 CET.
 Prima A, poi B solo dopo revisione e cambio della base. D è indipendente.
 La [verifica Windows di #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493)
 rimane rossa. Ramo lasciato invariato.
@@ -212,6 +212,8 @@ rimane rossa. Ramo lasciato invariato.
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 · sicurezza | [#703](https://github.com/Edo771977/Atomic-Agent/pull/703) | main | `83c4277e22` | 12 | 11 | 0 | 1 | 0 |
 | 2 · sicurezza, bozza | [#704](https://github.com/Edo771977/Atomic-Agent/pull/704) | ramo di #703 | `2b701bc6ca` | 5 | 0 | 0 | 0 | 0 |
+| 3 · doc/test | [#705](https://github.com/Edo771977/Atomic-Agent/pull/705) | main | `4b0f900ec1` | 0 | 0 | 18 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | main | `56ab053911` | 14 | 0 | 0 | 0 | 1 |
 
-D è in preparazione su main. La tabella precede il suo primo push.
+La riga D fotografa il primo push. Il commit che registra questa lettura
+riavvia i controlli della sola PR del rapporto.
