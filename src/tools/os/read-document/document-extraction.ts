@@ -93,7 +93,7 @@ export class DocumentExtraction {
     this.pool.shutdown();
   }
 
-  async read(format: WorkerFormat, signal: AbortSignal, load: Load): Promise<ExtractResult> {
+  async read(format: WorkerFormat, signal: AbortSignal, load: Load, cached?: () => ExtractResult | undefined): Promise<ExtractResult> {
     signal.throwIfAborted();
     // Count each request once across both queues, including the handoff.
     if (this.admitted >= 2 + 32) throw new InterruptedRead("Document reader busy. Please retry after another read finishes.");
@@ -107,6 +107,10 @@ export class DocumentExtraction {
         const input = retryableRead
           ? await loadForAttempt(stop, load, remaining, format)
           : await interruptible(stop, () => load(stop));
+        // The loader has re-opened, checked and hashed the actual bytes
+        // inside the same admission slot as an uncached read.
+        const hit = cached?.();
+        if (hit) return hit;
         if (retryableRead) {
           const current = hash("sha256", input.data);
           if (digest !== undefined && current !== digest) throw new InterruptedRead("Document changed during reading. Please retry.");

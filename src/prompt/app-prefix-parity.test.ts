@@ -31,14 +31,14 @@ it("keeps the legacy first descriptor and app tools in their explicit tail order
 it("pins main's app-off model bytes", async () => {
   const descriptors = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...gates, apps: { enabled: false } });
   const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-  expect(hash(JSON.stringify(descriptors))).toBe("28140b49a09accba2260b6640b9dea3e22840e963c90745e7608cc6ca5bb78a4");
-  expect(hash(prefix(descriptors))).toBe("ae16f570a1c1e7662e236412322f92388b82d721079014aea7b884f2df919760");
+  expect(hash(JSON.stringify(descriptors))).toBe("86e8c909c3bfc41e2bc8ef0565a7a3aa853584164e5a9126f3de106549831829");
+  expect(hash(prefix(descriptors))).toBe("778bfdb5bfaba09e3bafb038ff27a773245f7d063307ca2e43b11814603e9f57");
   expect(hash(buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), descriptors.map(d => d.name)))).toBe("4986270ca3580ed9e82a5b51d297b816cab5a7585524c392d870292debcbaad6");
 });
 it("pins the intentional app-on catalog order and stable-prefix bytes", async () => {
   const descriptors = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...gates, apps: { enabled: true } });
   const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-  expect(hash(JSON.stringify(descriptors))).toBe("d6471bb20677612d143c3d5623e2c3d35c9281d5ed0ab685e290fa5829cb4e53");
-  expect(hash(prefix(descriptors))).toBe("58a37bccba4717c5ca65ca9f205616c0e0b8823cc879475ff98b124100f8f253");
+  expect(hash(JSON.stringify(descriptors))).toBe("c6f348429917d30d5634ce6f57b4e2228f747e2edada57d261ed1fb4a5c7925c");
+  expect(hash(prefix(descriptors))).toBe("2e8c543c1be4b50429acac4f35d33ffab0aeb78290068f30c636d6cde340a2fd");
   expect(hash(buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE, undefined, { appsEnabled: true }), descriptors.map(d => d.name)))).toBe("acf6aadcf793cc44c113bd538cda925161b3d18e6b771f8881a18194426cd777");
 });

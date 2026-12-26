@@ -51,16 +51,18 @@ export const odsExtractor: Extractor = async (input) => {
 
   const selected = selectSheets(tables, input.sheets, warnings);
   const showHeader = input.pageSeparators !== false;
+  const cut: { textOmitted?: boolean } = {};
   const parts: string[] = [];
   for (const { table, name } of selected) {
     if (showHeader) parts.push(`## Sheet: ${name}`);
-    const rows = renderTable(table, warnings, name);
+    const rows = renderTable(table, warnings, name, cut);
     if (rows.length > 0) parts.push(rows);
   }
   return {
     format: "ods",
     text: parts.join("\n\n").trim(),
     sheetCount: tables.length,
+    ...cut,
     pagesExtracted: selected.map((s) => s.index),
     warnings,
   };
@@ -115,15 +117,18 @@ function repeatCount(item: XmlNode, attr: string): number {
   return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
-function renderTable(table: XmlNode, warnings: string[], name: string): string {
+function renderTable(table: XmlNode, warnings: string[], name: string, cut: { textOmitted?: boolean }): string {
   const lines: string[] = [];
   let clipped = false;
   const budget = { left: ODS_MAX_SHEET_CHARS };
   const rows: XmlNode[] = [];
   collectRows(nodeChildren(table, "table:table"), rows);
   for (const row of rows) {
-    if (budget.left <= 0) break;
-    const cells = renderRow(row, budget);
+    if (budget.left <= 0) {
+      cut.textOmitted = true;
+      break;
+    }
+    const cells = renderRow(row, budget, cut);
     const repeat = repeatCount(row, "table:number-rows-repeated");
     // Blank rows (including the ~1M trailing padding rows) are skipped,
     // same as the XLSX extractor.
@@ -131,6 +136,7 @@ function renderTable(table: XmlNode, warnings: string[], name: string): string {
     const line = cells.join(" | ");
     const times = Math.min(repeat, MAX_REPEAT);
     if (repeat > MAX_REPEAT) clipped = true;
+    if (times > Math.ceil(budget.left / (line.length + 1))) cut.textOmitted = true;
     for (let i = 0; i < times && budget.left > 0; i++) {
       lines.push(line);
       budget.left -= line.length + 1;
@@ -140,6 +146,7 @@ function renderTable(table: XmlNode, warnings: string[], name: string): string {
     warnings.push(`sheet "${name}": output cut at ${ODS_MAX_SHEET_CHARS} characters`);
   }
   if (clipped) {
+    cut.textOmitted = true;
     warnings.push(`sheet "${name}": a repeated row was shown ${MAX_REPEAT} times only`);
   }
   return lines.join("\n");
@@ -168,16 +175,19 @@ function collectRows(nodes: XmlNode[], out: XmlNode[]): void {
  * `budget` is the sheet's remaining output; it is only read here (the
  * caller charges the joined line), so a single row cannot outgrow it.
  */
-function renderRow(row: XmlNode, budget: { left: number }): string[] {
+function renderRow(row: XmlNode, budget: { left: number }, cut: { textOmitted?: boolean }): string[] {
   const out: string[] = [];
   let used = 0;
   let pendingEmpty = 0;
   for (const cell of nodeChildren(row, "table:table-row")) {
-    if (used >= budget.left) break;
+    if (used >= budget.left) {
+      cut.textOmitted = true;
+      break;
+    }
     const tag = nodeTag(cell);
     if (tag !== "table:table-cell" && tag !== "table:covered-table-cell") continue;
     const repeat = repeatCount(cell, "table:number-columns-repeated");
-    const text = cellText(cell, tag);
+    const text = cellText(cell, tag, cut);
     if (text.length === 0) {
       pendingEmpty += repeat;
       continue;
@@ -186,6 +196,7 @@ function renderRow(row: XmlNode, budget: { left: number }): string[] {
     // ends in 16k empty cells costs nothing.
     for (let i = 0; i < Math.min(pendingEmpty, MAX_REPEAT); i++) out.push("");
     pendingEmpty = 0;
+    if (repeat > MAX_REPEAT || repeat > Math.ceil((budget.left - used) / (text.length + 3))) cut.textOmitted = true;
     for (let i = 0; i < Math.min(repeat, MAX_REPEAT) && used < budget.left; i++) {
       out.push(text);
       used += text.length + 3;
@@ -194,12 +205,12 @@ function renderRow(row: XmlNode, budget: { left: number }): string[] {
   return out;
 }
 
-function cellText(cell: XmlNode, tag: string): string {
+function cellText(cell: XmlNode, tag: string, cut: { textOmitted?: boolean }): string {
   const paragraphs: string[] = [];
   for (const child of nodeChildren(cell, tag)) {
     const childTag = nodeTag(child);
     if (childTag === "text:p" || childTag === "text:h") {
-      paragraphs.push(odfInlineText(nodeChildren(child, childTag)));
+      paragraphs.push(odfInlineText(nodeChildren(child, childTag), cut));
     }
   }
   const shown = paragraphs.join(" ").replace(/\s*\n\s*/g, " ").trim();

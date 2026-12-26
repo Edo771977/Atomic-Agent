@@ -6,6 +6,7 @@ const MAX_RENDER_WORK = 3 * 1024 * 1024;
 
 /** Bound the total work even when a container repeats the same fragment. */
 export class FragmentBudget {
+  textOmitted = false;
   #parts = 0;
   #bytes = 0;
   #work = 0;
@@ -19,6 +20,14 @@ export class FragmentBudget {
     this.maxOutputBytes = maxBytes;
     this.#inputLimit = Math.min(64 * 1024 * 1024, Math.max(MAX_FRAGMENT_BYTES, maxBytes * 5));
     this.#workLimit = Math.min(MAX_RENDER_WORK, Math.max(128 * 1024, Math.floor(maxBytes * 0.3)));
+  }
+
+  // Keep fixed reader limits separate from a caller-controlled byte cut.
+  limits(output: FragmentOutput) {
+    return {
+      ...(this.textOmitted && { textOmitted: true }),
+      ...(!this.exhausted && (output.truncated || output.framingCompacted) && { byteLimited: true }),
+    };
   }
 
   get exhausted(): boolean {

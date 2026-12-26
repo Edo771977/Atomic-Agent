@@ -126,6 +126,7 @@ export const epubExtractor: Extractor = async (input) => {
     pageCount: total,
     pagesExtracted: extracted,
     warnings,
+    ...budget.limits(output),
     ...((budget.exhausted || output.truncated || output.framingCompacted) && { truncated: true }),
   };
 };

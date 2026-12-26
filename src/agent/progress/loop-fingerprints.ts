@@ -48,6 +48,9 @@ export function fingerprintToolOutcome(
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, OUTCOME_FINGERPRINT_CHARS);
+  if (tool === "os.fs.read_document" && result.status === "ok" && typeof result.details.offset === "number") {
+    return `${tool}|ok|${result.details.offset}|${head}`;
+  }
   return `${tool}|${result.status}|${head}`;
 }
 

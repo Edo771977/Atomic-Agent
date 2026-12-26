@@ -9,7 +9,11 @@ const io = vi.hoisted(() => ({ read: vi.fn(async () => Buffer.from("<p>Article</
 vi.mock("node:fs/promises", async importOriginal => ({
   ...await importOriginal<typeof import("node:fs/promises")>(),
   stat: async () => ({ isFile: () => true }),
-  readFile: io.read,
+  open: async () => ({
+    stat: async () => ({ isFile: () => true }),
+    readFile: io.read,
+    close: async () => {},
+  }),
 }));
 const ctx = (signal = new AbortController().signal) => ({
   signal, workingDir: "nested project/private directory", sessionId: "test", stepIndex: 0,

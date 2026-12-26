@@ -26,6 +26,14 @@ const ALL_TOOLS: StrictArgsTool[] = DEFAULT_TOOL_DESCRIPTORS.map((d) => ({
 }));
 
 describe("strict tool args: key order", () => {
+  it("admits a document offset in the full grammar only for nonnegative integers", async () => {
+    const strict = applyStrictToolArgs(await buildGrammar(PLAIN_INSTRUCT_PROFILE), ALL_TOOLS);
+    for (const offset of [0, 100, -1, 0.5, "invalid"]) {
+      expect(gbnfAccepts(strict, "root", call("os.fs.read_document", { path: "a.pdf", offset })))
+        .toBe(offset === 0 || offset === 100);
+    }
+  });
+
   it("accepts every shipped descriptor example", async () => {
     const plain = await buildGrammar(PLAIN_INSTRUCT_PROFILE);
     const strict = applyStrictToolArgs(

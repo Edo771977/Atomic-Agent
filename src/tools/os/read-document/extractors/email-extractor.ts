@@ -66,7 +66,7 @@ export const emlExtractor: Extractor = async (input) => {
       format: "eml",
       text: displayed.text,
       warnings: dedupe(warnings),
-      ...(remaining && { truncated: true }),
+      ...(remaining && { truncated: true, byteLimited: true }),
     };
   }
   const nextBody = range.resumeAt ??
@@ -96,6 +96,7 @@ export const emlExtractor: Extractor = async (input) => {
     format: "eml",
     text: text.trim(),
     warnings: dedupe(warnings),
+    ...budget.limits(output),
     ...((budget.exhausted || output.truncated || output.framingCompacted || range.pendingAttachment !== undefined) && { truncated: true }),
   };
 };
@@ -112,6 +113,7 @@ export const mboxExtractor: Extractor = async (input) => {
     pageCount: total,
     pagesExtracted: extracted,
     warnings: dedupe(warnings),
+    ...budget.limits(output),
     ...((budget.exhausted || output.truncated) && { truncated: true }),
   });
   if (total === 0) {
@@ -509,6 +511,7 @@ function renderPart(
   const type = parseStructuredHeader(part.headers.get("content-type") ?? "text/plain");
   const mime = type.value || "text/plain";
   if (depth > MAX_DEPTH) {
+    budget.textOmitted = true;
     warnings.push(`MIME nesting deeper than ${MAX_DEPTH} levels was cut`);
     return "";
   }

@@ -1,11 +1,15 @@
+import { hash } from "node:crypto";
+import { digest, DocumentPositions, locate, safeBoundary } from "./document-position.js";
+import { knownSecretsFromEnv, maskSecrets } from "../../../error-reporting/secret-detector.js";
+import { processSecrets } from "../../../error-reporting/process-secrets.js";
 import type { Stats } from "node:fs";
-import { open, readFile, stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { extname } from "node:path";
 
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { resolveUserPath } from "../expand-home.js";
 import type { ToolDefinition } from "../../tool-registry.js";
-import { DocumentExtraction, usesMemoryRetry, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
+import { DocumentExtraction, isWorkerFormat, InterruptedRead, interruptible } from "./document-extraction.js";
 import { DEFAULT_DOCUMENT_MAX_BYTES, DOCUMENT_FORMATS } from "./extractors/extractor-types.js";
 import type {
   DocumentFormat,
@@ -46,39 +50,71 @@ export function buildOsFsReadDocumentTool(
   options: ReadDocumentOptions = {},
 ): ToolDefinition {
   const extraction = options.extraction ?? new DocumentExtraction();
+  const sessions = new WeakMap<object, DocumentPositions>();
   return {
     name: "os.fs.read_document",
     description:
-      "Extract plain text (with light structure markers) from PDF, DOCX, DOC (legacy), XLSX, RTF, ODT, PPTX, ODS, ODP, EPUB, HTML (as markdown), email (.eml, .mbox, Outlook .msg up to 32 MiB) and plain-text files. NOT for source code — read code with os.fs.read, which pages with offset/limit. Auto-detects format by extension; override with `format`, one of: pdf, docx, doc, xlsx, rtf, odt, pptx, ods, odp, epub, html, eml, mbox, msg, plain. pagesFrom/pagesTo/maxPages page through PDF pages, slides, EPUB chapters and mbox messages. For EML, pagesFrom/pagesTo select displayed MIME body parts. An attachment warning can give a pagesFrom value for the remaining listing. Read-only, no approval required.",
+      "Extract plain text (with light structure markers) from PDF, DOCX, DOC (legacy), XLSX, RTF, ODT, PPTX, ODS, ODP, EPUB, HTML (as markdown), email (.eml, .mbox, Outlook .msg up to 32 MiB) and plain-text files. NOT for source code — read code with os.fs.read, which pages with offset/limit. Auto-detects format by extension; override with `format`, one of: pdf, docx, doc, xlsx, rtf, odt, pptx, ods, odp, epub, html, eml, mbox, msg, plain. pagesFrom/pagesTo/maxPages page through PDF pages, slides, EPUB chapters and mbox messages. For EML, pagesFrom/pagesTo select displayed MIME body parts. An attachment warning can give a pagesFrom value for the remaining listing. Resume with offset in Unicode code points of the masked selection. Read-only, no approval required.",
     readonly: true,
     async run(rawArgs, ctx) {
       const { signal } = ctx;
+      const offset = rawArgs.offset === undefined ? 0 : rawArgs.offset;
+      if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0) {
+        throw new Error("os.fs.read_document: offset must be a non-negative safe integer.");
+      }
+      const scope = ctx.documentScope ?? ctx;
+      const positions = sessions.get(scope) ?? new DocumentPositions();
+      sessions.set(scope, positions);
+      const mask = (value: string) => {
+        const protectedText = maskSecrets(value, [...knownSecretsFromEnv(), ...processSecrets()]);
+        return ctx.maskToolOutput?.(protectedText) ?? protectedText;
+      };
+      const maskVersion = () => digest([ctx.documentMaskVersion?.(), knownSecretsFromEnv(), processSecrets()]);
+      const rules = maskVersion();
+      let key = "";
+      let version = "";
+      let cached: ExtractResult | undefined;
+      let previous: string | undefined;
       let args: ReadArgs;
       let result: ExtractResult;
       try {
         args = await interruptible(signal, () => parseArgs(rawArgs, ctx.workingDir));
         const { format, absolute, maxBytes, pagesFrom, pagesTo, maxPages, sheets, pageSeparators, includeTables } = args;
         const msg = format === "msg" || extname(absolute).toLowerCase() === ".msg";
-        const load = async (stop: AbortSignal): Promise<ExtractorInput> => ({
-          data: msg || usesMemoryRetry(format)
-            ? await readCheckedFile(absolute, stop, usesMemoryRetry(format) ? args.info : undefined,
-              msg ? Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES) : undefined)
-            : await readFile(absolute, { signal: stop }),
-          sourcePath: absolute, maxBytes, pagesFrom, pagesTo, maxPages: maxPages ?? DEFAULT_MAX_PAGES,
-          sheets, pageSeparators, includeTables,
-        });
+        // Retain independent evidence for each selection within the same 16-entry budget.
+        key = digest([ctx.sessionId, ctx.sessionBirthId, absolute, format, maxBytes, pagesFrom, pagesTo,
+          maxPages ?? DEFAULT_MAX_PAGES, sheets, pageSeparators, includeTables]);
+        previous = positions.version(key);
+        const load = async (stop: AbortSignal): Promise<ExtractorInput> => {
+          const data = await readCheckedFile(absolute, stop, args.info,
+            msg ? Math.min(options.maxMsgInputBytes ?? MAX_MSG_INPUT_BYTES, MAX_MSG_INPUT_BYTES) : undefined);
+          const input = { data, sourcePath: absolute, maxBytes, pagesFrom, pagesTo,
+            maxPages: maxPages ?? DEFAULT_MAX_PAGES, sheets, pageSeparators, includeTables };
+          const { dev, ino, birthtimeMs } = args.info;
+          version = digest([key, dev, ino, birthtimeMs, hash("sha256", data), rules]);
+          if (offset > 0 && previous && previous !== version) {
+            throw new InterruptedRead("Document, options or masking changed. Restart from the beginning without offset.");
+          }
+          if (offset > 0 && previous) cached = positions.cached(version);
+          return input;
+        };
         const injected = options.extractors?.[format];
         if (injected) {
-          result = await injected(await interruptible(signal, () => load(signal)));
+          const input = await interruptible(signal, () => load(signal));
+          result = cached ?? await injected(input);
         } else if (isWorkerFormat(format)) {
-          result = await extraction.read(format, signal, load);
+          result = await extraction.read(format, signal, load, () => cached);
         } else {
           const { plainTextExtractor } = await import("./extractors/plain-text-extractor.js");
-          result = await plainTextExtractor(await interruptible(signal, () => load(signal)));
+          const input = await interruptible(signal, () => load(signal));
+          result = cached ?? await plainTextExtractor(input);
         }
         signal.throwIfAborted();
       } catch (error) {
         const aborted = signal.aborted || (error instanceof Error && error.name === "AbortError");
+        if (!aborted && offset > 0 && (error as NodeJS.ErrnoException)?.code === "ENOENT") {
+          throw new Error("Document no longer available. Ask the user to locate it and restart without offset.");
+        }
         if (!aborted && !(error instanceof InterruptedRead)) throw error;
         return compressToolResult({
           tool: "os.fs.read_document", status: "error", details: {},
@@ -87,11 +123,37 @@ export function buildOsFsReadDocumentTool(
       }
 
       const local = ctx.modelMode !== "cloud";
-      const { text, bytesTruncated } = capText(result.text, args.maxBytes, local ? ctx.maskToolOutput : undefined);
+      if (rules !== maskVersion()) throw new Error("Masking changed. Restart without offset.");
+      if (!cached) {
+        const { text, bytesTruncated } = capText(result.text, args.maxBytes, mask);
+        // The dispatcher knows the exact size before masking. Container readers
+        // may instead have stopped inside their own output budget.
+        const retryMaxBytes = bytesTruncated ? Buffer.byteLength(result.text)
+          : result.byteLimited ? Math.max(DEFAULT_DOCUMENT_MAX_BYTES, args.maxBytes * 2) : undefined;
+        result = { ...result, text: mask(text), warnings: result.warnings.map(mask),
+          ...(retryMaxBytes && { retryMaxBytes }), truncated: bytesTruncated || result.truncated === true };
+      }
+      positions.remember(key, version, result);
+      const { start, points } = locate(result.text, offset);
+      const notice = offset > 0 && !previous ? "[Continuity unverified. Check the source.]\n" : "";
+      const truncated = result.truncated === true || (local && result.textOmitted === true);
+      if (offset > 0 && start === result.text.length && !(local && truncated)) {
+        return compressToolResult({ tool: "os.fs.read_document", status: "ok",
+          output: notice + "End of extracted text (" + points + " Unicode code points)." });
+      }
+      const remaining = result.text.slice(start);
+      const stop = local && remaining.length > 8000 ? safeBoundary(remaining, 8000) : remaining.length;
+      const text = notice + remaining.slice(0, stop);
       const details: Record<string, unknown> = {
-        path: args.absolute,
+        path: mask(args.absolute),
+        offset: points,
+        ...(notice ? { notice } : {}),
+        ...(stop < remaining.length ? { moreText: true } : {}),
+        ...(mask(args.path) !== args.path || args.sheets?.some(s => typeof s === "string" && mask(s) !== s)
+          ? { privateArgs: true } : {}),
         format: result.format,
-        truncated: bytesTruncated || result.truncated === true,
+        truncated,
+        ...(local && result.retryMaxBytes && { retryMaxBytes: result.retryMaxBytes }),
         warnings: result.warnings,
       };
       if (result.pageCount !== undefined) details.pageCount = result.pageCount;
@@ -104,6 +166,10 @@ export function buildOsFsReadDocumentTool(
       }
       if (result.textLayer !== undefined) details.textLayer = result.textLayer;
 
+      // Preserve source whitespace until the batch share is known.
+      if (local && ctx.documentScope) {
+        return { tool: "os.fs.read_document", status: "ok", summary: text, details, truncated: false };
+      }
       return compressToolResult(
         {
           tool: "os.fs.read_document",
@@ -433,5 +499,5 @@ function capText(
   const whole = mask(text);
   let end = 0;
   while (end < prefix.length && prefix[end] === whole[end]) end++;
-  return { text: prefix.slice(0, end), bytesTruncated: true };
+  return { text: prefix.slice(0, safeBoundary(whole, end)), bytesTruncated: true };
 }
