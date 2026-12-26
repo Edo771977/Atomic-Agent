@@ -77,7 +77,7 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document reade
     const path = "empty." + format;
     expect(await read(format === "epub" ? await zip("note.txt", "x") : "", path)).toEqual({
       tool: "os.fs.read_document", status: "ok", summary: "", truncated: false,
-      details: { path: join(workingDir, path), format, warnings, truncated: false, ...extra },
+      details: { path: join(workingDir, path), format, warnings, truncated: false, offset: 0, ...extra },
     });
   });
 });
