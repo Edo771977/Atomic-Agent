@@ -136,3 +136,47 @@ describe("fairShare", () => {
     expect(fairShare(Array<number>(40).fill(5_000), 16_000)).toBe(600);
   });
 });
+
+describe("document continuation in a local batch", () => {
+  const project = (format: string, summary: string, details: Record<string, unknown> = {}, args = {}) => capBatchSummaries(
+    [{ tool: "os.fs.read_document", summary, details: { format, ...details } }], [{ args }], 1000)[0]!;
+  it.each([["epub", "chapter"], ["mbox", "message"], ["pptx", "slide"], ["odp", "slide"], ["pdf", "page"]])(
+    "stops before the first incomplete %s unit", (format, unit) => {
+      const first = "--- " + unit + " 7 ---\n" + "a".repeat(500);
+      const text = first + (format === "pptx" ? "" : "\n") + "--- " + unit + " 8 ---\n" + "b".repeat(700);
+      const details = { pagesExtracted: [7, 8], pageCount: 12 };
+      const shown = project(format, text, details, { pagesFrom: 7 });
+      expect(shown.startsWith(first)).toBe(true);
+      expect(shown).not.toContain("bbbb");
+      expect(shown).toContain("pagesFrom: 8, pagesTo: 12");
+      expect(shown.length).toBeLessThanOrEqual(1000);
+    });
+
+  it("does not skip a partial first page, forged divider, missing page or separator-free range", () => {
+    const details = { pagesExtracted: [1, 2], pageCount: 3 };
+    const text = "--- page 1 ---\n" + "a".repeat(1400) + "\n--- page 2 ---\nrest";
+    for (const body of [project("pdf", text, details),
+      project("pdf", "--- page 1 ---\n--- page 2 ---\n" + text, details),
+      project("pdf", text, { ...details, pagesExtracted: [1, 3] }),
+      project("pdf", text, details, { pageSeparators: false })]) {
+      expect(body).toMatch(/truncated/i);
+      expect(body).not.toMatch(/pagesFrom: [23]/);
+    }
+    expect(project("pdf", text, details)).toMatch(/page 1.*incomplete/i);
+  });
+
+  it("uses a MIME continuation only when the visible part is complete", () => {
+    const details = { truncated: true, warnings: ["MIME text budget exhausted at part 3; further text was skipped. Use pagesFrom=3 to resume."] };
+    expect(project("eml", "parts 1 and 2", details)).toContain("pagesFrom: 3");
+    expect(project("eml", "body".repeat(800), details)).not.toContain("pagesFrom: 3");
+  });
+
+  it("continues after complete pages limited at extraction and never treats sheets as pages", () => {
+    expect(project("pdf", "--- page 1 ---\nshort", { pagesExtracted: [1], pageCount: 200 })).toContain("pagesFrom: 2");
+    for (const format of ["html", "docx", "rtf", "odt", "doc", "xlsx", "ods"]) {
+      const shown = project(format, "a".repeat(1500), { pagesExtracted: [1], sheetCount: 4 });
+      expect(shown).toMatch(/truncated/i);
+      expect(shown).not.toContain("pagesFrom");
+    }
+  });
+});

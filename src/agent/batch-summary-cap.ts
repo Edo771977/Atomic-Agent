@@ -1,3 +1,4 @@
+import { capDocumentSummary } from "./document-summary.js";
 import {
   capReadSummary,
   readStartLineOf,
@@ -24,17 +25,19 @@ const MIN_SHARE_CHARS = 600;
  * re-read the same five files three times in a row trying to see them.
  */
 export function capBatchSummaries(
-  results: readonly { tool: string; summary: string }[],
+  results: readonly { tool: string; summary: string; details?: Record<string, unknown>; truncated?: boolean }[],
   calls: readonly { args?: Record<string, unknown> }[],
   capChars: number,
 ): string[] {
   const total = results.reduce((acc, r) => acc + r.summary.length, 0);
-  if (total <= capChars) return results.map((r) => r.summary);
-  const share = fairShare(
+  const share = total <= capChars ? capChars : fairShare(
     results.map((r) => r.summary.length),
     capChars,
   );
   return results.map((r, i) => {
+    if (r.tool === "os.fs.read_document" && r.details?.format) {
+      return capDocumentSummary(r.summary, r.details, calls[i]?.args ?? {}, share, r.truncated);
+    }
     if (r.summary.length <= share) return r.summary;
     if (r.tool === "os.fs.read") {
       return capReadSummary(
