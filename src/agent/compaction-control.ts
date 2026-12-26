@@ -15,6 +15,8 @@ export interface CompactionStepOptions {
   providerId?: string;
   ephemeral?: boolean;
   requested?: "overflow";
+  /** A completed document batch is waiting outside the journal for a useful share. */
+  pendingDocument?: boolean;
   /**
    * Called once per compaction attempt with what its model calls cost,
    * whether the checkpoint was saved or not. The loop adds it to the
@@ -25,6 +27,7 @@ export interface CompactionStepOptions {
 
 /** Runtime owns subcalls and durability; the loop supplies an exact, pure prompt input. */
 export interface ContextCompactionControl {
+  automaticEnabled?(): boolean;
   open(sessionId: string, signal: AbortSignal): void;
   close(sessionId: string): void;
   beforeStep(input: BuildPromptInput, options: CompactionStepOptions): Promise<SessionState> | undefined;
