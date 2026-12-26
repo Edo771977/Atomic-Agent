@@ -86,7 +86,8 @@ export function buildOsFsReadDocumentTool(
         });
       }
 
-      const { text, bytesTruncated } = capText(result.text, args.maxBytes);
+      const local = ctx.modelMode !== "cloud";
+      const { text, bytesTruncated } = capText(result.text, args.maxBytes, local ? ctx.maskToolOutput : undefined);
       const details: Record<string, unknown> = {
         path: args.absolute,
         format: result.format,
@@ -110,7 +111,7 @@ export function buildOsFsReadDocumentTool(
           output: text,
           details,
         },
-        { maxSummaryLength: args.maxBytes, maxTailLines: 5000 },
+        { maxSummaryLength: args.maxBytes, maxTailLines: local ? Infinity : 5000 },
       );
     },
   };
@@ -414,6 +415,7 @@ function isKnownFormat(value: string): value is DocumentFormat {
 function capText(
   text: string,
   maxBytes: number,
+  mask?: (text: string) => string,
 ): { text: string; bytesTruncated: boolean } {
   const buf = Buffer.from(text, "utf8");
   if (buf.byteLength <= maxBytes) {
@@ -423,5 +425,13 @@ function capText(
   // avoid a stray replacement character at the cut point.
   const sliced = buf.subarray(0, maxBytes).toString("utf8");
   const safe = sliced.endsWith("\uFFFD") ? sliced.slice(0, -1) : sliced;
-  return { text: safe, bytesTruncated: true };
+  if (!mask) return { text: safe, bytesTruncated: true };
+  // A cut inside a credential can defeat exact matching. Intersect the
+  // masked prefix with the masked whole so redaction never pulls bytes
+  // from outside the requested range into the result.
+  const prefix = mask(safe);
+  const whole = mask(text);
+  let end = 0;
+  while (end < prefix.length && prefix[end] === whole[end]) end++;
+  return { text: prefix.slice(0, end), bytesTruncated: true };
 }

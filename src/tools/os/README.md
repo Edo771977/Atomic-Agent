@@ -47,6 +47,16 @@ a path that changes under masking is omitted. This performs no read, grants no
 access or trust, and is absent on failure, cancellation, other streams and
 `/api/events`. The protected PPTX writer and its budgets remain unchanged.
 
+### Long local document results
+
+Local document reads keep the first nonblank lines. At batch commit the
+[document summary](../../agent/document-summary.ts) uses the smaller of
+the result share and the conversation rendering limit. It reserves room
+for a continuation and checks the full divider sequence against extracted
+page numbers before advancing. A single oversized page can still be
+incomplete. Formats without page ranges have no continuation argument.
+Cloud results retain the full obtained text within the extraction limits.
+
 ### EPUB and MIME document reads
 
 Each EPUB, EML, or MBOX read budgets fragment input, returned text, and HTML formatting separately. `maxBytes` covers the displayed text, including headers, markers, separators, and attachment listings. Fragment input is limited to five times `maxBytes` within 16–64 MiB. HTML formatting starts with 30% of `maxBytes` in work units, within 128 Ki–3 Mi units, and charges serialized tags, attributes and 16 units per node. Taking a smaller page range gives the selected fragments a fresh formatting budget.
