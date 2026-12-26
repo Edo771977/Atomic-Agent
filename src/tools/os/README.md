@@ -49,13 +49,17 @@ access or trust, and is absent on failure, cancellation, other streams and
 
 ### Long local document results
 
-Local document reads keep the first nonblank lines. At batch commit the
-[document summary](../../agent/document-summary.ts) uses the smaller of
-the result share and the conversation rendering limit. It reserves room
-for a continuation and checks the full divider sequence against extracted
-page numbers before advancing. A single oversized page can still be
-incomplete. Formats without page ranges have no continuation argument.
-Cloud results retain the full obtained text within the extraction limits.
+Use the optional nonnegative integer `offset` to resume any format. Count
+Unicode code points from zero in the extracted, masked selection, including
+blank lines. Copy the full suggested call. The [local projection](../../agent/document-summary.ts)
+fits text and continuation inside 8,000 UTF-16 units and the batch share.
+A complete short local read keeps its usual whitespace compression.
+
+Each read checks the file again. A live session or Fusion worker remembers
+up to 16 source and option digests and one masked extraction (at most
+2,097,152 UTF-16 units and 64 KiB of metadata). Changes require restarting
+without offset. A restored session warns that continuity is unverified.
+Extraction limits still apply. Cloud receives the full obtained text.
 
 ### EPUB and MIME document reads
 

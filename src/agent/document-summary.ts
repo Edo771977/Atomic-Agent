@@ -1,3 +1,4 @@
+import { codePoints, safeBoundary } from "../tools/os/read-document/document-position.js";
 import { TOOL_RESULT_RENDER_CAP_CHARS } from "../session/conversation-turn.js";
 
 const units = new Map([
@@ -10,6 +11,9 @@ export function capDocumentSummary(
   text: string, details: Record<string, unknown>, args: Record<string, unknown>, share: number, clipped = false,
 ): string {
   const cap = Math.min(share, TOOL_RESULT_RENDER_CAP_CHARS);
+  if (typeof details.offset === "number") {
+    return documentPart(text, details, args, cap);
+  }
   const unit = units.get(String(details.format));
   const pages = Array.isArray(details.pagesExtracted) ? details.pagesExtracted : [];
   const first = Number(args.pagesFrom ?? 1);
@@ -70,4 +74,62 @@ export function capDocumentSummary(
   if (pages.length > 1 && end >= first)
     return show("Boundaries uncertain. Retry one " + unit + " at a time. " + range(first, first));
   return show("The " + unit + " " + first + " may be incomplete. Check the source before continuing.");
+}
+
+const TRAILER = " (truncated)".length;
+
+export function shortDocument(text: string): string {
+  return text.replace(/\r\n/g, "\n").trimEnd().split("\n").filter(line => line.trim()).join("\n");
+}
+
+export function documentPart(
+  summary: string, details: Record<string, unknown>, args: Record<string, unknown>, cap: number, cloud = false,
+): string {
+  const offset = Number(details.offset ?? 0);
+  const notice = String(details.notice ?? "");
+  const text = summary.slice(notice.length);
+  const first = Number(args.pagesFrom ?? 1);
+  const pages = Array.isArray(details.pagesExtracted) ? details.pagesExtracted : [];
+  const end = Math.min(Number(details.pageCount ?? details.slideCount), Number(args.pagesTo ?? Infinity));
+  const next = first + pages.length;
+  const morePages = units.has(String(details.format)) && pages.length && next <= end;
+  const base = { ...args, format: details.format };
+  const hint = (change: Record<string, unknown>) => "\n… [truncated] " + JSON.stringify({
+    tool: "os.fs.read_document", args: { ...base, ...change },
+  });
+  const ask = "\n… [truncated] Ask the user for a shorter path or a smaller selection.";
+  let suffix = "";
+  if (morePages) {
+    suffix = pages.every((page, i) => page === first + i)
+      ? hint({ pagesFrom: next, pagesTo: end, offset: 0 })
+      : "\n… [truncated] Extraction missed a page. Check the source with the user.";
+  }
+  if (details.truncated) {
+    const resume = Array.isArray(details.warnings) && details.warnings.map(String)
+      .map(w => /^(?:MIME .*|EPUB chapter budget .*|MBOX text budget .*)[Uu]se pagesFrom=(\d+)/.exec(w))
+      .find(m => m && Number(m[1]) > first);
+    suffix = resume ? hint({ pagesFrom: Number(resume[1]), offset: 0 })
+      : "\n… [truncated] Extraction limit reached. Ask the user for a smaller selection.";
+  }
+  if (!suffix && !details.moreText && summary.length <= cap) {
+    if (cloud || offset || notice) return summary;
+    // A one-shot local read retains the compressor's historical presentation.
+    return shortDocument(summary);
+  }
+  if (details.privateArgs) suffix = ask;
+  const room = cap - notice.length - TRAILER;
+  if (!details.moreText && text.length + suffix.length <= room) return summary + suffix;
+
+  const reserve = hint({ offset: offset + text.length }).length;
+  let stop = Math.min(text.length, room - reserve);
+  if (details.privateArgs || stop < 1) return notice + ask;
+  const floor = Math.floor(stop * 0.8);
+  const line = text.lastIndexOf("\n", stop - 1);
+  const space = text.lastIndexOf(" ", stop - 1);
+  if (line >= floor) stop = line + 1;
+  else if (space >= floor) stop = space + 1;
+  stop = safeBoundary(text, stop);
+  if (!stop) return notice + ask;
+  const part = text.slice(0, stop);
+  return notice + part + hint({ offset: offset + codePoints(part) });
 }

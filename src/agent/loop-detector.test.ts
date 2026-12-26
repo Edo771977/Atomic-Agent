@@ -48,6 +48,20 @@ function cycle(
 }
 
 describe("ToolLoopTracker.check", () => {
+  it("distinguishes document progress even with identical text and still vetoes repeats", () => {
+    const tracker = new ToolLoopTracker();
+    const tool = "os.fs.read_document";
+    const run = (offset: number) => {
+      const args = { path: "one.txt", offset };
+      tracker.recordCall(tool, args);
+      return tracker.recordOutcome(tool, args, mkResult({ tool, details: { offset } }));
+    };
+    for (let i = 0; i < 20; i++) expect(run(i).repeat).toBe(false);
+    for (let i = 0; i < 20; i++) run(20);
+    expect(run(20).repeat).toBe(true);
+    expect(tracker.check(tool, { path: "one.txt", offset: 20 }).level).toBe("critical");
+  });
+
   it("returns ok for a fresh signature", () => {
     const tracker = new ToolLoopTracker();
     expect(tracker.check("browser.click", { ref: "e1" }).level).toBe("ok");

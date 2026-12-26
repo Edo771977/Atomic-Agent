@@ -92,7 +92,9 @@ export interface WorldSnapshot {
   capturedAt: number;
 }
 
+export const documentScope = Symbol("live document scope");
 export interface SessionState {
+  [documentScope]?: object;
   /** Bodies resolved for cloud workspace only; never projected into local prompts. */
   cloudLoadedSkills?: import("./workspace-context.js").CloudLoadedSkill[];
   /** Local Fusion workers of cloud parents inherit the parent's workspace binding. */

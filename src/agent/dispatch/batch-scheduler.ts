@@ -277,6 +277,7 @@ export async function executeBatch(
         ...(ctx.contextWindowTokens !== undefined ? { contextWindowTokens: ctx.contextWindowTokens } : {}),
         workingDir: ctx.workingDir,
         sessionId: ctx.sessionId,
+        ...(input.call.tool === "os.fs.read_document" ? { documentScope: ctx.documentScope } : {}),
         ...(ctx.sessionBirthId !== undefined ? { sessionBirthId: ctx.sessionBirthId } : {}),
         stepIndex: ctx.stepIndex,
         signal: ctx.signal,

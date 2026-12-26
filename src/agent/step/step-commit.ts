@@ -21,6 +21,7 @@ import { resourceClassFor } from "../tool-resource-class.js";
 import { recordProgressNote, formatProgressNoteNotice, progressNoteText } from "../progress-note-reply.js";
 import { CancelledError } from "../../llm/index.js";
 import type { StepEvent } from "../step-events.js";
+import { shortDocument } from "../document-summary.js";
 import { capBatchSummaries } from "../batch-summary-cap.js";
 import { assistantToolCallTurn, toolResultTurn, assistantReplyTurn } from "../../session/conversation-turn.js";
 import { polishReply, replyChannelForAnswer, type PolishReplyOptions } from "../reply-polish.js";
@@ -298,6 +299,14 @@ export function classifyTerminal(
 }
 
 
+// Removing blank lines in a complete one-shot local document is the
+// compressor's normal presentation, not a truncation on the wire.
+function summaryCut(result: CompressedToolResult, shown: string) {
+  if (shown === result.summary) return false;
+  return result.tool !== "os.fs.read_document" || result.details.offset === undefined ||
+    shown !== shortDocument(result.summary);
+}
+
 export interface AppendBatchedTurnsParams {
   knownSecrets?: readonly KnownSecret[];
   modelMode?: "local" | "cloud";
@@ -379,7 +388,7 @@ export function appendBatchedTurns(params: AppendBatchedTurnsParams): SessionSta
         const call = calls[i]!;
         const result = results[i]!;
         const cappedSummary = renderedSummaries[i]!;
-        const cappedTruncated = cappedSummary !== result.summary;
+        const cappedTruncated = summaryCut(result, cappedSummary);
         next = recordTurn(
           next,
           assistantToolCallTurn({
@@ -447,7 +456,7 @@ export function appendBatchedTurns(params: AppendBatchedTurnsParams): SessionSta
     const call = calls[i]!;
     const result = results[i]!;
     const cappedSummary = renderedSummaries[i]!;
-    const cappedTruncated = cappedSummary !== result.summary;
+    const cappedTruncated = summaryCut(result, cappedSummary);
     next = recordTurn(
       next,
       assistantToolCallTurn({

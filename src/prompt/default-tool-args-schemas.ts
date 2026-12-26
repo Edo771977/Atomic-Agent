@@ -257,6 +257,7 @@ const DEFAULT_TOOL_ARGS_SCHEMAS: ReadonlyMap<string, Schema> = new Map<
         // and rejects anything else. Leaving it an open string is what let
         // models emit the invented `format: "text"` (issue #113).
         format: { type: "string", enum: [...DOCUMENT_FORMATS] },
+        offset: { type: "integer", description: "Nonnegative Unicode position in masked selection" },
         maxBytes: numberSchema,
         maxPages: numberSchema,
         pagesFrom: numberSchema,

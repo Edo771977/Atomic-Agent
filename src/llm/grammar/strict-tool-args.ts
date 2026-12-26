@@ -193,8 +193,15 @@ function buildStrict(grammar: string, names: string[], schemas: ReadonlyMap<stri
 function convertTool(name: string, schema: unknown, table: RuleTable): ConvertedArgs | null {
   try {
     const seen = { plain: false };
+    // The strict native subset rejects numeric bounds. GBNF can
+    // enforce the reader's zero floor without weakening that wire schema.
+    const document = schema as { properties?: { offset?: { type?: string } } } | undefined;
+    const properties = document?.properties;
+    const bounded = name === "os.fs.read_document" && properties?.offset?.type === "integer"
+      ? { ...document, properties: { ...properties, offset: { ...properties.offset, minimum: 0 } } }
+      : schema;
     const converted = convertArgsSchema(
-      schema,
+      bounded,
       `args-${name}`,
       table,
       {

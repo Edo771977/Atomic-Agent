@@ -101,6 +101,7 @@ export interface BatchExecutionContext {
   sessionId: string;
   /** Owning turn birth forwarded unchanged to the registry. */
   sessionBirthId?: string;
+  documentScope?: object;
   stepIndex: number;
   signal: AbortSignal;
   /**

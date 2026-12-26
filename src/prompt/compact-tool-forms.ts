@@ -120,7 +120,7 @@ const FORMS: Record<string, CompactToolForm> = {
       "Replace text in a file (may require approval). oldString must match the file text exactly (copy it from os.fs.read, same indentation) and be unique unless replaceAll.",
   },
   "os.fs.read_document": {
-    summary: "Text from PDF, Office, ODF, RTF, EPUB, HTML or email files. Not for source code: use os.fs.read.",
+    summary: "Text from PDF, Office, ODF, RTF, EPUB, HTML or email files. Copy offset to resume. Not for source code: use os.fs.read.",
   },
   "os.fs.docx": { summary: "Create, append to (lists, tables, pictures) or find-and-replace in a Word .docx, optionally as tracked changes (may require approval).", tier: RARE },
   "os.fs.xlsx": { summary: "Create, write cells and formulas in, chart, or read an Excel .xlsx (writes may require approval).", tier: RARE },
