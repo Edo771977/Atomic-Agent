@@ -64,6 +64,7 @@ export const externalCriticalFiles = [
   'src/mentions/scoped-mentions.test.ts',
   'src/runtime/composition/runtime-mentions.test.ts',
   'src/tools/os/fs/fs-patch-plan-approval.test.ts',
+  'src/tools/os/fs/fs-write-retarget.test.ts',
   'src/tools/os/git/git-log-capture.test.ts',
 
   'src/tools/os/git/git-configured-programs.test.ts',

@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir, homedir } from "node:os";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApprovalGate,
   type ApprovalRequest,
@@ -17,14 +17,21 @@ import { buildOsFsPatchTool } from "./fs-patch.js";
  * is never an answer at all.
  */
 describe("os.fs.write retarget", () => {
+  let home: string;
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), "fs-write-retarget-"));
+    // Both approval scopes belong to this test. Never write into or
+    // recursively remove a fixed folder in the operator's home.
+    home = await mkdtemp(join(tmpdir(), "fs-write-retarget-"));
+    vi.stubEnv(process.platform === "win32" ? "USERPROFILE" : "HOME", home);
+    dir = join(home, "projects", "my folder");
+    await mkdir(dir, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+    await rm(home, { recursive: true, force: true });
   });
   it.each(["create", "append"])("passes every %s target into the turn grant", async mode => {
     let prompts = 0;
@@ -107,7 +114,7 @@ describe("os.fs.write retarget", () => {
     // workspace → home. One prompt covers one rung; the second prompt
     // is the operator confirming the rung they just moved to.
     const prompts: ApprovalRequest[] = [];
-    const outside = join(homedir(), ".atomic-agent-retarget-test", "out.txt");
+    const outside = join(home, "other folder", "out.txt");
     const gate = new ApprovalGate({
       emit: (req) => {
         prompts.push(req);
@@ -126,19 +133,13 @@ describe("os.fs.write retarget", () => {
       approvals: gate,
       approvalRequired: true,
     });
-    try {
-      const result = await tool.run({ path: "out.txt", content: "x" }, ctx());
-      expect(result.status).toBe("ok");
-      expect(prompts).toHaveLength(2);
-      expect(prompts[0]?.category).toBe("fs_write_workspace");
-      expect(prompts[1]?.category).toBe("fs_write_home");
-      expect(prompts[1]?.reason).toContain(outside);
-    } finally {
-      await rm(join(homedir(), ".atomic-agent-retarget-test"), {
-        recursive: true,
-        force: true,
-      });
-    }
+    const result = await tool.run({ path: "out.txt", content: "x" }, ctx());
+    expect(result.status).toBe("ok");
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]?.category).toBe("fs_write_workspace");
+    expect(prompts[1]?.category).toBe("fs_write_home");
+    expect(prompts[1]?.reason).toContain(outside);
+    expect(await readFile(outside, "utf8")).toBe("x");
   });
 
   it("refuses a retarget onto the agent's own config", async () => {
@@ -175,7 +176,7 @@ describe("os.fs.write retarget", () => {
           // Alternating rungs keeps every hop asking again.
           pathOverride:
             hop++ % 2 === 0
-              ? join(homedir(), ".atomic-agent-retarget-loop", `${hop}.txt`)
+              ? join(home, "other folder", `${hop}.txt`)
               : join(dir, `${hop}.txt`),
         }),
     });
@@ -183,16 +184,9 @@ describe("os.fs.write retarget", () => {
       approvals: gate,
       approvalRequired: true,
     });
-    try {
-      await expect(
-        tool.run({ path: "out.txt", content: "x" }, ctx()),
-      ).rejects.toThrow(/redirected more than/);
-    } finally {
-      await rm(join(homedir(), ".atomic-agent-retarget-loop"), {
-        recursive: true,
-        force: true,
-      });
-    }
+    await expect(
+      tool.run({ path: "out.txt", content: "x" }, ctx()),
+    ).rejects.toThrow(/redirected more than/);
   });
 
   it("ignores a pathOverride on a tool that never offered one", async () => {
