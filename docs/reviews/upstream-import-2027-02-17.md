@@ -254,12 +254,13 @@ Proposta per entrambi, trattare la scadenza prima di leggere codice e output, sc
 
 **Eseguiti** su ogni ramo `lint`, `imports:check`, `typecheck:tests` (659 diagnostici già registrati, nessuno nuovo) e `docs:check`. **Eseguito** `git merge-tree --write-tree` con main e fra ogni coppia senza conflitti. Rami indipendenti da main. Nessun ramo di prova, checkout di misura con HEAD scollegata. Nessuna PR unita.
 
-**Eseguita** la lettura delle PR aperte il 28/12/2026 alle 00:29 CET. Ordine proposto per priorità. La #437 resta fuori incarico.
+**Eseguita** la lettura delle PR aperte il 28/12/2026 alle 00:31 CET. Ordine proposto per priorità. La #437 resta fuori incarico.
 
 | Ordine e livello | PR | Testa | Verdi | In corso | Esclusi | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | 1 · normale | [#714](https://github.com/Edo771977/Atomic-Agent/pull/714) | `3443df7b33` | 22 | 0 | 0 | 0 |
 | 2 · normale | [#713](https://github.com/Edo771977/Atomic-Agent/pull/713) | `513facf40e` | 22 | 0 | 0 | 0 |
+| 3 · doc/test | [#715](https://github.com/Edo771977/Atomic-Agent/pull/715) | `936ca1ee6c` | 0 | 18 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 14 | 0 | 0 | 1 |
 
-Segue il rapporto al terzo posto, livello doc/test. Alla rilevazione non era ancora pubblicato. [Windows core reliability della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) è rosso.
+La fotografia della PR del rapporto riguarda il commit indicato. Il commit che la registra avvia nuovi controlli. [Windows core reliability della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) è rosso.
