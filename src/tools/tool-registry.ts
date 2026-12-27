@@ -1,4 +1,5 @@
 import { hash } from "node:crypto";
+import { isHeadRead, localReadPreview } from "./local-read-preview.js";
 import { resolveReplyReadPaths } from "./conversation/reply-read-paths.js";
 import { statSync } from "node:fs";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
@@ -403,7 +404,10 @@ export class ToolRegistry {
     if (aliased !== null) result = withAliasNote(result, aliased.note);
     // Secrets are masked first, so the cloud promotion, the spill file
     // and the untrusted framing below all see the marker, never the key.
-    if (masks) result = maskResultSecrets(result, this.knownSecrets());
+    if (masks && ctx.modelMode !== "cloud" && isHeadRead(name)) {
+      const known = [...knownSecretsFromEnv(), ...this.knownSecrets()];
+      result = localReadPreview(maskResultSecrets(result, known), known);
+    } else if (masks) result = maskResultSecrets(result, this.knownSecrets());
     // Outside text is framed before it is promoted or spilled (ATO-913):
     // the spill file then holds the framed, marker-neutralised page, not
     // the raw one, and the cloud promotion reads the framed copy too.
