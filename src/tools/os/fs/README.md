@@ -14,6 +14,28 @@ This area implements filesystem operations and the guards used by their mutation
 
 [Archive](../archive/) and [document readers](../read-document/) retain separate owners. Path/home expansion remains shared in [expand-home](../expand-home.ts).
 
+## Reading text in parts
+
+[The scanner](fs-read-scan.ts) checks the opened regular file, snapshots its
+size and reads at most 16 MiB per invocation in 256 KiB blocks. Positive
+offsets count from the start. Negative offsets count from the actual end.
+For a larger file only whole lines inside the scanned region are available.
+A suffix with unknown absolute positions has no invented numbers or coverage.
+The limit is independent of the output budget. A change during the read
+requires a retry. The live session retains up to 256 fingerprints for
+continuity warnings, separately from the per-turn pre-edit notice.
+
+[The page](fs-read-page.ts) masks before selecting lines, retains internal
+blank lines, and counts source bytes from the selected offset. Local reads
+use the smaller of 8,000 UTF-16 units and their guaranteed batch share
+(600 minimum). This happens before the loop tracker receives a result.
+Local text uses LF between lines and drops one final terminator. An explicit
+limit satisfied before EOF only notes that the file continues. Otherwise
+copy the final call to continue. A line too long for one result points to
+a fresh plain document read from the beginning, including for JS or JSON.
+That reader has separate extraction limits. A complete unnumbered cloud
+read without range arguments preserves the original line endings.
+
 ## Core operation contracts
 
 Each of the 14 operations above has an import-free `fs-*-contract.ts` owner for definition metadata, descriptor, JSON schema and resource class. Execution, prompt and taxonomy select explicit projections at their existing positions. Role admissions, read targets and approval policy remain separate. [The contract guide](docs/contracts.md) maps pure parsers and the intentional contextual validation boundaries; adding an import to any contract fails the dependency check.

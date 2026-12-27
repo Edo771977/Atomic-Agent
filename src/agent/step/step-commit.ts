@@ -497,10 +497,8 @@ export function appendBatchedTurns(params: AppendBatchedTurnsParams): SessionSta
 /**
  * The `read` field of a result row: what an `os.fs.read` read, so the
  * prompt can show a repeat of it as a pointer while the first read is in
- * view (`findReadRepeats`). Taken from the result, so a row whose text
- * a batch cap cut still names the whole read; a pointer is only drawn
- * between rows whose stored texts match, so a cut row never stands for,
- * or is stood for by, a different cut of the same lines.
+ * view. Live file reads already fit the guaranteed batch share when the
+ * tracker sees them. A pointer also requires matching stored texts.
  */
 function readTurnField(result: CompressedToolResult): {
   read?: ReadTurnIdentity;

@@ -48,10 +48,8 @@ export interface ReadObservation {
    */
   numbered: boolean;
   /**
-   * Whether the file has content past `totalLines` that the read's byte
-   * budget hid. Only used to word the notice honestly — a repeat of an
-   * unreachable range is still a repeat, but the fix for it is a bigger
-   * `maxBytes`, not a different offset.
+   * The retrieval budget was smaller than the file. The tool can still
+   * reach later lines by offset. Legacy traces may have only a prefix.
    */
   truncated: boolean;
 }

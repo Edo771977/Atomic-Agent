@@ -278,6 +278,7 @@ export async function executeBatch(
         workingDir: ctx.workingDir,
         sessionId: ctx.sessionId,
         ...(input.call.tool === "os.fs.read_document" ? { documentScope: ctx.documentScope } : {}),
+        ...(input.call.tool === "os.fs.read" ? { documentScope: ctx.documentScope, readCharCap: ctx.readCharCap } : {}),
         ...(ctx.sessionBirthId !== undefined ? { sessionBirthId: ctx.sessionBirthId } : {}),
         stepIndex: ctx.stepIndex,
         signal: ctx.signal,

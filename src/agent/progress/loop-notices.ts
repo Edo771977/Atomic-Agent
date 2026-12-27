@@ -130,7 +130,7 @@ export function formatReadRepeatNotice(verdict: {
   }
   if (empty && verdict.truncated === true) {
     lines.push(
-      `The file is larger than this read's \`maxBytes\` budget, so everything past line ${verdict.totalLines} is invisible to it no matter which \`offset\` you pass. Raise \`maxBytes\` to reach further into the file, or work with the part you can already see.`,
+      `The file is larger than this read's \`maxBytes\` budget, so to read past line ${verdict.totalLines} try a later \`offset\`. Raise \`maxBytes\` if a single line does not fit.`,
     );
   } else if (empty) {
     lines.push(

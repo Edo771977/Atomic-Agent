@@ -13,6 +13,13 @@ import {
  */
 const MIN_SHARE_CHARS = 600;
 
+// Coverage and tool events precede batch commit, including when a batch is
+// split into waves. Reserve the guaranteed share of the original batch.
+// Other results may still use the remaining room through fairShare.
+export function guaranteedReadShare(count: number, cap: number): number {
+  return Math.min(TOOL_RESULT_RENDER_CAP_CHARS, Math.max(MIN_SHARE_CHARS, Math.floor(cap / count)));
+}
+
 /**
  * Fit the summaries of one batched step into `capChars` without erasing
  * any of them. Every result gets an equal share, and results shorter than

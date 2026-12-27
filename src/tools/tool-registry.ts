@@ -31,6 +31,8 @@ import type { ResolvedModelMode } from "../llm/model-mode.js";
 export interface ToolContext {
   /** Registry-owned current credential masker for tools that truncate source content. */
   documentScope?: object;
+  /** Guaranteed local share before file coverage is recorded. */
+  readCharCap?: number;
   documentMaskVersion?: () => string;
   maskToolOutput?: (text: string) => string;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */

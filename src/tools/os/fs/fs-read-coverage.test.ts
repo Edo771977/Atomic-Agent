@@ -142,7 +142,7 @@ describe("os.fs.read coverage detail", () => {
 
   it("credits a byte-truncated read with only the lines it returned", async () => {
     await writeFile(join(dir, "big.txt"), "aaaa\nbbbb\ncccc\ndddd\n", "utf8");
-    // 10 bytes reaches into line 3 only; lines 3 and 4 were never returned
+    // 10 bytes ends before line 3; lines 3 and 4 were never returned
     // in full and must not appear as covered.
     const result = await osFsReadTool.run(
       { path: "big.txt", maxBytes: 10 },
@@ -151,8 +151,8 @@ describe("os.fs.read coverage detail", () => {
     expect(result.details.truncated).toBe(true);
     const coverage = parseReadCoverage(result.details)!;
     expect(coverage.startLine).toBe(1);
-    expect(coverage.endLine).toBeLessThan(4);
-    expect(coverage.totalLines).toBeLessThan(4);
+    expect(coverage.endLine).toBe(2);
+    expect(coverage.totalLines).toBe(4);
   });
 
   it("reports an empty span for a read past the end of the file", async () => {

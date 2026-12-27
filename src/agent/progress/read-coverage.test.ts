@@ -569,27 +569,18 @@ describe("read-coverage detection end to end", () => {
     });
     expect(signals).toHaveLength(1);
     const read = signals[0]!.read!;
-    expect(read.totalLines).toBeGreaterThan(0);
-    expect(read.totalLines).toBeLessThan(200);
-    expect(read.covered).toBe(`1-${read.totalLines}`);
+    expect(read.totalLines).toBe(200);
+    expect(read.covered).toBe("1-51");
+    expect(read.startLine).toBe(5);
+    expect(read.endLine).toBe(9);
   });
 
-  it("treats a widened byte window as a new version, not a repeat", async () => {
-    // A larger `maxBytes` reads a longer prefix, so the fingerprint moves
-    // and coverage resets. That is a deliberately missed detection (the
-    // model may genuinely be reaching for content the cap hid), never a
-    // false one.
-    expect(
-      await runRead(dir, tracker, { path: "src.ts", maxBytes: 400 }),
-    ).toEqual([]);
-    expect(
-      await runRead(dir, tracker, {
-        path: "src.ts",
-        maxBytes: 4000,
-        offset: 1,
-        limit: 5,
-      }),
-    ).toEqual([]);
+  it("recognizes covered lines after widening the byte window", async () => {
+    expect(await runRead(dir, tracker, { path: "src.ts", maxBytes: 400 })).toEqual([]);
+    const repeated = await runRead(dir, tracker, { path: "src.ts", maxBytes: 4000, offset: 1, limit: 5 });
+    expect(repeated).toHaveLength(1);
+    expect(repeated[0]!.read).toMatchObject({ startLine: 1, endLine: 5, covered: "1-51" });
+    expect(await runRead(dir, tracker, { path: "src.ts", maxBytes: 4000, offset: 52 })).toEqual([]);
   });
 
   it("does not flag a numbered re-read of a range read plainly", async () => {
@@ -619,35 +610,20 @@ describe("read-coverage detection end to end", () => {
     expect(signals[0]?.detector).toBe("read_repeat");
   });
 
-  it("blames the byte cap when the requested lines are behind it", async () => {
-    // 200 lines of ~9 bytes; a 300-byte cap makes everything past line ~30
-    // unreachable. The model asking for line 150 twice is not re-reading a
-    // covered range — it is asking for something no `offset` can deliver —
-    // so the signal has to carry that fact through to the notice.
+  it("credits far ranges under a small byte budget and warns on their repetition", async () => {
     const cap = { path: "src.ts", maxBytes: 300 };
-    expect(
-      await runRead(dir, tracker, { ...cap, offset: 1, limit: 5 }),
-    ).toEqual([]);
-    expect(
-      await runRead(dir, tracker, { ...cap, offset: 150, limit: 10 }),
-    ).toHaveLength(1);
-    const signals = await runRead(dir, tracker, {
-      ...cap,
-      offset: 170,
-      limit: 10,
-    });
+    expect(await runRead(dir, tracker, { ...cap, offset: 1, limit: 5 })).toEqual([]);
+    expect(await runRead(dir, tracker, { ...cap, offset: 150, limit: 10 })).toEqual([]);
+    expect(await runRead(dir, tracker, { ...cap, offset: 170, limit: 10 })).toEqual([]);
+    const signals = await runRead(dir, tracker, { ...cap, offset: 170, limit: 10 });
     expect(signals).toHaveLength(1);
     const read = signals[0]!.read!;
-    expect(read.startLine).toBe(0);
-    expect(read.endLine).toBe(0);
-    expect(read.truncated).toBe(true);
-    expect(read.totalLines).toBeLessThan(200);
-    const notice = formatReadRepeatNotice({
-      count: signals[0]!.count,
-      ...read,
-    });
-    expect(notice).toContain("Raise `maxBytes`");
-    expect(notice).not.toContain("Re-reading a covered range");
+    expect(read.startLine).toBe(170);
+    expect(read.endLine).toBe(179);
+    expect(read.totalLines).toBe(200);
+    const notice = formatReadRepeatNotice({ count: signals[0]!.count, ...read });
+    expect(notice).not.toContain("Raise `maxBytes`");
+    expect(notice).toContain("Re-reading a covered range");
   });
 
   it("blames the offset, not the cap, past the end of a fully readable file", async () => {
