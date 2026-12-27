@@ -66,6 +66,8 @@ export const externalCriticalFiles = [
   'src/tools/os/fs/fs-patch-plan-approval.test.ts',
   'src/tools/os/fs/fs-write-retarget.test.ts',
   'src/tools/os/proc/proc-list-header.test.ts',
+  'src/agent/progress/read-coverage.test.ts',
+  'src/agent-profiles/profile-loader.test.ts',
   'src/tools/os/git/git-log-capture.test.ts',
 
   'src/tools/os/git/git-configured-programs.test.ts',

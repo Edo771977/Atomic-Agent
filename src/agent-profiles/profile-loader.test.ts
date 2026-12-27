@@ -17,7 +17,8 @@ describe("loadAgentProfiles (ATO-566)", () => {
   let configFile: string;
 
   beforeEach(() => {
-    base = realpathSync(mkdtempSync(join(tmpdir(), "agent-profiles-")));
+    // Startup trust is keyed by the native spelling, including TEMP aliases.
+    base = realpathSync.native(mkdtempSync(join(tmpdir(), "agent-profiles-")));
     repo = join(base, "repo");
     state = join(base, "state");
     mkdirSync(repo);
@@ -104,7 +105,7 @@ describe("loadAgentProfiles (ATO-566)", () => {
     const outside = join(base, "outside");
     put(outside, "evil.md", "EVIL");
     mkdirSync(join(repo, ".claude"), { recursive: true });
-    symlinkSync(outside, join(repo, ".claude/agents"));
+    symlinkSync(outside, join(repo, ".claude/agents"), process.platform === "win32" ? "junction" : "dir");
     const set = load({ startupTrust: trust([".claude/agents/evil.md"]) });
     expect(set.get("evil")).toBeUndefined();
     expect(set.diagnostics.join("\n")).toContain("outside the workspace");
