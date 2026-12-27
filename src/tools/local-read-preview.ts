@@ -7,12 +7,17 @@ export function isHeadRead(name: string): boolean {
 }
 
 /** Count UTF-16 units on the masked text, including any blank lines. */
-export function readPrefix(text: string, cap: number, total = text.length): string {
+function readPrefix(text: string, cap: number, total = text.length): string {
   if (total <= cap && text.length === total) return text;
-  const marker = (hidden: number) => "\n… [omitted " + hidden + " chars]";
+  const marker = (hidden: number) => "\n… [" + hidden + " chars cut]";
   let end = Math.min(text.length, cap - marker(total).length);
   if (end > 0 && /[\ud800-\udbff]/.test(text[end - 1]!)) end--;
   return text.slice(0, end) + marker(total - end);
+}
+
+/** Leave room for the native message's suffix only on clipped reads. */
+export function clipboardPrefix(text: string, cap: number, total = text.length): string {
+  return total <= cap ? text : readPrefix(text, cap - " (truncated)".length, total);
 }
 
 /** Use the intact masked source before the spill notice is prepended. */
@@ -34,6 +39,7 @@ export function localReadPreview(result: CompressedToolResult, known: readonly K
       }
     }
   }
-  const summary = readPrefix(prefix, prefix === text ? cap : Math.min(cap, text.length - 1), text.length);
+  const summary = clipboard ? clipboardPrefix(text, cap)
+    : readPrefix(prefix, prefix === text ? cap : Math.min(cap, text.length - 1), text.length);
   return retainToolOutput(result, { ...result, details, summary, truncated: summary !== text || result.fullOutputTruncated === true });
 }

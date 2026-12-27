@@ -24,14 +24,16 @@ it("counts the hidden clipboard suffix even after sharing a batch, without spill
   expect(result.details.fullOutputPath).toBeUndefined();
   expect(result.truncated).toBe(true);
   expect(result.summary.length).toBeLessThanOrEqual(8000);
+  expect((result.summary + " (truncated)").length).toBeLessThanOrEqual(8000);
   const batch = capBatchSummaries([result, result, result], [{}, {}, {}], 6000);
   for (const summary of [result.summary, ...batch]) {
     expect(summary.startsWith("first\n\n0001")).toBe(true);
-    const match = /\n… \[omitted (\d+) chars\]$/.exec(summary)!;
+    const match = /\n… \[(\d+) chars cut\]$/.exec(summary)!;
     expect(Number(match[1])).toBe(input.length - match.index);
     expect(summary.slice(0, match.index)).toBe(input.slice(0, match.index));
   }
   expect(batch.every(s => s.length <= 2000)).toBe(true);
+  expect(batch.every(s => (s + " (truncated)").length <= 2000)).toBe(true);
   const cloud = await registry.invoke(result.tool, {}, { ...ctx, modelMode: "cloud" });
   expect(cloud.summary).toBe(input);
   expect(cloud.truncated).toBe(false);
@@ -40,7 +42,7 @@ it("counts the hidden clipboard suffix even after sharing a batch, without spill
 it("masks a configured value straddling a cut before taking any prefix", async () => {
   const registry = new ToolRegistry({ knownSecrets });
   registry.register(osClipboardReadTool);
-  for (const at of [1978, 7968]) {
+  for (const at of [1978, 7959, 7968]) {
     read.mockResolvedValueOnce(".".repeat(at) + secret + rows);
     const result = await registry.invoke("os.clipboard.read", {}, ctx);
     expect(result.summary).not.toContain("Fixture");

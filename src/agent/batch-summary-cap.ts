@@ -1,5 +1,5 @@
 import { entrySummary } from "../tools/os/archive/entry-summary.js";
-import { readPrefix } from "../tools/local-read-preview.js";
+import { clipboardPrefix } from "../tools/local-read-preview.js";
 import { documentPart } from "./document-summary.js";
 import {
   TOOL_RESULT_RENDER_CAP_CHARS,
@@ -48,10 +48,10 @@ export function capBatchSummaries(
     if (r.tool === "os.fs.read_document" && r.details?.format) {
       return documentPart(r.summary, r.details, calls[i]?.args ?? {}, Math.min(share, TOOL_RESULT_RENDER_CAP_CHARS));
     }
-    if (r.summary.length <= share) return r.summary;
     if (r.tool === "os.clipboard.read" && typeof r.details?.maskedChars === "number") {
-      return readPrefix(r.summary, share, r.details.maskedChars);
+      return clipboardPrefix(r.summary, Math.min(share, TOOL_RESULT_RENDER_CAP_CHARS), r.details.maskedChars);
     }
+    if (r.summary.length <= share) return r.summary;
     if (r.tool === "os.fs.read") {
       return capReadSummary(
         r.summary,
