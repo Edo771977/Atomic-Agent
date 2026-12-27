@@ -1,3 +1,6 @@
+import { knownSecretsFromEnv, maskSecrets } from "../../../error-reporting/secret-detector.js";
+import { entrySummary } from "./entry-summary.js";
+import { safeBoundary } from "../read-document/document-position.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import {
@@ -8,18 +11,7 @@ import {
 
 const DEFAULT_MAX_BYTES = 256 * 1024;
 
-/**
- * Ceiling on the stored body, on top of the caller's `maxBytes`.
- *
- * Everything above it is dead weight rather than extra context:
- * `TOOL_RESULT_RENDER_CAP_CHARS` in `session/conversation-turn.ts` re-cuts
- * every tool result to 8000 chars at render time and this tool is not one
- * of the exempt ones, so the default 256 KiB only ever reached the model
- * as its first 8000 chars anyway. Capping here costs the model not one
- * character it used to see, and buys a `truncated: true` and a "…
- * [truncated]" marker the render-time cut cannot produce, because by then
- * nobody is listening for it.
- */
+// Local ceiling, including the recovery instructions.
 const ENTRY_SUMMARY_MAX_CHARS = 8_000;
 
 export interface ReadEntryToolOptions {
@@ -81,6 +73,26 @@ export function buildOsFsArchiveReadEntryTool(
         encoding,
       };
       if (warning) details.warning = warning;
+
+      if (ctx.modelMode !== "cloud") {
+        const known = knownSecretsFromEnv();
+        const mask = (value: string) => {
+          const masked = maskSecrets(value, known);
+          return ctx.maskToolOutput?.(masked) ?? masked;
+        };
+        let visible = mask(text);
+        if (truncated && encoding === "utf8") {
+          // A byte boundary can split a credential. Only the common
+          // masked prefix is safe and within the requested source range.
+          const whole = mask(body.toString("utf8"));
+          let end = 0;
+          while (end < visible.length && visible[end] === whole[end]) end++;
+          visible = whole.slice(0, safeBoundary(whole, end));
+        }
+        const summary = entrySummary(visible, ENTRY_SUMMARY_MAX_CHARS, truncated);
+        return { tool: "os.fs.archive.read_entry", status: "ok", details, summary,
+          truncated: truncated || summary !== visible };
+      }
 
       return compressToolResult(
         {

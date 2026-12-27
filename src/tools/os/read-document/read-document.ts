@@ -1,5 +1,5 @@
 import { hash } from "node:crypto";
-import { digest, DocumentPositions, locate, safeBoundary } from "./document-position.js";
+import { digest, DocumentPositions, locate, OMITTED_TEXT_NOTICE, safeBoundary } from "./document-position.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../../error-reporting/secret-detector.js";
 import { processSecrets } from "../../../error-reporting/process-secrets.js";
 import type { Stats } from "node:fs";
@@ -136,14 +136,15 @@ export function buildOsFsReadDocumentTool(
       positions.remember(key, version, result);
       const { start, points } = locate(result.text, offset);
       const notice = offset > 0 && !previous ? "[Continuity unverified. Check the source.]\n" : "";
-      const truncated = result.truncated === true || (local && result.textOmitted === true);
-      if (offset > 0 && start === result.text.length && !(local && truncated)) {
+      const truncated = result.truncated === true || result.textOmitted === true;
+      const omitted = !local && result.textOmitted === true;
+      if (offset > 0 && start === result.text.length && !omitted && !(local && truncated)) {
         return compressToolResult({ tool: "os.fs.read_document", status: "ok",
           output: notice + "End of extracted text (" + points + " Unicode code points)." });
       }
       const remaining = result.text.slice(start);
       const stop = local && remaining.length > 8000 ? safeBoundary(remaining, 8000) : remaining.length;
-      const text = notice + remaining.slice(0, stop);
+      const text = notice + remaining.slice(0, stop) + (omitted ? OMITTED_TEXT_NOTICE : "");
       const details: Record<string, unknown> = {
         path: mask(args.absolute),
         offset: points,
@@ -152,6 +153,7 @@ export function buildOsFsReadDocumentTool(
         ...(mask(args.path) !== args.path || args.sheets?.some(s => typeof s === "string" && mask(s) !== s)
           ? { privateArgs: true } : {}),
         format: result.format,
+        ...(omitted && { textOmitted: true }),
         truncated,
         ...(local && result.retryMaxBytes && { retryMaxBytes: result.retryMaxBytes }),
         warnings: result.warnings,

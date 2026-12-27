@@ -1,7 +1,9 @@
 import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildOsFsArchiveReadEntryTool } from "../tools/os/archive/read-entry-tool.js";
+import { resetConfigCache } from "../config/index.js";
 import { executeStep } from "./step-executor.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import { userTurn } from "../session/conversation-turn.js";
@@ -21,6 +23,7 @@ const secret = "document-boundary-private-value";
 let dir: string;
 function reader(options: ReadDocumentOptions = {}, session = createEmptySessionState({ id: "document", workingDir: dir }),
   registry = new ToolRegistry({ knownSecrets: () => [{ label: "fixture", value: secret, exact: true }] })) {
+  if (!registry.has("os.fs.archive.read_entry")) registry.register(buildOsFsArchiveReadEntryTool());
   if (!registry.has("os.fs.read_document")) registry.register(buildOsFsReadDocumentTool(options));
   session.turns = [userTurn("read")];
   async function batch(path: string, selections: Record<string, unknown>[], mode: "local" | "cloud" = "local") {
@@ -33,7 +36,7 @@ function reader(options: ReadDocumentOptions = {}, session = createEmptySessionS
       grammar: "", profile: PLAIN_INSTRUCT_PROFILE, toolTransport: "native_tools", toolCallAdapter: null,
       supportsSlotAffinity: false, contextWindow: 200000, profileWindowApplies: false,
       llmComplete: async () => ({ ...fakeAnswer(mode), toolCalls: selections.map(args => ({
-        function: { name: "os__fs__read_document", arguments: JSON.stringify({ path, ...args }) },
+        function: { name: args.entry ? "os__fs__archive__read_entry" : "os__fs__read_document", arguments: JSON.stringify({ path, ...args }) },
       })) }) });
     const prompt = buildPrompt({ ...ctx, session: nextSession, modelMode, toolTransport: "native_tools",
       suppressReasoningPrefill: true, contextWindow: 200000 });
@@ -124,19 +127,49 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document text 
   });
   afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
 
-  it("starts at the first of 7600 paragraphs and leaves cloud output intact", async () => {
+  it.each([3000, 9000])("keeps the first of %i archive lines and gives an approved way forward", async count => {
+    const Zip = (await import("jszip")).default;
+    const zip = new Zip();
+    const path = "nested folder/data.zip";
+    const entry = "data.txt";
+    const text = Array.from({ length: count }, (_, i) => "Line " + (i + 1)).join("\n");
+    zip.file(entry, text);
+    zip.file("secret.txt", "a".repeat(90) + secret + "tail");
+    zip.file("small.txt", "complete");
+    await writeFile(join(dir, path), await zip.generateAsync({ type: "nodebuffer" }));
+    const run = reader();
+    expect(await run(path, { entry }, "cloud")).toBe(text);
+    expect(await run(path, { entry: "small.txt" })).toBe("complete");
+    const local = await run(path, { entry });
+    expect(local.startsWith("Line 1\nLine 2\n")).toBe(true);
+    expect(local.length).toBeLessThanOrEqual(8000);
+    expect(local.slice(-220)).toMatch(/truncated.*approval.*os\.fs\.archive\.extract.*os\.fs\.read/);
+    expect(await run(path, { entry: "secret.txt", maxBytes: 105 })).toContain("os.fs.archive.extract");
+    vi.stubEnv("ATOMIC_AGENT_BATCH_TOOL_RESULT_CHAR_CAP", "4000");
+    resetConfigCache();
+    try {
+      const both = await run.batch(path, [{ entry }, { entry }]);
+      for (const body of both) {
+        expect(body.startsWith("Line 1\n")).toBe(true);
+        expect(body.length).toBeLessThanOrEqual(2000);
+        expect(body.slice(-220)).toContain("os.fs.archive.extract");
+      }
+    } finally { vi.unstubAllEnvs(); resetConfigCache(); }
+  });
+
+  it("starts at the first of 7600 paragraphs and warns when cloud extraction ends early", async () => {
     const path = "nested folder/long page.html";
     const html = Array.from({ length: 7600 }, (_, i) => "<p>P" + (i + 1) + " <b>text</b> " + "x".repeat(54) + "</p>").join("");
     await writeFile(join(dir, path), html);
     const local = await message(path);
     const cloud = await message(path, {}, "cloud");
     const expected = Array.from({ length: 7600 }, (_, i) => "P" + (i + 1) + " text " + "x".repeat(54)).join("\n");
-    expect(cloud === expected.slice(0, 393216)).toBe(true);
+    expect(cloud === expected.slice(0, 393216) + hardStop).toBe(true);
     expect(local.startsWith("P1 text")).toBe(true);
     expect(local.length).toBeLessThanOrEqual(8000);
     expect(local.slice(-180)).toMatch(/truncated/i);
     expect(local).not.toContain("pagesFrom");
-    await reconstruct(path, cloud, {}, {}, hardStop);
+    await reconstruct(path, expected.slice(0, 393216), {}, {}, hardStop);
   }, 30_000);
 
   it.each([true, false])("reassembles two 600-row sheets, batched=%s", async together => {
@@ -205,11 +238,14 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document text 
       "<p>P" + i + " " + "x".repeat(44) + "</p>").join(""));
     const run = reader();
     const cloud = await run(path, {}, "cloud");
-    expect(cloud).toHaveLength(393216);
-    expect(await run(path, { offset: 393200 })).toBe(cloud.slice(393200) + hardStop);
+    expect(cloud).toHaveLength(393216 + hardStop.length);
+    expect(cloud.endsWith(hardStop)).toBe(true);
+    expect(await run(path, { offset: 400000 }, "cloud")).toBe(hardStop);
+    expect(await run(path, { offset: 393200 })).toBe(cloud.slice(393200));
     expect(await run(path, { offset: 400000 })).toMatch(/original document continues.*cannot extract/i);
     await writeFile(join(dir, path), "<div>".repeat(500) + "visible" + "</div>".repeat(500));
     expect(await run(path)).toBe("visible");
+    expect(await run(path, {}, "cloud")).toBe("visible");
   }, 30_000);
 
   it("offers a working larger maxBytes call only after the last visible byte", async () => {
@@ -247,7 +283,9 @@ describe.runIf(process.env.ATOMIC_AGENT_WEB_WORKER_TEST === "1")("document text 
     const path = "limit." + format;
     await writeFile(join(dir, path), await zip.generateAsync({ type: "nodebuffer" }));
     const run = reader();
-    const full = await run(path, {}, "cloud");
+    const delivered = await run(path, {}, "cloud");
+    expect(delivered.endsWith(hardStop)).toBe(true);
+    const full = delivered.slice(0, -hardStop.length);
     expect(full.length).toBeGreaterThan(1000);
     expect(await run(path, { offset: full.length - 4 })).toBe(full.slice(-4) + hardStop);
     expect(await run(path, { offset: full.length })).toMatch(/original document continues/i);

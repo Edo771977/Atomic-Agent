@@ -61,3 +61,6 @@ export function locate(text: string, offset: number) {
   const start = safeBoundary(text, index);
   return { start, points: points - codePoints(text.slice(start, index)) };
 }
+
+export const OMITTED_TEXT_NOTICE =
+  "\n… [truncated] The original document continues. This reader cannot extract more text.";

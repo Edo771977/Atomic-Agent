@@ -47,6 +47,14 @@ a path that changes under masking is omitted. This performs no read, grants no
 access or trust, and is absent on failure, cancellation, other streams and
 `/api/events`. The protected PPTX writer and its budgets remain unchanged.
 
+### Reading archive entries
+
+Local archive previews keep the beginning. When the entry exceeds the
+byte, summary or batch allowance, the result describes the approved
+extraction route. Use a fresh destination and narrow the selection with
+the extract tool's include argument. Reading an entry itself writes no
+files and grants no approval.
+
 ### Long local document results
 
 Use the optional nonnegative integer `offset` to resume any format. Count
@@ -64,7 +72,9 @@ that continuity is unverified when resumed.
 
 The last local part reports missing source text, including for offsets past
 the extracted end. A byte-limited result can suggest restarting with a larger
-`maxBytes`. Formatting-only warnings do not indicate missing text.
+`maxBytes`. Cloud also marks the end of extracted text when the extractor reports
+omitted source text. The warning is outside the character offsets.
+Formatting-only warnings do not indicate missing text.
 
 Extraction limits still apply. Cloud keeps the complete selection if it
 fits or the link has no known window. Otherwise the [commit step](../../agent/cloud-document.ts)
