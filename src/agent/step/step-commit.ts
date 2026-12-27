@@ -21,11 +21,13 @@ import { resourceClassFor } from "../tool-resource-class.js";
 import { recordProgressNote, formatProgressNoteNotice, progressNoteText } from "../progress-note-reply.js";
 import { CancelledError } from "../../llm/index.js";
 import type { StepEvent } from "../step-events.js";
+import { fitCloudDocuments, type DocumentLink } from "../cloud-document.js";
 import { shortDocument } from "../document-summary.js";
 import { capBatchSummaries } from "../batch-summary-cap.js";
 import { assistantToolCallTurn, toolResultTurn, assistantReplyTurn } from "../../session/conversation-turn.js";
 import { polishReply, replyChannelForAnswer, type PolishReplyOptions } from "../reply-polish.js";
 export interface StepCommitArgs {
+  documentLink?: DocumentLink;
   ctx: StepContext;
   deps: StepDependencies;
   prompt: BuiltPrompt;
@@ -39,7 +41,9 @@ export interface StepCommitArgs {
   waveSplitNotice: string | undefined;
 }
 
-export function commitStepBatch(args: StepCommitArgs): StepOutcome {
+export function commitStepBatch(args: StepCommitArgs): StepOutcome;
+export function commitStepBatch(args: StepCommitArgs, compact: StepDependencies["compactForDocument"]): StepOutcome | Promise<StepOutcome>;
+export function commitStepBatch(args: StepCommitArgs, compact?: StepDependencies["compactForDocument"]): StepOutcome | Promise<StepOutcome> {
   const { ctx, deps, prompt, completion, reasoning, batchOutcome, stepDurationMs, progressNote, waveSplitNotice } = args;
   const { calls, suppressed, unverified, unsourced, batchSize, progressNoteIndex } = args.admission;
   let { trimmedBatchNotice } = args;
@@ -248,35 +252,43 @@ export function commitStepBatch(args: StepCommitArgs): StepOutcome {
     }
   }
 
-  void stepDurationMs; // captured for future cross-call observability hooks
-  // Folder projects were saved by the fold. Persist embedded projects
-  // before emitting their receipts. Only cloud steps checkpoint a cancelled batch.
-  if (batchOutcome.cancelled && modelMode !== "cloud") {
-    throw new CancelledError("batch cancelled mid-execution");
-  }
-  if (embeddedReports.length > 0 && deps.commitSession && writeReport) {
-    deps.commitSession(nextSession);
-    for (const [session, id] of embeddedReports) writeReport(session, id);
-  } else if (batchOutcome.cancelled) {
-    deps.commitSession?.(nextSession);
-  }
-  if (batchOutcome.cancelled) {
-    throw new CancelledError("batch cancelled mid-execution");
-  }
-  return {
-    toolCalls: outcomeCalls,
-    toolResults: outcomeResults,
-    completion,
-    prompt,
-    nextSession,
-    terminal,
-    loopSignals: batchOutcome.loopSignals,
-    ...(trimmedBatchNotice !== undefined ? { trimmedBatchNotice } : {}),
-    ...(waveSplitNotice !== undefined ? { waveSplitNotice } : {}),
-    ...(progressNote !== null
-      ? { progressNote: progressNoteText(progressNote) }
-      : {}),
+  const finish = (nextSession: SessionState): StepOutcome => {
+    void stepDurationMs; // captured for future cross-call observability hooks
+    // Folder projects were saved by the fold. Persist embedded projects
+    // before emitting their receipts. Only cloud steps checkpoint a cancelled batch.
+    if (batchOutcome.cancelled && modelMode !== "cloud") {
+      throw new CancelledError("batch cancelled mid-execution");
+    }
+    if (embeddedReports.length > 0 && deps.commitSession && writeReport) {
+      deps.commitSession(nextSession);
+      for (const [session, id] of embeddedReports) writeReport(session, id);
+    } else if (batchOutcome.cancelled) {
+      deps.commitSession?.(nextSession);
+    }
+    if (batchOutcome.cancelled) {
+      throw new CancelledError("batch cancelled mid-execution");
+    }
+    return {
+      toolCalls: outcomeCalls,
+      toolResults: outcomeResults,
+      completion,
+      prompt,
+      nextSession,
+      terminal,
+      loopSignals: batchOutcome.loopSignals,
+      ...(trimmedBatchNotice !== undefined ? { trimmedBatchNotice } : {}),
+      ...(waveSplitNotice !== undefined ? { waveSplitNotice } : {}),
+      ...(progressNote !== null
+        ? { progressNote: progressNoteText(progressNote) }
+        : {}),
+    };
   };
+  if (modelMode === "cloud" && args.documentLink && stepResults.some(result => result.tool === "os.fs.read_document")) {
+    const fitted = fitCloudDocuments(nextSession, ctx.session, stepResults, args.documentLink,
+      batchOutcome.cancelled ? undefined : compact);
+    return fitted instanceof Promise ? fitted.then(finish) : finish(fitted);
+  }
+  return finish(nextSession);
 }
 
 

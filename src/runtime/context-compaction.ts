@@ -164,11 +164,18 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
     const stalled = autoTimedOut.get(id);
     if (stalled && !request && !options.requested && stalled.route === routeKey() &&
         (prompt.compactionBudget?.activeTokens ?? 0) < stalled.tokens * AUTO_RETRY_AFTER_TIMEOUT_GROWTH) return undefined;
+    // The journal before this preview ends at the last request. Keep every
+    // result of a new document batch together until inference has seen it.
+    const sent = input.session.cloudContext?.turnsThrough;
+    const protectBatch = prompt.cloudContext && sent !== undefined && input.session.turns.slice(sent)
+      .some(turn => turn.kind === "tool_result" && turn.tool === "os.fs.read_document");
     if (prompt.cloudContext) input = { ...input, session: { ...input.session, cloudContext: prompt.cloudContext } };
     // The same profile the step's own prompt budget follows (`buildPrompt`'s low water).
     const prefixReuse = input.profileWindowApplies === false ? undefined : input.profile?.prefixReuse;
     const decide = (measured?: number) => decideCompaction(input.session, prompt, config, request ? "manual" : options.requested,
-      { ...(prefixReuse ? { prefixReuse } : {}), ...(measured !== undefined ? { measuredActiveTokens: measured } : {}) });
+      { ...(prefixReuse ? { prefixReuse } : {}), ...(measured !== undefined ? { measuredActiveTokens: measured } : {}),
+        ...(protectBatch ? { cloudCutLimit: sent } : {}),
+        ...(options.pendingDocument && prompt.cloudContext ? { pendingDocument: true } : {}) });
     const measureText = request ? null : exactCountCandidate(input.session, prompt, config, options.requested);
     let counter: TokenCounter | undefined;
     if (measureText !== null) {
@@ -252,6 +259,7 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
       if (request && !request.running && !request.queued) enqueue(id, request);
       deps.background?.schedule(id);
     },
+    automaticEnabled: () => deps.config().auto,
     beforeStep(input, options) {
       deps.background?.cancel(input.session.id);
       const request = requests.get(input.session.id);

@@ -417,5 +417,5 @@ async function executeStepInner(
     }
   }
 
-  return commitStepBatch({ ctx, deps, prompt, completion, reasoning, admission, batchOutcome, stepDurationMs, progressNote, trimmedBatchNotice: policy.trimmedBatchNotice, waveSplitNotice: policy.waveSplitNotice });
+  return commitStepBatch({ ctx, deps, documentLink: prepared.documentLink(), prompt, completion, reasoning, admission, batchOutcome, stepDurationMs, progressNote, trimmedBatchNotice: policy.trimmedBatchNotice, waveSplitNotice: policy.waveSplitNotice }, deps.compactForDocument);
 }

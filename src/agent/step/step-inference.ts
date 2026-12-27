@@ -1,3 +1,4 @@
+import { smallerDocumentLink, type DocumentLink } from "../cloud-document.js";
 import { CompletionBoundary, attachCompletionBoundary } from "../../llm/provider/completion-boundary.js";
 import { recordRestrictedProjectLessonExposure } from "../../session/project-lesson-exposure.js";
 import type { StepContext, StepDependencies, LlmStreamParams } from "./step-contract.js";
@@ -445,6 +446,8 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
             : {}),
         }),
   };
+  // Keep the actual link's projection inputs private to this step.
+  let documentLink: DocumentLink = { input: promptInput, tools: llmParams.tools, toolWireNames: llmParams.toolWireNames, strict: deps.strictTools };
   if (deps.modelModePolicy) {
     llmParams.prepareForLink = (link) => {
       // No latch and no primary window for a link: neither the primary's
@@ -471,7 +474,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
       delete linkPromptInput.compactPrompt;
       delete linkPromptInput.compactPromptWindow;
       delete linkPromptInput.toolSchemaParts;
-      const next = buildPrompt({ ...linkPromptInput, session: ctx.session, modelMode: link.modelMode,
+      const input: BuildPromptInput = { ...linkPromptInput, session: ctx.session, modelMode: link.modelMode,
         toolTransport: link.transport, contextWindow: link.contextWindow, profileWindowApplies: false,
         ...(link.transport === "native_tools"
           ? toolSchemaPromptInput(linked?.promptInput.toolSchemaTokens !== undefined
@@ -480,7 +483,10 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
           : { toolSchemaTokens: 0 }),
         suppressReasoningPrefill: link.transport === "native_tools" || template.useServerTemplate,
         completionMaxTokens: link.maxTokens ?? ctx.maxOutputTokens ?? getConfig().localModels.completionMaxTokens,
-      });
+      };
+      documentLink = { input, tools: wire ? wire.tools : llmParams.tools,
+        toolWireNames: wire ? wire.toolWireNames : llmParams.toolWireNames, strict: linkDeps.strictTools };
+      const next = smallerDocumentLink(buildPrompt(input), documentLink, prompt.contextBudget?.window ?? null);
       if (next.cloudContext) ctx.session = { ...ctx.session, cloudContext: next.cloudContext };
       deps.onEvent?.(attachCompletionBoundary({ type: "prompt_built" as const, prompt: next, slotId: slot.slotId }, completionBoundary));
       // A fallback link's own window may be too small for the tools (ATO-1678).
@@ -494,7 +500,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
     };
   }
   if (prompt.contextBudget) assertContextCapacity(prompt.text + JSON.stringify(llmParams.tools ?? []), prompt.contextBudget);
-  return { prompt, slot, replyCap, stepDescriptors, stepToolDescriptors, grammarPrompt, promptCarriesPrefill, thinkingOff, llmParams,
+  return { prompt, slot, replyCap, documentLink: () => documentLink, stepDescriptors, stepToolDescriptors, grammarPrompt, promptCarriesPrefill, thinkingOff, llmParams,
     reasoningBoundFor,
     reasoningBudgetTokens: ctx.reasoningBudgetTokens ?? getConfig().localModels.reasoningBudgetTokens };
 }
