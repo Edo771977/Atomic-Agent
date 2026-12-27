@@ -340,11 +340,13 @@ Status e Owner, aggiunti prima di aprire la PR. **Eseguito** anche
 `git merge-tree --write-tree` con main e fra tutte le coppie della notte,
 senza conflitti.
 
-**Eseguita** la lettura delle PR aperte alle 09:39 CET, prima del push
-del rapporto.
+**Eseguita** la lettura delle PR aperte alle 09:45 CET dopo l'apertura
+della PR del rapporto. Tutte le PR della notte hanno base main. Il commit
+che registra questa fotografia riavvia i controlli del solo rapporto.
 
 | Ordine e livello | PR | Testa | Verdi | In corso | In coda | Saltati | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 · sicurezza | [#706](https://github.com/Edo771977/Atomic-Agent/pull/706) | `52ae0df558` | 12 | 11 | 0 | 0 | 0 |
 | 2 · sicurezza | [#707](https://github.com/Edo771977/Atomic-Agent/pull/707) | `3e5da71070` | 12 | 11 | 0 | 0 | 0 |
+| 3 · doc/test | [#708](https://github.com/Edo771977/Atomic-Agent/pull/708) | `86315522d0` | 0 | 0 | 18 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 14 | 0 | 0 | 0 | 1 |
