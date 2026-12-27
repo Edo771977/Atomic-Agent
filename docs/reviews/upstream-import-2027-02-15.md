@@ -1,5 +1,8 @@
 # Notte 73 · Lettura di codice, archivi e documenti
 
+Status: review
+Owner: docs/reviews/
+
 Rilievi del **27 dicembre 2026**. Il nome del rapporto segue la serie.
 Base verificata con `git fetch origin main` e controllo degli antenati.
 `a4afc329e3` comprende i merge di #703 (`b7dd19816f`) e #704.
@@ -329,6 +332,13 @@ Ordine consigliato A, B, rapporto. Tre rami separati da main. A e B
 toccano porzioni diverse del limite di batch. Nessun ramo di prova.
 Nessuna PR unita. La [verifica Windows di #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493)
 rimane rossa. Ramo lasciato invariato.
+
+**Eseguiti** su tutti i rami `lint`, `imports:check`, `typecheck:tests`
+e `docs:check`. Nessun errore di tipo nuovo rispetto ai 659 diagnostici
+già registrati. Il primo controllo del rapporto ha richiesto i metadati
+Status e Owner, aggiunti prima di aprire la PR. **Eseguito** anche
+`git merge-tree --write-tree` con main e fra tutte le coppie della notte,
+senza conflitti.
 
 **Eseguita** la lettura delle PR aperte alle 09:39 CET, prima del push
 del rapporto.
