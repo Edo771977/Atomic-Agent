@@ -17,13 +17,24 @@ This area implements filesystem operations and the guards used by their mutation
 ## Reading text in parts
 
 [The scanner](fs-read-scan.ts) checks the opened regular file, snapshots its
-size and reads at most 16 MiB per invocation in 256 KiB blocks. Positive
+size and selects at most 16 MiB per snapshot in 256 KiB blocks. Positive
 offsets count from the start. Negative offsets count from the actual end.
 For a larger file only whole lines inside the scanned region are available.
 A suffix with unknown absolute positions has no invented numbers or coverage.
-The limit is independent of the output budget. A change during the read
-requires a retry. The live session retains up to 256 fingerprints for
-continuity warnings, separately from the per-turn pre-edit notice.
+The limit is independent of the output budget. An append during a read
+triggers a byte comparison over the original interval, keeping the original
+EOF. Other changes, short reads and replacements get up to two retries.
+If the file never settles, the last available text carries a warning.
+Stop cancels even when a previous attempt returned text.
+
+The live session retains up to 256 fingerprints separately from the
+per-turn pre-edit notice. An offset read checks the previously scanned
+bytes, rereading that interval if the suffix window moved. Appends leave
+the earlier bytes intact. Edit, write, patch, code rewrite and Office
+writes update the fingerprint. After such a write, offsets refer to the
+new file. Discard old continuation hints if lines moved. The reader
+cannot distinguish a copied hint from a deliberate verification range.
+The optional process test runs with ATOMIC_AGENT_READ_GROWTH_TEST=1.
 
 [The page](fs-read-page.ts) masks before selecting lines, retains internal
 blank lines, and counts source bytes from the selected offset. Local reads

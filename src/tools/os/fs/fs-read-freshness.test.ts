@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPatch } from "diff";
@@ -16,6 +16,7 @@ import {
   recordOwnWrite,
 } from "./fs-read-freshness.js";
 import { buildOsFsWriteTool } from "./fs-write.js";
+import { commitOfficeFile } from "../office/office-write.js";
 
 function approveAll(): ApprovalGate {
   const gate = new ApprovalGate({
@@ -49,6 +50,45 @@ describe("fs-read-freshness (ATO-659)", () => {
 
   const read = (path: string, extra: Record<string, unknown> = {}) =>
     osFsReadTool.run({ path, ...extra }, ctx);
+
+  it("accepts appends but detects a middle edit even with further growth", async () => {
+    const path = join(dir, "log.txt");
+    const text = "start\n" + "line\n".repeat(20000) + "middle\nend\n";
+    await writeFile(path, text);
+    await read(path, { offset: -2 });
+    await appendFile(path, "next\n");
+    expect((await read(path, { offset: -2 })).summary).toBe("end\nnext");
+    await writeFile(path, text.replace("middle", "edited") + "next\nmore\n");
+    expect((await read(path, { offset: -2 })).summary).toMatch(/File changed.*\nnext\nmore$/);
+  });
+
+  it.each(["edit", "write", "patch", "office"])("uses the new line numbers after our own %s", async kind => {
+    ctx.documentScope = {};
+    const path = "notes.txt";
+    const absolute = join(dir, path);
+    const before = "one\ntwo\nthree\n";
+    const content = "new\none\ntwo\nthree\n";
+    await writeFile(absolute, before);
+    await read(path, { limit: 1 });
+    ctx.fileVersions = new FileReadVersions();
+    if (kind === "edit") {
+      await buildOsFsEditTool(toolOptions()).run({ path, oldString: "one", newString: "new\none" }, ctx);
+    } else if (kind === "write") {
+      await buildOsFsWriteTool(toolOptions()).run({ path, content }, ctx);
+    } else if (kind === "patch") {
+      await buildOsFsPatchTool(toolOptions()).run({ patch: createPatch(path, before, content), apply: true }, ctx);
+    } else {
+      await commitOfficeFile(toolOptions(), ctx, {
+        absolute, display: path, tool: "os.fs.docx", reason: "test", preview: "test",
+        data: Buffer.from(content), baseline: Buffer.from(before), replacesWhole: true,
+        rebuild: async () => { throw new Error("unexpected conflict"); },
+      });
+    }
+    ctx.fileVersions = new FileReadVersions();
+    expect((await read(path, { offset: 2 })).summary).toBe("one\ntwo\nthree");
+    await writeFile(absolute, content.replace("two", "TWO"));
+    expect((await read(path, { offset: 2 })).summary).toMatch(/File changed.*\none\nTWO\nthree$/);
+  });
 
   describe("changedSinceRead", () => {
     it("is false for a file that was never read", async () => {

@@ -149,7 +149,7 @@ export function buildOsFsPatchTool(
           await mkdir(dirname(outcome.absolute), { recursive: true });
         }
         await writeFile(outcome.absolute, after, "utf8");
-        await recordOwnWrite(ctx.fileVersions, outcome.absolute);
+        await recordOwnWrite(ctx.fileVersions, outcome.absolute, ctx.documentScope);
         guards.push(await guardAfterPatch(options, ctx, outcome, after));
         const original = outcome.originalContent ?? "";
         const lspWarning =

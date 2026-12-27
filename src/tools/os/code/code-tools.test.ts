@@ -16,6 +16,8 @@ import {
 } from "./ast-grep-run.js";
 import { buildOsCodeRewriteTool, planRewrite } from "./code-rewrite.js";
 import { buildOsCodeSearchTool } from "./code-search.js";
+import { osFsReadTool } from "../fs/fs-read.js";
+import { FileReadVersions } from "../fs/fs-read-freshness.js";
 
 function ctxFor(workingDir: string): ToolContext {
   return { workingDir, sessionId: "code-test", stepIndex: 0, signal: new AbortController().signal };
@@ -318,6 +320,15 @@ describe("os.code.rewrite", () => {
     expect(result.summary).toContain("+newName(1);");
     expect(await readFile(a, "utf8")).toBe(aText);
     expect(calls[0]).toContain("--rewrite");
+  });
+
+  it("recognizes its own rewrite when checking the changed line", async () => {
+    const { a, stdout } = await seed();
+    const ctx = { ...ctxFor(dir), documentScope: {}, fileVersions: new FileReadVersions() };
+    await osFsReadTool.run({ path: a }, ctx);
+    const tool = buildOsCodeRewriteTool({ approvals: approveAll(), approvalRequired: true }, fakeDeps(() => ({ stdout })));
+    await tool.run({ pattern: "oldName($$$A)", rewrite: "newName($$$A)", apply: true }, ctx);
+    expect((await osFsReadTool.run({ path: a, offset: 2, limit: 1 }, ctx)).summary).toBe("newName(1);");
   });
 
   it("writes every file after one approval", async () => {

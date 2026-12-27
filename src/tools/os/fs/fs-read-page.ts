@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { safeBoundary } from "../read-document/document-position.js";
 import type { ReadArgs } from "./fs-read-contract.js";
 import { lineCount, maskLines } from "./fs-read-scan.js";
@@ -9,19 +10,22 @@ interface PageOptions {
   cloud: boolean;
   cap: number;
   changed: boolean;
+  stable: boolean;
+  signal: AbortSignal;
   partial: boolean;
   registered: boolean;
   mask: (text: string) => string;
 }
 
-export function readPage(source: string, args: ReadArgs, options: PageOptions) {
+export async function readPage(source: string, args: ReadArgs, options: PageOptions) {
   const { cloud, partial, registered, mask, changed } = options;
   const total = lineCount(source);
   const offset = args.offset ?? 1;
   const tail = offset < 0 && partial;
   const first = offset < 0 ? Math.max(1, total + offset + 1) : Math.max(1, offset);
   const range = args.offset !== undefined || args.limit !== undefined;
-  const notice = (changed ? "[File changed. Line positions may have shifted. Restart without offset.]\n" : "") +
+  const notice = (!options.stable ? "[File changed during reading. This snapshot may be inconsistent.]\n" :
+    changed ? "[File changed. Line positions may have shifted. Restart without offset.]\n" : "") +
     (tail ? "[Total lines unknown. Counting from EOF.]\n" : "");
   const empty = (reason: string) => ({ summary: notice + reason, first, total, count: 0, cut: false });
   if (tail && -offset > total) return empty(scanLimit);
@@ -31,9 +35,16 @@ export function readPage(source: string, args: ReadArgs, options: PageOptions) {
   }
   if (args.limit === 0) return empty("No lines requested. File continues.");
 
+  // Keep the entire credential context together. Yield around the
+  // synchronous detector so Stop can run between the expensive phases.
+  const large = source.length >= 256 * 1024;
+  if (large) await setImmediate();
+  options.signal.throwIfAborted();
   const text = maskLines(source, mask);
+  if (large) await setImmediate();
+  options.signal.throwIfAborted();
   if (cloud && !range && !partial && !args.lineNumbers && Buffer.byteLength(source) <= args.maxBytes) {
-    return { summary: text, first, total, count: total, cut: false };
+    return { summary: notice + text, first, total, count: total, cut: false };
   }
   const room = options.cap - notice.length;
   const cap = room - " (truncated)".length;

@@ -195,6 +195,17 @@ describe.runIf(process.env.ATOMIC_AGENT_READ_TEST === "1")("file pages delivered
     expect(next.args.offset).toBe(3);
     expect((await run(next)).bodies[0]).toBe("\nend\n");
   });
+  it("uses a previous continuation as an explicit line number after inserting a line", async () => {
+    const source = rows(400, 50);
+    await writeFile(join(dir, path), source);
+    const run = reader();
+    const first = (await run(read())).bodies[0]!;
+    const next = JSON.parse(hint.exec(first)![1]!);
+    const edit = await run({ tool: "os.fs.edit", args: { path, oldString: "row 1.", newString: "new\nrow 1." } });
+    expect(edit.toolResults[0]!.status).toBe("ok");
+    const body = (await run(next)).bodies[0]!;
+    expect(body.split("\n")[0]).toBe(source.split("\n")[next.args.offset - 2]);
+  });
   it("edits the exact displayed block and reads it back", async () => {
     const source = "def example():\n\n    return 17";
     await writeFile(join(dir, path), source);
@@ -203,6 +214,7 @@ describe.runIf(process.env.ATOMIC_AGENT_READ_TEST === "1")("file pages delivered
     const newString = oldString.replace("17", "18");
     const edit = await run({ tool: "os.fs.edit", args: { path, oldString, newString } });
     expect(edit.toolResults[0]!.status).toBe("ok");
+    expect((await run(read({ offset: 3 }))).bodies[0]).toBe("    return 18");
     expect((await run(read())).bodies[0]).toBe(source.replace("17", "18"));
     expect(await readFile(join(dir, path), "utf8")).toBe(source.replace("17", "18"));
   });
