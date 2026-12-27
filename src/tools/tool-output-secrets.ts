@@ -23,6 +23,7 @@
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import {
   maskSecrets,
+  maskSecretsDeep,
   type KnownSecret,
 } from "../error-reporting/secret-detector.js";
 
@@ -35,8 +36,8 @@ export const UNMASKED_TOOLS: ReadonlySet<string> = new Set(["reply", "finish"]);
  * The two `details` fields the step folds into the prompt
  * (`applyStateEffects`): a browser tool's `worldSnapshot.text` becomes
  * `### world`, `skill.view`'s `skillLoaded.body` becomes a loaded skill.
- * Every other detail stays as the tool wrote it; the prompt does not
- * render them.
+ * Git result metadata is handled separately below because it can
+ * repeat the text of the file or commit in the session.
  */
 const PROMPT_DETAIL_FIELDS: readonly (readonly [string, string])[] = [
   ["worldSnapshot", "text"],
@@ -76,7 +77,11 @@ export function maskResultSecrets(
     result.fullOutput === undefined
       ? undefined
       : maskSecrets(result.fullOutput, known);
-  const details = maskPromptDetails(result.details, known);
+  // Blame retains the source lines, show retains the commit, and diff
+  // retains paths. Mask these copies before latestResult can keep them.
+  const details = result.tool === "os.git.blame" || result.tool === "os.git.show" || result.tool === "os.git.diff"
+    ? maskSecretsDeep(result.details, known)
+    : maskPromptDetails(result.details, known);
   if (summary === result.summary && full === result.fullOutput && details === result.details) {
     return result;
   }

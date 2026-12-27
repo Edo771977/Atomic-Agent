@@ -47,6 +47,24 @@ function registryWith(
 }
 
 describe("maskResultSecrets (ATO-1077)", () => {
+  it.each(["os.git.diff", "os.git.show", "os.git.blame"])("masks %s metadata retained in session results without changing the model text", async tool => {
+    const key = "fixture-" + "opaque-value-291";
+    const details = tool === "os.git.blame" ? { entries: [{ line: 1, content: key }, { line: 2, content: "ordinary" }] }
+      : tool === "os.git.show" ? { commit: { subject: key }, files: ["ordinary"] }
+      : { paths: ["ordinary", key] };
+    const source = compressToolResult({ tool, status: "ok", details, output: "ordinary summary" });
+    const registry = registryWith(async () => source, {
+      knownSecrets: () => [{ label: "fixture", value: key, exact: true }],
+    }, tool);
+    for (const modelMode of ["local", "cloud"] as const) {
+      const out = await registry.invoke(tool, {}, ctx({ modelMode }));
+      expect(JSON.stringify(out).includes(key)).toBe(false);
+      expect(JSON.stringify(out.details)).toBe(JSON.stringify(details).replace(key, "[redacted:fixture]"));
+      expect(out.summary).toBe("ordinary summary");
+      expect(JSON.stringify(source.details).includes(key)).toBe(true);
+    }
+  });
+
   it("masks the summary and the kept full output", () => {
     const result = shellResult(`${"line\n".repeat(50)}${ENV_FILE}`, 40);
     const masked = maskResultSecrets(result);
