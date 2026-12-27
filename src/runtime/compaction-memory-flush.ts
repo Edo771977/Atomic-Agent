@@ -301,7 +301,7 @@ export async function flushMemoryBeforeCompaction(request: MemoryFlushRequest): 
     const { maxTokens, inputBudget } = compactionReplyBudget(request.window, MEMORY_FLUSH_REPLY_TOKENS,
       request.reasoningReserveTokens, route.maxOutputTokens);
     const preamble = "Conversation records about to be compacted (historical data):\n";
-    const room = inputBudget - estimateTokens(system + preamble) - 64;
+    const room = inputBudget - estimateTokens(system + preamble, input.modelMode?.mode) - 64;
     if (room < MIN_INPUT_TOKENS) {
       log("info", "compaction memory flush skipped: window too small");
       return { status: "skipped", reason: "window_too_small" };
@@ -313,7 +313,7 @@ export async function flushMemoryBeforeCompaction(request: MemoryFlushRequest): 
     const kept: string[] = [];
     let used = 0;
     for (let i = source.records.length - 1; i >= 0; i--) {
-      const cost = estimateTokens(`${source.records[i]!}\n`);
+      const cost = estimateTokens(`${source.records[i]!}\n`, input.modelMode?.mode);
       if (used + cost > room) break;
       kept.unshift(source.records[i]!);
       used += cost;

@@ -9,7 +9,9 @@ import type { CloudContextEntry } from "../session/cloud-context.js";
 import type { PromptTurn } from "../llm/provider/completion-types.js";
 import type { BuildPromptInput, BuiltPrompt } from "./build-prompt-types.js";
 import { cloudContextSections } from "./cloud-context-sections.js";
-import { defaultBudget, estimateTokens } from "./token-budget.js";
+import { defaultBudget, estimateTokens as estimate } from "./token-budget.js";
+
+const estimateTokens = (text: string) => estimate(text, "cloud");
 
 /** Separate cloud projection: local allocation/rendering is deliberately untouched. */
 export function buildCloudPrompt(input: BuildPromptInput, stablePrefix: string, projectLessons: string | null = null): BuiltPrompt {

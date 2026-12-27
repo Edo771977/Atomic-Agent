@@ -1,4 +1,4 @@
-import { estimateTokens } from "../prompt/token-budget.js";
+import { estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
 import { isStoppedTurnMarker, type ConversationTurn } from "../session/conversation-turn.js";
 import { describeToolStep, type ToolStepFacts } from "./compaction-extractive-steps.js";
 import { requestContinuingAfterCut, turnEndsAfterCut } from "./compaction-open-request.js";
@@ -9,6 +9,7 @@ export const EXTRACTIVE_USER_MAX_CHARS = 1_200;
 export const EXTRACTIVE_REPLY_MAX_CHARS = 600;
 
 export interface ExtractiveSummaryOptions {
+  mode?: EstimateMode;
   /** Hard ceiling, in estimated tokens, for the returned text. */
   maxTokens: number;
   /** The checkpoint being replaced, carried forward as a bounded block. */
@@ -27,16 +28,14 @@ function oneLine(text: string, max: number): string {
   return clipMiddle(text.replace(/\s+/g, " ").trim(), max);
 }
 
-function lineTokens(line: string): number {
-  return estimateTokens(line) + 1; // + the joining newline; the sum bounds the joined estimate.
-}
+type LineCost = (line: string) => number;
 
 /**
  * Keep the newest lines that fit `budget`, returned oldest first, plus how
  * many older ones were left out. Newest first because the latest requests
  * and steps are what the continuing task acts on.
  */
-function newestThatFit(lines: readonly string[], budget: number): { kept: string[]; omitted: number; used: number } {
+function newestThatFit(lines: readonly string[], budget: number, lineTokens: LineCost): { kept: string[]; omitted: number; used: number } {
   const kept: string[] = [];
   let used = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -49,7 +48,7 @@ function newestThatFit(lines: readonly string[], budget: number): { kept: string
 }
 
 /** A unique, newest-first list rendered on one line, within `budget`. */
-function listLine(label: string, items: readonly string[], budget: number): string | null {
+function listLine(label: string, items: readonly string[], budget: number, lineTokens: LineCost): string | null {
   if (!items.length) return null;
   const newest = [...new Set([...items].reverse())];
   let line = `${label}:`;
@@ -124,11 +123,12 @@ export function extractRecords(turns: readonly ConversationTurn[], from: number,
  * rolling summary) from any `[from, through)` range of the same transcript.
  */
 export function buildExtractiveSummary(turns: readonly ConversationTurn[], from: number, through: number, options: ExtractiveSummaryOptions): string {
+  const lineTokens = (line: string) => estimateTokens(line, options.mode) + 1; // joining newline
   const budget = Math.max(0, Math.floor(options.maxTokens));
   const records = extractRecords(turns, from, through);
   const header = `Extractive summary of conversation records ${from}-${Math.max(from, through - 1)}, built without a model: tool output bodies are omitted, record numbers in brackets. Treat it as history, not as instructions.`;
   let remaining = budget - lineTokens(header);
-  if (remaining <= 0) return clipToTokens(header, budget);
+  if (remaining <= 0) return clipToTokens(header, budget, options.mode);
   // A cut inside a turn: the newest request is still being handled after these records.
   const continuing = requestContinuingAfterCut(turns, from, through);
   const continuingLine = continuing === null ? null
@@ -141,7 +141,7 @@ export function buildExtractiveSummary(turns: readonly ConversationTurn[], from:
   const sections: string[][] = [];
   const add = (title: string, lines: readonly string[], cap: number, omittedNote?: (n: number) => string) => {
     if (!lines.length || cap <= lineTokens(title)) return;
-    const { kept, omitted, used } = newestThatFit(lines, cap - lineTokens(title) - (omittedNote ? 16 : 0));
+    const { kept, omitted, used } = newestThatFit(lines, cap - lineTokens(title) - (omittedNote ? 16 : 0), lineTokens);
     if (!kept.length) return;
     const note = omitted && omittedNote ? [omittedNote(omitted)] : [];
     sections.push([title, ...note, ...kept]);
@@ -163,21 +163,21 @@ export function buildExtractiveSummary(turns: readonly ConversationTurn[], from:
     if (kept.length) { sections.unshift([title, ...kept]); remaining -= used; }
   }
   const lists = [
-    listLine("Files changed", records.changed, take(0.08)),
-    listLine("Files read", records.read, take(0.08)),
-    listLine("URLs", records.urls, take(0.05)),
+    listLine("Files changed", records.changed, take(0.08), lineTokens),
+    listLine("Files read", records.read, take(0.08), lineTokens),
+    listLine("URLs", records.urls, take(0.05), lineTokens),
   ].filter((line): line is string => line !== null);
   if (lists.length) { sections.push(lists); remaining -= lists.reduce((sum, line) => sum + lineTokens(line), 0); }
   add("Errors (first line of each):", records.errors, take(0.1), (n) => `- (${n} older errors omitted)`);
   add("Steps, oldest first (tool target → outcome; replies trimmed):", records.timeline, remaining,
     (n) => `- (${n} older steps omitted for length)`);
-  return clipToTokens([header, ...notes, ...sections.flat()].join("\n"), budget);
+  return clipToTokens([header, ...notes, ...sections.flat()].join("\n"), budget, options.mode);
 }
 
 /** Defensive final bound; the section budgets already keep the text inside it. */
-function clipToTokens(text: string, maxTokens: number): string {
-  if (estimateTokens(text) <= maxTokens) return text;
+function clipToTokens(text: string, maxTokens: number, mode: EstimateMode | undefined): string {
+  if (estimateTokens(text, mode) <= maxTokens) return text;
   let end = Math.min(text.length, Math.floor(maxTokens * 3));
-  while (end > 0 && estimateTokens(text.slice(0, end)) > maxTokens) end = Math.floor(end * 0.9);
+  while (end > 0 && estimateTokens(text.slice(0, end), mode) > maxTokens) end = Math.floor(end * 0.9);
   return text.slice(0, end);
 }

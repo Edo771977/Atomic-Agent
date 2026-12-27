@@ -1,4 +1,4 @@
-import { estimateTokens } from "../../../prompt/token-budget.js";
+import { estimateTokens, type EstimateMode } from "../../../prompt/token-budget.js";
 import { httpErrorClassification } from "./http-error-classification.js";
 import { nativeShapeRejected } from "./native-shape-evidence.js";
 import type { PromptMessages, PromptTurn } from "../completion-types.js";
@@ -44,6 +44,7 @@ import { neutralizeThinkTagsInMessage } from "./think-tag-safe.js";
 export type OpenAiChatMessage = Record<string, unknown>;
 
 export interface NativeMessageOptions {
+  mode?: EstimateMode;
   /** The adapter's escape for tool names (`os.fs.read` → `os__fs__read`). */
   nameEscape: (qualifiedName: string) => string;
   /**
@@ -114,6 +115,7 @@ export const PRESERVED_REASONING_TOKEN_BUDGET = 2048;
 export function capPreservedReasoning(
   turns: readonly PromptTurn[],
   budget: number = PRESERVED_REASONING_TOKEN_BUDGET,
+  mode?: EstimateMode,
 ): Map<number, string> {
   const kept = new Map<number, string>();
   let remaining = budget;
@@ -122,13 +124,13 @@ export function capPreservedReasoning(
     if (turn.kind !== "assistant_tool_call") continue;
     const reasoning = turn.reasoning;
     if (reasoning === undefined || reasoning.length === 0) continue;
-    const cost = estimateTokens(reasoning);
+    const cost = estimateTokens(reasoning, mode);
     if (cost <= remaining) {
       kept.set(index, reasoning);
       remaining -= cost;
       continue;
     }
-    const tail = keepTailWithin(reasoning, remaining);
+    const tail = keepTailWithin(reasoning, remaining, mode);
     if (tail.length > 0) kept.set(index, tail);
     break;
   }
@@ -136,12 +138,12 @@ export function capPreservedReasoning(
 }
 
 /** The longest suffix of `text` whose estimate fits in `tokens`. */
-function keepTailWithin(text: string, tokens: number): string {
+function keepTailWithin(text: string, tokens: number, mode: EstimateMode | undefined): string {
   // estimateTokens is at least chars / 3.6, so this length is an upper bound.
   let length = Math.min(text.length, Math.floor(tokens * 3.6));
   while (length > 0) {
     const tail = text.slice(text.length - length).trimStart();
-    if (estimateTokens(tail) <= tokens) return tail;
+    if (estimateTokens(tail, mode) <= tokens) return tail;
     length = Math.floor(length * 0.9);
   }
   return "";
@@ -184,9 +186,9 @@ export function buildNativeMessages(
   let orphanLines: string[] = [];
   const reasoningByTurn =
     options.reasoningRequired === true
-      ? capPreservedReasoning(prompt.turns, options.reasoningBudget ?? Number.POSITIVE_INFINITY)
+      ? capPreservedReasoning(prompt.turns, options.reasoningBudget ?? Number.POSITIVE_INFINITY, options.mode)
       : options.preserveReasoning === true
-        ? capPreservedReasoning(prompt.turns)
+        ? capPreservedReasoning(prompt.turns, undefined, options.mode)
         : new Map<number, string>();
   // What a tool-call message without reasoning of its own carries:
   // nothing, unless the service requires the field.

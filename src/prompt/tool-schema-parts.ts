@@ -11,7 +11,7 @@ import {
   type PromptPart,
 } from "./prompt-part-shares.js";
 import type { ToolDescriptor } from "./stable-prefix.js";
-import { estimateTokens } from "./token-budget.js";
+import { estimateTokens, type EstimateMode } from "./token-budget.js";
 
 /**
  * The native `tools` array, priced and split by MCP server (ATO-2453).
@@ -50,11 +50,12 @@ export function measureToolSchema(
   adapter: SchemaAdapter,
   descriptors: readonly ToolDescriptor[],
   options: ToolDefinitionOptions,
+  mode?: EstimateMode,
 ): ToolSchemaMeasure {
   const tools = adapter.descriptorsToTools(descriptors, options);
   // Empty native sets contribute no budget in the fork.
   if (tools.length === 0) return NO_TOOL_SCHEMA;
-  const tokens = estimateTokens(JSON.stringify(tools));
+  const tokens = estimateTokens(JSON.stringify(tools), mode);
   const canonical = adapter.wireToCanonical?.(descriptors, options);
   const allowedNames = new Set(descriptors.map(tool => tool.name));
   const nameOf = (wire: string): string => {
@@ -62,7 +63,7 @@ export function measureToolSchema(
     // Wire/schema content cannot authorize a namespace or a new tool.
     return allowedNames.has(name) ? name : "";
   };
-  return { tokens, parts: toolSchemaParts(tools, tokens, nameOf) };
+  return { tokens, parts: toolSchemaParts(tools, tokens, nameOf, mode) };
 }
 
 /**
@@ -74,6 +75,7 @@ export function toolSchemaParts(
   tools: ReadonlyArray<Record<string, unknown>>,
   total: number,
   nameOf: (wire: string) => string,
+  mode?: EstimateMode,
 ): PromptPart[] {
   const builtin: string[] = [];
   const servers = new Map<string, { label: string; text: string }[]>();
@@ -99,7 +101,7 @@ export function toolSchemaParts(
       tools: list,
     })),
   ];
-  return apportionParts(measured, total);
+  return apportionParts(measured, total, mode);
 }
 
 /**

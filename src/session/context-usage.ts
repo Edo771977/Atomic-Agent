@@ -199,8 +199,8 @@ export function contextUsageFromPrompt(prompt: BuiltPrompt): ContextUsageState {
     if (tokens > 0) sections.push({ label, tokens });
   }
   const parts: ContextUsagePart[] = [
-    ...textParts(stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix, allowedServers, allowedTools), PROMPT_SCAFFOLD_SECTION_LABEL),
-    ...textParts(loadedToolsParts(prompt.tail, prompt.tokens.loadedTools, allowedServers, allowedTools), LOADED_TOOLS_SECTION_LABEL),
+    ...textParts(stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix, allowedServers, allowedTools, prompt.modelMode?.mode), PROMPT_SCAFFOLD_SECTION_LABEL),
+    ...textParts(loadedToolsParts(prompt.tail, prompt.tokens.loadedTools, allowedServers, allowedTools, prompt.modelMode?.mode), LOADED_TOOLS_SECTION_LABEL),
     // The native `tools` array by MCP server (ATO-2453), measured where
     // the array is built; only while it is counted in `total`.
     ...((prompt.tokens.toolSchema ?? 0) > 0 ? prompt.toolSchemaParts ?? [] : []).map(

@@ -165,7 +165,7 @@ function decideAtRatio(state: SessionState, prompt: BuiltPrompt, config: Compact
   if (requested === "manual" && windowTooSmall) return { plan: null, skip: "window_too_small" };
   const nothingFits: CompactionDecision = { plan: null, skip: windowTooSmall ? "window_too_small" : "no_reduction" };
   if (requested === "manual" && projection.checkpoint && Math.floor(targetTokens * 0.5) < Math.min(config.summaryMaxTokens, Math.floor(budget.cap * 0.2)) &&
-      estimateTokens(projection.checkpoint.summary) >= summaryMaxTokens * ALREADY_COMPACT_SUMMARY_SHARE) return { plan: null, skip: "already_compact" };
+      estimateTokens(projection.checkpoint.summary, prompt.modelMode?.mode) >= summaryMaxTokens * ALREADY_COMPACT_SUMMARY_SHARE) return { plan: null, skip: "already_compact" };
   if (summaryMaxTokens < 64) return nothingFits;
   // Finished-turn cuts first, so a request stays with its answer; then cuts inside a turn.
   const cuts = preferredCompactionCuts(state.turns);
@@ -176,8 +176,8 @@ function decideAtRatio(state: SessionState, prompt: BuiltPrompt, config: Compact
     for (const through of cuts) {
       if (through <= projection.offset || (pending ? through !== state.turns.length : through > limit)) continue;
       const entries = cloudContextEntries(prompt.cloudContext, through);
-      const tokens = estimateTokens(entries.map((entry) => renderCloudTurn(entry.turn)).join("\n")) + entries.length * 12;
-      const pins = estimateTokens(renderCompactionContext("", compactionPins(state, through)));
+      const tokens = estimateTokens(entries.map((entry) => renderCloudTurn(entry.turn)).join("\n"), "cloud") + entries.length * 12;
+      const pins = estimateTokens(renderCompactionContext("", compactionPins(state, through)), "cloud");
       if (tokens + pins + summaryMaxTokens + 12 > targetTokens) continue;
       return { plan: { reason, from: projection.offset, through, summaryMaxTokens, targetTokens, tokensBefore: budget.activeTokens } };
     }

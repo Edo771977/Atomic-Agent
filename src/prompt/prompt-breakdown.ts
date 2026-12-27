@@ -46,7 +46,7 @@ const PREFIX_SECTION_NAMES = new Set([
  * Parts sum exactly to `total` (the figure the panel shows for the whole
  * prefix), so a breakdown never disagrees with the row it breaks down.
  */
-export function stablePrefixParts(prefix: string, total: number, allowedServers?: ReadonlySet<string>, allowedTools?: ReadonlySet<string>): PromptPart[] {
+export function stablePrefixParts(prefix: string, total: number, allowedServers?: ReadonlySet<string>, allowedTools?: ReadonlySet<string>, mode?: "local" | "cloud"): PromptPart[] {
   const measured: MeasuredPart[] = [];
   for (const section of splitStablePrefixSections(prefix)) {
     const header =
@@ -59,7 +59,7 @@ export function stablePrefixParts(prefix: string, total: number, allowedServers?
     measured.push({ label: PREFIX_SECTION_NAMES.has(section.name)
       ? describePrefixSection(section.name) : "other prompt section", text });
   }
-  return apportionParts(measured, total);
+  return apportionParts(measured, total, mode);
 }
 
 /**
@@ -67,12 +67,12 @@ export function stablePrefixParts(prefix: string, total: number, allowedServers?
  * when the block is absent or holds only built-in tools: a breakdown
  * with one row restates its parent.
  */
-export function loadedToolsParts(tail: string, total: number, allowedServers?: ReadonlySet<string>, allowedTools?: ReadonlySet<string>): PromptPart[] {
+export function loadedToolsParts(tail: string, total: number, allowedServers?: ReadonlySet<string>, allowedTools?: ReadonlySet<string>, mode?: "local" | "cloud"): PromptPart[] {
   const body = loadedToolsBody(tail);
   if (body === null) return [];
   const groups = groupToolEntries(body, allowedServers, allowedTools);
   if (!groups.some((g) => g.mcpServer !== undefined)) return [];
-  return apportionParts(groups, total);
+  return apportionParts(groups, total, mode);
 }
 
 /** `tool.search` is in the catalog, i.e. search mode is on. */

@@ -2,10 +2,12 @@ import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { buildOpenAiChatBody } from "../llm/provider/openai/openai-build-body.js";
 import { buildPrompt } from "../prompt/build-prompt.js";
 import type { BuildPromptInput, BuiltPrompt } from "../prompt/build-prompt-types.js";
-import { estimateTokens } from "../prompt/token-budget.js";
+import { cloudExtraUnits, estimateTokens as estimate, estimateTokensFromCounts } from "../prompt/token-budget.js";
 import type { SessionState } from "../session/session-state.js";
 import { documentPart } from "./document-summary.js";
 import type { LlmStreamParams, StepDependencies } from "./step/step-contract.js";
+
+const estimateTokens = (text: string) => estimate(text, "cloud");
 
 export interface DocumentLink extends Pick<LlmStreamParams, "tools" | "toolWireNames"> {
   input: BuildPromptInput;
@@ -72,13 +74,46 @@ function shares(lengths: number[], available: number) {
   return result;
 }
 
-function prefixCap(text: string, tokens: number) {
+// Keep the accepted prefix in counts. Each probe only scans the new
+// interval, so even a nearly full document takes linear total work.
+function extend(counts: { chars: number; words: number; inWord: boolean }, part: string) {
+  const startsInside = counts.inWord && /^\S/.test(part);
+  const trimmed = part.trim();
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  return { chars: counts.chars + part.length, words: counts.words + words - Number(startsInside),
+    inWord: part.length ? /\S$/.test(part) : counts.inWord };
+}
+
+export function prefixCap(text: string, tokens: number, correctedLimit = tokens) {
   let lo = 0;
   let hi = Math.min(text.length, Math.ceil(tokens * 3.6));
+  let raw = { chars: 0, words: 0, inWord: false };
+  let json = { chars: 1, words: 1, inWord: true }; // opening quote
+  let extra = 0;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (cost(text.slice(0, mid)) <= tokens) lo = mid;
-    else hi = mid - 1;
+    // Keep a complete code point and its emoji neighbours for the next
+    // probe. JSON escaping does not change the dense characters.
+    const part = text.slice(raw.chars, mid);
+    const plain = extend(raw, part);
+    const wire = extend(json, JSON.stringify(part).slice(1));
+    const units = extra + cloudExtraUnits(part);
+    const fits = (chars: number, words: number) =>
+      estimateTokensFromCounts(chars, words) <= tokens &&
+      estimateTokensFromCounts(chars, words, units) <= correctedLimit;
+    if (!fits(plain.chars, Math.max(1, plain.words)) || !fits(wire.chars, wire.words)) {
+      hi = mid - 1;
+      continue;
+    }
+    lo = mid;
+    let end = mid - 3;
+    while (end > raw.chars && (/[\udc00-\udfff\u200d\ufe0f]/.test(text[end]!) || text[end - 1] === "\u200d")) end--;
+    if (end > raw.chars) {
+      const accepted = text.slice(raw.chars, end);
+      raw = extend(raw, accepted);
+      json = extend(json, JSON.stringify(accepted).slice(1, -1));
+      extra += cloudExtraUnits(accepted);
+    }
   }
   return lo;
 }
@@ -125,7 +160,8 @@ export function fitCloudDocuments(
     // history budget. A quarter rejects that geometric tail, while leaving
     // room for other tools. Standalone steps have no maintenance control.
     const minimum = Math.max(1024, compact ? Math.ceil(prompt.conversationCapEffective / 4) : 0);
-    const total = Math.floor(free * 0.8);
+    const share = 0.8;
+    const total = Math.floor(free * share);
     if (total < minimum) return;
     const lengths = documents.map(({ turn }) => cost(turn.summary));
     // Reprice the actual continuation hints and JSON escapes as well.
@@ -133,7 +169,12 @@ export function fitCloudDocuments(
       const quotas = shares(lengths, allowance);
       const candidate = project(session, documents.map(({ turn, args, details }, i) => {
         if (lengths[i]! <= quotas[i]!) return turn.summary;
-        return documentPart(turn.summary, details, args, prefixCap(turn.summary, quotas[i]!), true);
+        // Preserve the original 80% cap in ordinary units. The density
+        // premium can consume some of that headroom, leaving at least 3%
+        // for framing and hints. Recheck the exact projection below.
+        const quota = quotas[i]!;
+        const cap = prefixCap(turn.summary, quota, Math.floor(quota * 0.97 / share));
+        return documentPart(turn.summary, details, args, cap, true);
       }));
       if (remaining(candidate) >= 0) return candidate;
     }

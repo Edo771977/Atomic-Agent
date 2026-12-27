@@ -77,14 +77,15 @@ export async function runContextCompaction(
     options.signal.throwIfAborted();
     const route = deps.route(state.id, options.providerId);
     const prompt = buildPrompt(input);
+    const mode = input.modelMode?.mode;
     const previous = validSessionCompaction(state)?.summary ?? "";
     // Serialize original records, including bodies that the prompt renderer clipped long ago.
     // Fragment oversized individual records instead of silently dropping their suffix.
     let prepared: CompactionSource | undefined;
     const source = () => prepared ??= prepareCompactionSource(state.turns, plan.from, plan.through,
-      input.modelMode?.mode === "cloud" ? state.cloudContext?.entries : undefined);
+      mode === "cloud" ? state.cloudContext?.entries : undefined, mode);
     const extractive = () => buildExtractiveSummary(state.turns, plan.from, plan.through,
-      { maxTokens: plan.summaryMaxTokens, previousSummary: previous });
+      { maxTokens: plan.summaryMaxTokens, mode, previousSummary: previous });
     const checkpointed = (summary: string, through: number, fields: Pick<SessionCompaction, "model" | "kind" | "usage" | "calls" | "costUsd">): SessionState => {
       const next: SessionState = { ...state, compaction: {
         version: 1, summary, coveredThrough: through, boundaryHash: compactionBoundaryHash(state.turns[through - 1]!),
@@ -104,7 +105,7 @@ export async function runContextCompaction(
     };
     // A summary made between turns makes this checkpoint without a model call,
     // unless its cut does not reach the target; then the usual methods run.
-    let rolled = config.mode === "auto" && !options.instructions ? compactFromRolling(state, plan) : null;
+    let rolled = config.mode === "auto" && !options.instructions ? compactFromRolling(state, plan, mode) : null;
     if (rolled && !reduced(checkpointed(rolled.summary, rolled.through, { model: null }))) rolled = null;
     const through = rolled?.through ?? plan.through;
     // ATO-676: dated observations about the span go to memory before it is
@@ -126,7 +127,7 @@ export async function runContextCompaction(
     const method = rolled ? "rolling" : options.preferExtractive && config.mode === "auto"
       ? "extractive"
       : chooseCompactionMethod(config.mode, { ...route, contextWindow: prompt.contextWindow },
-        () => estimateTokens(source().text), plan.summaryMaxTokens);
+        () => estimateTokens(source().text, mode), plan.summaryMaxTokens);
     let summary: string;
     let model: string | null = null;
     if (rolled) {

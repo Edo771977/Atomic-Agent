@@ -175,6 +175,7 @@ function assembleOpenAiChatBody(
   // flat text — which `messages` was built beside, from the same packed
   // conversation, so both say the same thing.
   const nativeOptions: NativeMessageOptions = {
+    mode: request.modelMode?.mode,
     nameEscape: historyNameEscape(
       options.nameEscape ?? nameEscape,
       filtered.toolWireNames,
@@ -463,7 +464,7 @@ function capacityReserve(body: Record<string, unknown>, replyReserve: number): n
  * the same estimate and margin `assertContextCapacity` applies.
  */
 function capacityUsed(body: Record<string, unknown>, replyReserve: number): number {
-  return estimateTokens(JSON.stringify(capacityInput(body))) +
+  return estimateTokens(JSON.stringify(capacityInput(body)), "cloud") +
     capacityReserve(body, replyReserve) + 1024;
 }
 

@@ -1,9 +1,9 @@
-import { estimateTokens } from "../prompt/token-budget.js";
+import { estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
 import type { ConversationTurn } from "../session/conversation-turn.js";
 import type { CloudContextEntry } from "../session/cloud-context.js";
 
 /** Keep the owning tool call identifiable when a large result spans requests. */
-export function prepareCompactionSource(turns: readonly ConversationTurn[], from: number, through: number, contextEntries: readonly CloudContextEntry[] = []) {
+export function prepareCompactionSource(turns: readonly ConversationTurn[], from: number, through: number, contextEntries: readonly CloudContextEntry[] = [], mode?: EstimateMode) {
   const pending: Array<{ index: number; turn: Extract<ConversationTurn, { kind: "assistant_tool_call" }> }> = [];
   const records: Array<{ text: string; context: string; end: number }> = [];
   let length = 0;
@@ -36,7 +36,7 @@ export function prepareCompactionSource(turns: readonly ConversationTurn[], from
   }
   return {
     text: records.map((record) => record.text).join("\n"),
-    maxContextTokens: records.reduce((largest, record) => Math.max(largest, estimateTokens(record.context)), 0),
+    maxContextTokens: records.reduce((largest, record) => Math.max(largest, estimateTokens(record.context, mode)), 0),
     contextAt: (cursor: number) => records.find((record) => cursor < record.end)?.context ?? "",
   };
 }
@@ -44,13 +44,13 @@ export function prepareCompactionSource(turns: readonly ConversationTurn[], from
 export type CompactionSource = ReturnType<typeof prepareCompactionSource>;
 
 /** Lossless source slices, independent of generation and previous-summary length. */
-export function planCompactionChunks(source: string, maxTokens: number): Array<{ start: number; end: number }> {
+export function planCompactionChunks(source: string, maxTokens: number, mode?: EstimateMode): Array<{ start: number; end: number }> {
   if (maxTokens < 128) throw new Error("Context window or input budget is too small for a compaction request.");
   const chunks: Array<{ start: number; end: number }> = [];
   let start = 0;
   while (start < source.length) {
     let take = Math.min(source.length - start, Math.floor(maxTokens * 3));
-    while (take > 0 && estimateTokens(source.slice(start, start + take)) > maxTokens) take = Math.floor(take * 0.8);
+    while (take > 0 && estimateTokens(source.slice(start, start + take), mode) > maxTokens) take = Math.floor(take * 0.8);
     // Do not split a UTF-16 surrogate pair between model requests.
     const last = source.charCodeAt(start + take - 1);
     if (last >= 0xd800 && last <= 0xdbff) take--;

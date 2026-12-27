@@ -115,8 +115,8 @@ export function createBackgroundCompaction(deps: BackgroundCompactionDependencie
     // Half of the input room the summary call will have once its reasoning reserve is set aside.
     const sourceCap = Math.min(ROLLING_JOB_MAX_SOURCE_TOKENS, Math.floor(compactionReplyBudget(window, maxTokens, config.reasoningReserveTokens, route.maxOutputTokens).inputBudget / 2));
     if (maxTokens < 64 || sourceCap < 512) return false;
-    const source = renderRollingSource(state.turns, from, plan.through, sourceCap);
-    if (!source || estimateTokens(source.text) < ROLLING_MIN_SOURCE_TOKENS) return false;
+    const source = renderRollingSource(state.turns, from, plan.through, sourceCap, input.modelMode?.mode);
+    if (!source || estimateTokens(source.text, input.modelMode?.mode) < ROLLING_MIN_SOURCE_TOKENS) return false;
     const limit = Math.min(BACKGROUND_TIMEOUT_MS, config.timeoutMs);
     const jobConfig: CompactionConfig = { ...config, timeoutMs: limit, maxTotalTimeoutMs: Math.min(limit, config.maxTotalTimeoutMs) };
     const tally: ModelSummaryTally = { usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }, calls: 0, chunkCount: 0, totalTimeoutMs: limit };

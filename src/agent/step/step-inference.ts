@@ -235,7 +235,7 @@ export function grammarFallbackPromptInput(promptInput: BuildPromptInput): Build
  */
 export function nativeToolSchemaTokens(
   descriptors: readonly ToolDescriptor[],
-  deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools">,
+  deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools" | "modelMode">,
 ): number {
   return nativeToolSchema(descriptors, deps).tokens;
 }
@@ -243,10 +243,10 @@ export function nativeToolSchemaTokens(
 /** The same array, also split by MCP server for `/context` (ATO-2453). */
 export function nativeToolSchema(
   descriptors: readonly ToolDescriptor[],
-  deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools">,
+  deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools" | "modelMode">,
 ): ToolSchemaMeasure {
   const adapter = deps.toolCallAdapter ?? openAiToolCallAdapter;
-  return measureToolSchema(adapter, descriptors, { strict: deps.strictTools === true });
+  return measureToolSchema(adapter, descriptors, { strict: deps.strictTools === true }, deps.modelMode?.mode);
 }
 
 export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
