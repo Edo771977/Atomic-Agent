@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import type { ConversationTurn } from "../../session/conversation-turn.js";
@@ -223,7 +223,9 @@ describe("pending drafts (outside content, decided 18.11)", () => {
   let clock: number;
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "atomic-learn-drafts-"));
+    // The draft API takes a canonical state directory. TEMP can have
+    // different casing from the directory returned by Windows.
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), "atomic-learn-drafts-")));
     skillsDir = join(root, "skills");
     mkdirSync(skillsDir, { recursive: true });
     clock = 1_000;

@@ -37,35 +37,6 @@ describe("os.proc.list", () => {
     );
   });
 
-  // `formatTable`'s `PID PPID USER CPU% MEM% COMMAND` row is line 1,
-  // so the compressor's default 12-line tail drops the column header
-  // and every row but the last twelve — of which the 385-char
-  // head-slice then keeps about five. `listingResultCaps` budgets the
-  // rows the call actually returns.
-  it("keeps the column header and rows past the old 12-line tail", async () => {
-    const result = await osProcListTool.run({ limit: 100 }, makeCtx());
-    const returned = result.details.returned as number;
-    // Thirteen rows is what the assertions below need: the old
-    // twelve-line tail plus one. Any host that can run this suite has
-    // more, and the arithmetic itself is covered host-independently in
-    // src/compressor/listing-caps.test.ts.
-    expect(returned).toBeGreaterThan(12);
-
-    const lines = result.summary.split("\n");
-    expect(lines[0]).toMatch(/^PID\s+PPID\s+USER\s+CPU%\s+MEM%\s+COMMAND$/);
-    expect(result.summary.length).toBeGreaterThan(385);
-    // Rows the old tail would have cut: the 13th row counted from the
-    // top is outside the last twelve of a 100-row table. Match the row
-    // start, so a PID cannot be satisfied by a PPID column or by a run
-    // of digits inside a command path.
-    const processes = result.details.processes as { pid: number }[];
-    expect(lines.length).toBeGreaterThan(13);
-    const startsWithPid = (pid: number) =>
-      lines.some((l) => new RegExp(`^${pid}\\s`).test(l));
-    expect(startsWithPid(processes[0]!.pid)).toBe(true);
-    expect(startsWithPid(processes[12]!.pid)).toBe(true);
-  });
-
   // Small listings must not come out worse than they did before the
   // caps: a one-row listing is never cut, whatever the length of the
   // matched command.

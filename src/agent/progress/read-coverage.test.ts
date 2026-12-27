@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compressToolResult } from "../../compressor/result-compressor.js";
@@ -505,10 +505,24 @@ describe("read-coverage detection end to end", () => {
   });
 
   it("sees a symlink and its target as one file", async () => {
-    await symlink(join(dir, "src.ts"), join(dir, "alias.ts"));
-    expect(await runRead(dir, tracker, { path: "src.ts" })).toEqual([]);
+    let source = "src.ts";
+    let alias = "alias.ts";
+    try {
+      await symlink(join(dir, source), join(dir, alias));
+    } catch (error) {
+      if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      // A junction still exercises realpath on two spellings of the
+      // same source when creating file symlinks requires a privilege.
+      const nested = join(dir, "source folder");
+      await mkdir(nested);
+      await rename(join(dir, source), join(nested, source));
+      await symlink(nested, join(dir, "alias"), "junction");
+      alias = join("alias", source);
+      source = join("source folder", source);
+    }
+    expect(await runRead(dir, tracker, { path: source })).toEqual([]);
     const signals = await runRead(dir, tracker, {
-      path: "alias.ts",
+      path: alias,
       offset: 10,
       limit: 5,
     });
