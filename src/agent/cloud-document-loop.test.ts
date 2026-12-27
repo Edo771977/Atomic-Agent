@@ -22,6 +22,7 @@ import { OpenAiHttpError } from "../llm/provider/openai/openai-http.js";
 
 const mode = { mode: "cloud", source: "provider", providerId: "cloud", modelId: "test" } as const;
 const name = "os.fs.read_document";
+const htmlNotice = "\n… [truncated] The original document continues. This reader cannot extract more text.";
 
 const rows = {
   prose: (i: number) => `Paragrafo ${i}. Questa è una riga di testo normale, con parole comuni e accenti perché è un documento italiano.`,
@@ -74,7 +75,11 @@ async function readThroughLoop(test: Scenario) {
       const result = await registry.invoke(name, { path }, { workingDir, sessionId: "reference", stepIndex: 0,
         signal, modelMode: "cloud" });
       expect(result.status).toBe("ok");
-      const expected = fullToolResult(result).summary;
+      let expected = fullToolResult(result).summary;
+      if (test.html) {
+        expect(expected.slice(-htmlNotice.length)).toBe(htmlNotice);
+        expected = expected.slice(0, -htmlNotice.length);
+      }
       expect(expected.length).toBeGreaterThan(300_000);
       return { path, source, expected, joined: "", sizes: [] as number[] };
     }));
@@ -134,7 +139,12 @@ async function readThroughLoop(test: Scenario) {
               return [];
             }
             const hint = /\n… \[truncated\] (\{.*\}) \(truncated\)$/.exec(content);
-            const part = hint ? content.slice(0, hint.index) : content;
+            let part = hint ? content.slice(0, hint.index) : content;
+            if (test.html && !hint) {
+              const trailer = htmlNotice + " (truncated)";
+              expect(content.slice(-trailer.length)).toBe(trailer);
+              part = content.slice(0, -trailer.length);
+            }
             file.sizes.push(part.length);
             file.joined += part;
             if (!hint) return [];
