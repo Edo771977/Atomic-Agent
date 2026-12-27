@@ -1,6 +1,8 @@
 # LSP lifecycle prerequisites
 
 Status: current
+
+The read dispatcher rechecks the hard-link count after host decisions. A changed count for the same file invalidates the per-call protected directory snapshots even when the directory clock has not advanced. Rebuilding uses the same finite inventory budget. Ordinary links outside protected roots remain eligible. The regression with real links and simulated directory times runs with `ATOMIC_AGENT_TEST_LSP_LINKS=1`.
 Owner: src/tools/os/fs/lsp/
 
 The inert [process lifecycle](lsp-process-lifecycle.ts) is the first #1905 slice. No runtime consumer, tool registration, document request or new prompt bytes are added. Existing after-edit diagnostics keep their current client and are not routed through this factory yet.

@@ -107,6 +107,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     // Per-dispatch cache only; directory identities/timestamps are rechecked
     // around every host await, so newly inserted protected aliases still refuse.
     const protectedSnapshots = new Map<string, ProtectedSnapshot>();
+    const observedLinks = new Map<string, bigint>();
     // One finite 16x larger budget across all roots, not one allowance per root.
     // This admits ordinary large prompt caches while bounding private inventory work.
     const inventoryBudget = { remaining: 65536 };
@@ -125,7 +126,13 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
         const path = nativePath(value);
         const info = statSync(path, { bigint: true });
         if (expected && !sameFile(info, expected)) throw refused();
-        const checkScope = (): void => {
+        const checkScope = (info: BigIntStats): void => {
+          // A hard link can appear within one directory clock tick. The
+          // identity is unchanged, but its previous inventory is stale.
+          const key = identityKey(info);
+          const previous = observedLinks.get(key);
+          if (previous !== undefined && previous !== info.nlink) protectedSnapshots.clear();
+          observedLinks.set(key, info.nlink);
           const roots = deps.readRoots(ctx).map(p => realpathSync.native(p));
           if (!roots.some(root => isInside(root, path))) throw refused();
           for (const input of deps.protectedInputs()) {
@@ -138,13 +145,15 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
             catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
           }
         };
-        checkScope();
+        checkScope(info);
         if (await deps.checkRead("os.code.lsp", { path }, ctx, "os.fs.read") !== null) throw refused();
         cancel(ctx);
         // Detect retargeting while the host was waiting for an ordinary read decision.
-        if (nativePath(value) !== path || !sameFile(statSync(path, { bigint: true }), info)) throw refused();
-        checkScope();
-        return { path, info };
+        if (nativePath(value) !== path) throw refused();
+        const current = statSync(path, { bigint: true });
+        if (!sameFile(current, info)) throw refused();
+        checkScope(current);
+        return { path, info: current };
       } catch { cancel(ctx); throw refused(); }
     };
     const { path: source, info: sourceIdentity } = await admit(raw.uri);

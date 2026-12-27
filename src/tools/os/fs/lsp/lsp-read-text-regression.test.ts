@@ -167,6 +167,42 @@ it("keeps ordinary long slash prose truncated, rather than masking the whole fie
 });
 
 
+it.runIf(process.env.ATOMIC_AGENT_TEST_LSP_LINKS === "1")(
+  "rechecks changed hard links with the same directory times, accepting ordinary aliases",
+  async () => {
+    const protectedRoot = join(root, "protected");
+    mkdirSync(protectedRoot);
+    linkSync(source, join(root, "existing alias"));
+    // Simulate a filesystem whose clock did not tick during the host
+    // decision. The files, aliases, directory scans and open are real.
+    const stat = vi.mocked(lstatSync);
+    const original = stat.getMockImplementation()!;
+    const frozen = lstatSync(protectedRoot, { bigint: true });
+    stat.mockImplementation(((path: string, opts: unknown) =>
+      path === protectedRoot ? frozen : original(path, opts as never)) as never);
+    try {
+      const ordinary = fixture(["ordinary"]);
+      ordinary.protectedInputs.mockReturnValue([protectedRoot]);
+      ordinary.deps.checkRead.mockImplementationOnce(async () => {
+        linkSync(source, join(root, "another ordinary alias"));
+        return null;
+      });
+      await expect(ordinary.run("definition")).resolves.toMatchObject({ kind: "hits" });
+      expect(ordinary.sync).toHaveBeenCalledOnce();
+
+      const changed = fixture(["ordinary"]);
+      changed.protectedInputs.mockReturnValue([protectedRoot]);
+      changed.deps.checkRead.mockImplementationOnce(async () => {
+        linkSync(source, join(protectedRoot, "new alias"));
+        return null;
+      });
+      await expect(changed.run("definition")).rejects.toThrow(/refused/i);
+      expect(changed.sync).not.toHaveBeenCalled();
+      expect(changed.request).not.toHaveBeenCalled();
+    } finally { stat.mockImplementation(original); }
+  },
+);
+
 it("scans protected directories once per dispatch and checks changes after a host await", async () => {
   const protectedRoot = join(root, "protected"); mkdirSync(protectedRoot); writeFileSync(join(protectedRoot, "key"), "inert");
   const alias = join(root, "linked.ts"); linkSync(source, alias);
