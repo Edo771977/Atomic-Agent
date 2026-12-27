@@ -68,6 +68,8 @@ export const externalCriticalFiles = [
   'src/tools/os/proc/proc-list-header.test.ts',
   'src/agent/progress/read-coverage.test.ts',
   'src/agent-profiles/profile-loader.test.ts',
+  'src/skills/learning/experience-review.test.ts',
+  'src/skills/learning/learned-journal.test.ts',
   'src/tools/os/git/git-log-capture.test.ts',
 
   'src/tools/os/git/git-configured-programs.test.ts',

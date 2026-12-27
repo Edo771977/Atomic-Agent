@@ -1,6 +1,6 @@
 import { draftFingerprint } from "./pending-drafts.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSkillChanges } from "../curator/skill-change-log.js";
@@ -29,7 +29,8 @@ describe("learned journal and undo", () => {
   const read = (name: string) => readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "atomic-learned-journal-"));
+    // Draft storage requires the native spelling even under an aliased TEMP.
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), "atomic-learned-journal-")));
     skillsDir = join(root, "skills");
     mkdirSync(skillsDir, { recursive: true });
     paths = skillCuratorPaths(root);
