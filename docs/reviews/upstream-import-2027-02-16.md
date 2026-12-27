@@ -3,7 +3,7 @@
 Status: review
 Owner: docs/reviews/
 
-Rilievi del **27 dicembre 2026**. Il nome del rapporto continua la serie. **Eseguiti** `git fetch origin main` e i tre controlli di discendenza su `125c4ac01f`. Presenti #706 (`c13dafd2c2`), #707 (`125c4ac01f`) e #708 (`753660dc8d`). Nessun candidato avviato. Restano invariati le esclusioni, il consenso persona e i suoi consumer, le regole dei percorsi e i preferiti cloud.
+Rilievi del **27 dicembre 2026**. Il nome del rapporto continua la serie. **Eseguiti** `git fetch origin main` e i tre controlli di discendenza su `125c4ac01f`. Presenti #706 (`c13dafd2c2`), #707 (`125c4ac01f`) e #708 (`753660dc8d`). Nessun candidato avviato. Restano invariati le esclusioni, il consenso persona, le regole dei percorsi e i preferiti cloud. I consumer rimangono spenti.
 
 **Eseguita** indica una prova sull'host reale. **Simulata** indica dati costruiti o componenti sostituiti. **Non eseguita** segnala una verifica mancante. L'esecuzione di una suite è reale anche quando usa fixture per parte delle operazioni.
 
@@ -20,14 +20,17 @@ Rilievi del **27 dicembre 2026**. Il nome del rapporto continua la serie. **Eseg
 | 26.15.1 | assente | 2 | 15773 | 366 | 801 |
 | 26.15.1 | 1 | 2 | 15868 | 365 | 707 |
 | 25.7.0 | assente | 1 | 15773 | 366 | 801 |
-| 25.7.0 | 1 | 1 | non eseguito | — | — |
-| 25.7.0 | assente | 2 | non eseguito | — | — |
-| 25.7.0 | 1 | 2 | non eseguito | — | — |
+| 25.7.0 | 1 | 1 | 15866 | 367 | 707 |
+| 25.7.0 | assente | 2 | 15774 | 365 | 801 |
+| 25.7.0 | 1 | 2 | 15867 | 366 | 707 |
 | 26.15.1 | 1 | A1 + A2 + B | 15872 | 361 | 708 |
 
-**Eseguiti** 5 giri su otto su main. I 365 casi della misura storica della #706 ricompaiono in tutti i giri completati, con gli stessi nomi e le stesse occorrenze. L'unico caso ulteriore è intermittente, 3 volte su 5. In `tools/verify/run-page-real-browser.test.ts` l'annullamento di una partita con Chromium reale ha richiesto per esempio 1.461 ms rispetto alla soglia di 1.000. Passa anche fuori sandbox. Nessun intervento sul browser o sui limiti.
+**Eseguiti** tutti gli otto giri su main. I 365 casi della misura storica della #706 ricompaiono in tutti i giri completati, con gli stessi nomi e le stesse occorrenze. Due casi ulteriori sono intermittenti.
 
-**Non eseguita** fino in fondo la seconda parte della matrice Node 25.7 al momento di questa bozza.
+- `tools/verify/run-page-real-browser.test.ts`, 5 giri su 8. L'annullamento di una partita con Chromium reale ha richiesto per esempio 1.461 ms rispetto alla soglia di 1.000.
+- `tools/os/git/git-mutation-approval.test.ts`, 1 su 8. Nella prova di scrittura con configurazione di fiducia esterna, `beforeEach` a riga 80 supera 10.000 ms. Il file passa 18/18 fuori sandbox.
+
+Entrambi passano anche in altri giri nella sandbox. Nessun intervento sul browser, sui limiti o sugli assert.
 
 La colonna «esclusi» riporta i casi condizionali di Vitest. Le condizioni del worker spostano 94 casi. Il nuovo test di regressione LSP è condizionato all'opzione esplicita per i collegamenti reali. Con le tre PR riunite in un archivio locale, 552 file e 16.941 test. Ripetendo il confronto sulla prima combinazione A1 e A2 si trovano le stesse 361 identità. Nessuna unione su GitHub.
 
@@ -52,7 +55,7 @@ Una sola causa primaria per caso, contata alla prima condizione che impedisce la
 
 **Eseguite** tre controprove esterne, sempre su main, in una cartella temporanea non sincronizzata, worker web attivo e nessun `NODE_OPTIONS`. Con Node 26 e le dipendenze di riferimento, 16.182 verdi, 51 rossi e 707 esclusi su 551 file. Di quei 51, 49 erano fra i 365 e due ulteriori casi di `proc-kill` scadono sulla stessa interrogazione H5. Sui soli 14 file con rossi esterni, installazione pulita `npm ci --strict-allow-scripts`, un worker, 15 secondi invariati, 364 verdi e 51 rossi con Node 26, 381 verdi e 34 rossi con Node 25, sempre 24 esclusi. Le colonne esterne nella tabella riguardano il codice di main. Un trattino indica un file non ripetuto.
 
-Gli errori esterni hanno una distribuzione diversa. In Git 27, 28 e 7 casi, 55 identità in tutto. Solo un test compare sempre, `pull merges the superproject without fetching or updating a missing submodule revision`. Isolato ancora tre volte con Node 26, passa una volta, poi fallisce sul controllo dopo il fetch e infine preparando il submodule. Classificazione esterna intermittente. **Non eseguita** un'attribuzione a un antivirus o a OneDrive. Non c'è evidenza sufficiente. Nei file di verifica, il servizio lento e l'annullamento del rilevatore possono scadere dopo aver superato la creazione dei collegamenti o il controllo di percorso. I 15 secondi locali e i 60 del job Windows restano distinti.
+Gli errori esterni hanno una distribuzione diversa. In Git 27, 28 e 7 casi, 55 identità in tutto. Solo un test compare sempre, `pull merges the superproject without fetching or updating a missing submodule revision`. Isolato ancora tre volte con Node 26, passa una volta, poi fallisce sul controllo dopo il fetch e infine preparando il submodule. Classificazione esterna intermittente. Le misure non permettono di attribuire questi errori a un antivirus o a OneDrive. Nei file di verifica, il servizio lento e l'annullamento del rilevatore possono scadere dopo aver superato la creazione dei collegamenti o il controllo di percorso. I 15 secondi locali e i 60 del job Windows restano distinti.
 
 ### File e numero di errori
 
@@ -74,6 +77,7 @@ Percorsi relativi a `src/`. Le colonne principali contano i 365 originari e i co
 | `tools/os/git/git-credentials.test.ts` | H1 × 1 | 1 | 1 | 0 | – | – |
 | `tools/os/git/git-local-scale.test.ts` | H1 × 12, H2 × 3 | 15 | 15 | 0 | – | – |
 | `tools/os/git/git-local-scope.test.ts` | H1 × 58 | 58 | 58 | 3 | 4 | 0 |
+| `tools/os/git/git-mutation-approval.test.ts` | I (extra) | 0 | 0 | 0 | – | – |
 | `tools/os/git/git-network-barrier.test.ts` | H1 × 97 | 97 | 97 | 12 | 10 | 7 |
 | `tools/os/git/git-push.test.ts` | H1 × 4 | 4 | 4 | 0 | – | – |
 | `tools/os/git/git-remote-sync.test.ts` | H1 × 3 | 3 | 3 | 0 | – | – |
@@ -124,7 +128,7 @@ Percorsi relativi a `src/`. Le colonne principali contano i 365 originari e i co
 | `session/usage-history-fork.test.ts` | 1 | I, 565 ms contro 500 dopo la caduta del processo. Fuori sandbox passa con entrambe le versioni. |
 | `session/project-decisions.test.ts` | 1 | I, `EPERM` aprendo il file di lock. Nel secondo giro senza worker web con Node 25 si contano 149 conferme su 157 sequenze. |
 
-**Eseguita** su main la prova isolata `vitest run src/session/project-decisions.test.ts -t "two processes writing without the folder lock"` con Node 25.7.0. Due scrittori reali fanno 150 tentativi ciascuno. Un errore in 20 giri nella sandbox, 147 contro 223, e zero in 20 fuori. Un processo termina su `openSync` in `project-lock.ts` prima di stampare il conteggio. La prova interpreta l'output vuoto come zero. Questo può interrompere un aggiornamento e lasciare incerto l'esito per la persona. Non dimostra che siano state perse scritture confermate. Proposta per la revisione del blocco condiviso, senza cambiare ora il prodotto. Si propone di distinguere la terminazione anomala del figlio, misurare la contesa su NTFS e valutare un tentativo limitato della sola apertura esclusiva, mantenendo il rifiuto in caso di permessi persistenti. Nessuna ripetizione della scrittura dopo un esito incerto.
+**Eseguita** su main la prova isolata `vitest run src/session/project-decisions.test.ts -t "two processes writing without the folder lock"` con Node 25.7.0. Due scrittori reali fanno 150 tentativi ciascuno. Un errore in 20 giri nella sandbox, 147 contro 223, e zero in 20 fuori. Un processo termina su `openSync` in `project-lock.ts` prima di stampare il conteggio. La prova interpreta l'output vuoto come zero. Questo può interrompere un aggiornamento e lasciare incerto l'esito per la persona. Non dimostra che siano state perse scritture confermate. Per la revisione del blocco condiviso si propone di distinguere la terminazione anomala del figlio, misurare la contesa su NTFS e valutare un tentativo limitato della sola apertura esclusiva, mantenendo il rifiuto in caso di permessi persistenti. Nessuna ripetizione della scrittura dopo un esito incerto.
 
 Gli otto file intercettati in più dal filtro iniziale totalizzano 82 casi. Su main nella sandbox 74 verdi, sei rossi e due esclusi. Cinque T in `agent-profiles/profile-loader.test.ts` tra grafia del percorso e tipo del link, uno H2 in `agent-profiles/profile-file-fail-closed.test.ts`. Dopo A1 e A2, 78 verdi, due rossi sulle junction e due esclusi. **Eseguita** la conferma fuori sandbox su main, dove resta il solo symlink di `profile-loader`. Il file SDK non ha errori.
 
@@ -151,7 +155,7 @@ Per le chiamate ai processi che scadono anche fuori sandbox, la proposta è misu
 
 Per Git restano i limiti interni di 4.000 righe e 65.536 caratteri. Al modello arrivano 8.012 caratteri incluso il suffisso, oppure 2.678 per risultato nel batch di tre, tutti con avviso e intestazione. Per gli appunti si contano le unità UTF-16 dopo mascheramento e normalizzazione CRLF, anche quando il batch riduce la quota. La prima versione arrivava a 8.012 anche per gli appunti. La correzione riserva lo spazio del suffisso.
 
-**Eseguita** su main con i test nuovi la prova iniziale, sei rossi. Ripetuta su Windows per 20 giri dopo l'ultima modifica, sei verdi per giro con `ATOMIC_AGENT_TEST_LOCAL_PREVIEWS=1`. Diff misto con binario, rinomina e più file. Per tutti e tre gli strumenti il percorso sulla prima riga permette di leggere `row 6000` con `os.fs.read` e `offset: -2`. In incognito l'inizio rimane, senza percorso né file. Per rivedere il resto occorre interrogare di nuovo Git restringendo la richiesta. Nessun salvataggio esterno degli appunti in alcun modo. Linux, 94 test superati nel gruppo di regressione.
+**Eseguita** su main con i test nuovi la prova iniziale, sei rossi. Ripetuta su Windows per 20 giri dopo l'ultima modifica, sei verdi per giro con `ATOMIC_AGENT_TEST_LOCAL_PREVIEWS=1`. Diff misto con binario, rinomina e più file. Per tutti e tre gli strumenti il percorso sulla prima riga permette di leggere `row 6000` con `os.fs.read` e `offset: -2`. In incognito l'inizio rimane, senza percorso né file. Per rivedere il resto occorre interrogare di nuovo Git restringendo la richiesta. Gli appunti non entrano mai in `ToolOutputSpill`. Linux, 94 test superati nel gruppo di regressione.
 
 **Simulata** la prova del segreto a cavallo dei tagli. Il registro maschera il testo intero prima del taglio. Con la sola #710 i risultati cloud serializzati delle fixture coincidono con main, così come `os.shell.run` in entrambi i modi. La #711 elimina inoltre la copia in chiaro nei metadati interni descritta in A2. Su cinque confronti con segreto (quattro singoli e un batch), gli hash SHA-256 dei corpi dei messaggi strumento cloud coincidono con main sia con A2 sia con A2 e B. **Non eseguita** alcuna chiamata a un fornitore.
 
@@ -202,7 +206,7 @@ Il dimensionamento adattivo locale della tabella serve al confronto. Oggi il ren
 
 **Eseguita** la prova del job Windows su GitHub. La selezione è quella di `scripts/run-windows-core-tests.mjs`, con liste esplicite, esclusioni `deferredFiles` già presenti e una seconda suite ermetica. Fra i file già selezionati figurano le prove Git di configurazione, barriera di rete, scala e ambito, oltre alle verifiche LSP. Le directory intere non sono tutte in CI. Il job resta a un worker e 45 minuti.
 
-La #709 aggiunge sei file, tutti **eseguiti** nel [primo passaggio Windows](https://github.com/Edo771977/Atomic-Agent/actions/runs/52105712019/job/161116953585). Il job è verde in 26 min 34 s con 17.374 test superati e 107 esclusi nella selezione principale, altri 82 superati e 10 esclusi nella suite ermetica. Il secondo passaggio sul medesimo commit è in corso.
+La #709 aggiunge sei file, tutti **eseguiti** nel [primo passaggio Windows](https://github.com/Edo771977/Atomic-Agent/actions/runs/52105712019/job/161116953585). Il job è verde in 26 min 34 s con 17.374 test superati e 107 esclusi nella selezione principale, altri 82 superati e 10 esclusi nella suite ermetica. Il [secondo passaggio](https://github.com/Edo771977/Atomic-Agent/actions/runs/52105712019/job/161133371098) sul medesimo commit è verde in 30 min 49 s con gli stessi conteggi. I log confermano tutti i 104 test in entrambi i giri.
 
 | File sotto `src/` | Test verdi |
 | --- | ---: |
@@ -216,18 +220,18 @@ La #709 aggiunge sei file, tutti **eseguiti** nel [primo passaggio Windows](http
 
 Sulla [#710](https://github.com/Edo771977/Atomic-Agent/actions/runs/52102717466/job/161107286420) e sulla [#711](https://github.com/Edo771977/Atomic-Agent/actions/runs/52104295631/job/161112378383) lo stesso job senza l'estensione termina in 38 min 37 s. Le durate del runner variano. Restano invariati limite, soglie e parallelismo.
 
-**Non eseguite** tutte le altre cartelle complete di `src`. Oltre alle tre principali, sono state coperte integralmente `agent-profiles`, `compressor`, `prompt`, `llm/provider`, `session` e `skills/learning`. Per il resto, compresi gli altri strumenti, solo i file mirati citati e la selezione della CI. Nessun cambio di privilegi o di impostazioni di sicurezza. Le prove esterne conservano il carico della macchina, con variazioni da un lancio all'altro.
+**Non eseguita** la suite completa delle altre cartelle di `src`. Oltre alle tre principali, sono state coperte integralmente `agent-profiles`, `compressor`, `prompt`, `llm/provider`, `session` e `skills/learning`. Per il resto, compresi gli altri strumenti, solo i file mirati citati e la selezione della CI. Nessun cambio di privilegi o di impostazioni di sicurezza. Le prove esterne conservano il carico della macchina, con variazioni da un lancio all'altro.
 
 **Eseguiti** `lint`, `imports:check`, `typecheck:tests` e `docs:check` su ogni ramo. Nessun nuovo errore rispetto ai 659 diagnostici esistenti. **Eseguito** `git merge-tree --write-tree` con main e fra ogni coppia senza conflitti. I quattro rami partono direttamente da main. Nessun ramo di prova pubblicato, nessuna PR unita.
 
-**Eseguita** la lettura delle PR aperte alle 13:49 CET. Ordine consigliato per priorità, senza dipendenze fra rami. Il controllo condizionale escluso è `Prompt regression`.
+**Eseguita** la lettura delle PR aperte alle 14:38 CET. Ordine consigliato per priorità, senza dipendenze fra rami. Il controllo condizionale escluso è `Prompt regression`. La fotografia riguarda i commit indicati. Il commit che la registra riavvia la CI della sola #712.
 
 | Ordine e livello | PR | Testa | Verdi | In corso | Esclusi | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | 1 · sicurezza | [#711](https://github.com/Edo771977/Atomic-Agent/pull/711) | `58add63ce4` | 26 | 0 | 1 | 0 |
-| 2 · doc/test | [#709](https://github.com/Edo771977/Atomic-Agent/pull/709) | `1374eaf708` | 25 | 1 | 1 | 0 |
+| 2 · doc/test | [#709](https://github.com/Edo771977/Atomic-Agent/pull/709) | `1374eaf708` | 26 | 0 | 1 | 0 |
 | 3 · normale | [#710](https://github.com/Edo771977/Atomic-Agent/pull/710) | `8629897c0a` | 26 | 0 | 1 | 0 |
-| 4 · doc/test | Rapporto in preparazione | — | — | — | — | — |
+| 4 · doc/test | [#712](https://github.com/Edo771977/Atomic-Agent/pull/712) | `c92131ddf9` | 21 | 0 | 0 | 0 |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 14 | 0 | 0 | 1 |
 
-Il [job Windows della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) resta rosso. Ramo lasciato invariato.
+Il [job Windows della prima versione del rapporto](https://github.com/Edo771977/Atomic-Agent/actions/runs/52111813337/job/161136348991) è verde in 36 min 49 s. Il [job Windows della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) resta rosso. Ramo lasciato invariato.
