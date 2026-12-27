@@ -1,4 +1,4 @@
-import { codePoints, safeBoundary } from "../tools/os/read-document/document-position.js";
+import { codePoints, OMITTED_TEXT_NOTICE, safeBoundary } from "../tools/os/read-document/document-position.js";
 
 const pagedFormats = new Set(["pdf", "epub", "mbox", "pptx", "odp"]);
 
@@ -11,6 +11,12 @@ export function shortDocument(text: string): string {
 export function documentPart(
   summary: string, details: Record<string, unknown>, args: Record<string, unknown>, cap: number, cloud = false,
 ): string {
+  // A smaller cloud window can still page the extracted body. Never
+  // count the final extraction warning as resumable source characters.
+  if (cloud && details.textOmitted && summary.endsWith(OMITTED_TEXT_NOTICE)) {
+    if (summary.length <= cap) return summary;
+    summary = summary.slice(0, -OMITTED_TEXT_NOTICE.length);
+  }
   const offset = Number(details.offset ?? 0);
   const notice = String(details.notice ?? "");
   const text = summary.slice(notice.length);
@@ -35,10 +41,11 @@ export function documentPart(
       .map(w => /^(?:MIME .*|EPUB chapter budget .*|MBOX text budget .*)[Uu]se pagesFrom=(\d+)/.exec(w))
       .find(m => m && Number(m[1]) > first);
     if (resume && (cloud || !details.retryMaxBytes || !/^MIME part /.test(resume[0]))) suffix = hint({ pagesFrom: Number(resume[1]), offset: 0 });
+    else if (cloud && details.textOmitted) suffix = OMITTED_TEXT_NOTICE;
     else if (cloud) suffix = "\n… [truncated] Extraction limit reached. Ask the user for a smaller selection.";
     else if (details.retryMaxBytes) {
       suffix = hint({ maxBytes: details.retryMaxBytes, offset: 0 }, "Increase maxBytes and restart. ");
-    } else suffix = "\n… [truncated] The original document continues. This reader cannot extract more text.";
+    } else suffix = OMITTED_TEXT_NOTICE;
   }
   if (!suffix && !details.moreText && summary.length <= cap) {
     if (cloud || offset || notice) return summary;

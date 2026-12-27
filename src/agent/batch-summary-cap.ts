@@ -1,3 +1,4 @@
+import { entrySummary } from "../tools/os/archive/entry-summary.js";
 import { documentPart } from "./document-summary.js";
 import {
   TOOL_RESULT_RENDER_CAP_CHARS,
@@ -46,6 +47,9 @@ export function capBatchSummaries(
         share,
         readStartLineOf(calls[i]?.args ?? {}),
       );
+    }
+    if (r.tool === "os.fs.archive.read_entry" && r.details?.encoding) {
+      return entrySummary(r.summary, Math.min(share, TOOL_RESULT_RENDER_CAP_CHARS));
     }
     return clipToShare(r.summary, share, capChars);
   });
