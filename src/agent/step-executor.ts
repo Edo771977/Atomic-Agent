@@ -3,6 +3,8 @@ export { approvalBarrierSegments, emptyApprovalBarrierReport, formatApprovalBarr
 import { chatLinesOf, groundingTextsOf } from "../memory/name-grounding.js";
 import { restrictedProjectLessonsExposed } from "../session/project-lesson-exposure.js";
 import { memoryReadOnlyToolFilter } from "./tool-resource-class.js";
+import { getConfig } from "../config/index.js";
+import { guaranteedReadShare } from "./batch-summary-cap.js";
 import { documentScope, sessionBirthId } from "../session/session-state.js";
 import { isIncognitoSession } from "../session/incognito.js";
 import { readProjectRef } from "../session/session-project-store.js";
@@ -295,7 +297,8 @@ async function executeStepInner(
   const visionModel = completion.servedVisionModelMode?.modelId ?? deps.model ?? visionMode?.modelId;
   // Only a live session holds this opaque weak key. Object spreads keep
   // it through steps and turns. JSON and structured clones cannot save it.
-  if (inputs.some(input => input.call.tool === "os.fs.read_document") && !ctx.session[documentScope]) {
+  const readsFile = inputs.some(input => input.call.tool === "os.fs.read");
+  if ((readsFile || inputs.some(input => input.call.tool === "os.fs.read_document")) && !ctx.session[documentScope]) {
     ctx = { ...ctx, session: { ...ctx.session, [documentScope]: {} } };
   }
   const batchOutcome = await runBatch(inputs, deps.registry, {
@@ -307,6 +310,7 @@ async function executeStepInner(
     sessionId: ctx.session.id,
     sessionBirthId: sessionBirthId(ctx.session),
     documentScope: ctx.session[documentScope],
+    ...(readsFile ? { readCharCap: guaranteedReadShare(inputs.length, getConfig().agent.batchToolResultCharCap) } : {}),
     stepIndex: ctx.stepIndex,
     signal: ctx.signal,
     ...(readRoots.length > 0 ? { readRoots } : {}),

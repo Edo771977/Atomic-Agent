@@ -146,7 +146,7 @@ export function buildOsCodeRewriteTool(
       for (const p of changed) {
         const after = p.after!;
         await writeFile(p.absolute, after, "utf8");
-        await recordOwnWrite(ctx.fileVersions, p.absolute);
+        await recordOwnWrite(ctx.fileVersions, p.absolute, ctx.documentScope);
         guards.push(
           await guardReplacedFile({
             store: options.restore,

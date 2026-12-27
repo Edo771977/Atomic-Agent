@@ -126,7 +126,7 @@ async function editFile(
   );
 
   await atomicWrite(absolute, updated);
-  await recordOwnWrite(ctx.fileVersions, absolute);
+  await recordOwnWrite(ctx.fileVersions, absolute, ctx.documentScope);
 
   // An edit that cut a user's file down by 80 % or more — the blind
   // `replaceAll` that ate a dataset — saves what it replaced and says

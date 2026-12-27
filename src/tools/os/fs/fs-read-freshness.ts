@@ -5,6 +5,7 @@ import {
   type CompressedToolResult,
 } from "../../../compressor/result-compressor.js";
 import { hashReadContent } from "./fs-read-coverage.js";
+import { SCAN_BYTES } from "./fs-read-scan.js";
 
 /**
  * "The file changed since you last read it" (ATO-659).
@@ -48,9 +49,11 @@ export const MAX_TRACKED_FILE_VERSIONS = 256;
 export interface FileReadVersion {
   /** File size in bytes at that moment. */
   size: number;
-  /** Length of the prefix `contentHash` covers: `min(size, read budget)`. */
+  /** Length of the scanned region covered by contentHash. */
   hashedBytes: number;
-  /** `hashReadContent` of that prefix. */
+  /** A bounded suffix when counting from the end of a very large file. */
+  position?: number;
+  /** Digest of the scanned region. */
   contentHash: string;
 }
 
@@ -78,6 +81,16 @@ export class FileReadVersions {
   }
 }
 
+// The live session survives Stop and turn changes. The tracker still
+// owns a separate, per-turn store for pre-edit checks.
+const sessions = new WeakMap<object, FileReadVersions>();
+
+export function continuationVersions(scope: object): FileReadVersions {
+  const versions = sessions.get(scope) ?? new FileReadVersions();
+  sessions.set(scope, versions);
+  return versions;
+}
+
 /**
  * Whether `absolute` changed since it was last read through this store.
  * `false` when there is no store, the file was never read this turn, or
@@ -100,7 +113,7 @@ export async function changedSinceRead(
       return isMissing(err);
     }
     if (size !== seen.size) return true;
-    const prefix = await readPrefix(canonical, Math.min(size, seen.hashedBytes));
+    const prefix = await readPrefix(canonical, Math.min(size, seen.hashedBytes), seen.position);
     return hashReadContent(prefix) !== seen.contentHash;
   } catch {
     return false;
@@ -116,19 +129,21 @@ export async function changedSinceRead(
 export async function recordOwnWrite(
   store: FileReadVersions | undefined,
   absolute: string,
+  scope: object | undefined = store,
 ): Promise<void> {
-  if (store === undefined) return;
+  const session = scope && sessions.get(scope);
+  if (!store && !session) return;
   try {
     const canonical = await canonicalPath(absolute);
     const size = (await stat(canonical)).size;
-    const budget = store.get(canonical)?.hashedBytes ?? FRESHNESS_HASH_BYTES;
+    const prior = session?.get(canonical);
+    const budget = prior ? SCAN_BYTES : store?.get(canonical)?.hashedBytes ?? FRESHNESS_HASH_BYTES;
     const hashedBytes = Math.min(size, Math.max(budget, FRESHNESS_HASH_BYTES));
-    const prefix = await readPrefix(canonical, hashedBytes);
-    store.record(canonical, {
-      size,
-      hashedBytes,
-      contentHash: hashReadContent(prefix),
-    });
+    const position = prior?.position ? size - hashedBytes : 0;
+    const bytes = await readPrefix(canonical, hashedBytes, position);
+    const version = { size, position, hashedBytes, contentHash: hashReadContent(bytes) };
+    store?.record(canonical, version);
+    if (prior) session?.record(canonical, version);
   } catch {
     // The write already landed; a missed update can only cost one
     // unneeded notice later.
@@ -193,12 +208,16 @@ async function canonicalPath(absolute: string): Promise<string> {
   }
 }
 
-async function readPrefix(path: string, length: number): Promise<Buffer> {
+async function readPrefix(path: string, length: number, position = 0): Promise<Buffer> {
   const buffer = Buffer.alloc(length);
   if (length === 0) return buffer;
   const handle = await open(path, "r");
   try {
-    await handle.read(buffer, 0, length, 0);
+    for (let at = 0; at < length;) {
+      const { bytesRead } = await handle.read(buffer, at, length - at, position + at);
+      if (!bytesRead) return buffer.subarray(0, at);
+      at += bytesRead;
+    }
   } finally {
     await handle.close();
   }

@@ -56,10 +56,7 @@ export interface BatchLoopSignal {
     /** Lines visible in the read window. */
     totalLines: number;
     /**
-     * Whether the file has content past `totalLines` that the read's
-     * byte budget hid. The notice needs it to tell "you asked for a line
-     * past the end of the file" apart from "you asked for a line the
-     * byte cap hid", which have opposite fixes.
+     * The file exceeded the read budget. A new offset can still advance.
      */
     truncated: boolean;
     /** Compact list of lines already read this turn, e.g. `"1-40, 88-120"`. */
@@ -102,6 +99,8 @@ export interface BatchExecutionContext {
   /** Owning turn birth forwarded unchanged to the registry. */
   sessionBirthId?: string;
   documentScope?: object;
+  /** Guaranteed local share before file coverage is recorded. */
+  readCharCap?: number;
   stepIndex: number;
   signal: AbortSignal;
   /**

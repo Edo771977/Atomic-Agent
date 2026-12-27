@@ -108,7 +108,7 @@ export async function commitOfficeFile(
     await unlink(temp).catch(() => undefined);
     throw err;
   }
-  await recordOwnWrite(ctx.fileVersions, commit.absolute);
+  await recordOwnWrite(ctx.fileVersions, commit.absolute, ctx.documentScope);
   if (prior === null && options.restore !== undefined) {
     // Best effort: a missed record only means a later replace saves a copy it need not.
     await options.restore.recordCreated(ctx.sessionId, commit.absolute).catch(() => undefined);

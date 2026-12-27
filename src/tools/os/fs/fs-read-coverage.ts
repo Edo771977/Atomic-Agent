@@ -31,14 +31,8 @@ export interface ReadCoverageDetail {
    * size or mtime, so a same-size in-place replacement is caught and a
    * touched-but-unchanged file is not.
    *
-   * `os.fs.read` always reads the prefix `[0, min(size, maxBytes))`, in
-   * both byte and line mode, so this digest covers exactly the region any
-   * range of this call can return. Content beyond the byte cap is
-   * unobservable through this call and deliberately not fingerprinted: a
-   * change out there cannot alter what a repeated read returns. A caller
-   * that raises `maxBytes` reads a longer prefix and therefore gets a
-   * different digest, which the detector reads as a new version and
-   * resets coverage for — a missed repeat, never a false one.
+   * The scan is independent of the output budget. Changing maxBytes
+   * alone never makes already delivered lines new again.
    */
   contentHash: string;
   /**
@@ -48,8 +42,7 @@ export interface ReadCoverageDetail {
   startLine: number;
   endLine: number;
   /**
-   * Lines visible in the read window (the byte-capped prefix), i.e. the
-   * largest `endLine` any range of this call could have returned.
+   * File line count, or zero when unknown (bounded scan).
    */
   totalLines: number;
   /**
@@ -69,14 +62,8 @@ export interface ReadCoverageDetail {
    */
   numbered: boolean;
   /**
-   * Whether the file is larger than this read's byte budget, i.e. there
-   * is content past `totalLines` that NO range of this call could reach.
-   *
-   * The detector still flags repeated reads of an unreachable range —
-   * they return nothing and are pure waste — but the remediation it
-   * offers has to be different: "read a range you have not covered" is
-   * useless advice when the range the model wants is behind the byte
-   * cap. See `formatReadRepeatNotice`.
+   * File exceeds the requested byte budget. An offset can still
+   * select a later range. Older traces only had prefix access.
    */
   truncated: boolean;
 }

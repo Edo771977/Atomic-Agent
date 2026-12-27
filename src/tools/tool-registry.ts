@@ -31,6 +31,8 @@ import type { ResolvedModelMode } from "../llm/model-mode.js";
 export interface ToolContext {
   /** Registry-owned current credential masker for tools that truncate source content. */
   documentScope?: object;
+  /** Guaranteed local share before file coverage is recorded. */
+  readCharCap?: number;
   documentMaskVersion?: () => string;
   maskToolOutput?: (text: string) => string;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
@@ -334,7 +336,9 @@ export class ToolRegistry {
         documentScope: scope,
         documentMaskVersion: () => hash("sha256", JSON.stringify(this.knownSecrets())),
       } : {}),
-      maskToolOutput: text => maskSecrets(text, this.knownSecrets()),
+      // File pages must mask both catalogs together, before any cut.
+      maskToolOutput: text => maskSecrets(text, name === "os.fs.read"
+        ? [...knownSecretsFromEnv(), ...this.knownSecrets()] : this.knownSecrets()),
       organizationPolicy: createPolicyEvaluation(activePolicy(), ctx.workingDir),
     };
     // An alias shape the tool reads (`argument-aliases.ts`: `os.fs.move`

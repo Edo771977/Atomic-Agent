@@ -178,7 +178,7 @@ export function buildOsFsWriteTool(
       } else {
         await writeFile(target, content, "utf8");
       }
-      await recordOwnWrite(ctx.fileVersions, target);
+      await recordOwnWrite(ctx.fileVersions, target, ctx.documentScope);
       const guard =
         prior === null
           ? await noteCreated(options.restore, ctx.sessionId, target)
