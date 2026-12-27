@@ -162,12 +162,22 @@ describe("record writes are serialised beside the record (issue #109 review b3w)
         let out = "";
         child.stdout.on("data", (b: Buffer) => { out += b.toString(); });
         child.on("error", reject);
-        child.on("close", () => resolve(Number(out.trim())));
+        child.on("close", (code, signal) => {
+          if (code !== 0 || !/^\d+$/.test(out.trim())) {
+            reject(new Error("Writer " + tag + " failed or returned an invalid count (exit " + code + ", signal " + signal + ")"));
+            return;
+          }
+          resolve(Number(out.trim()));
+        });
       });
-      const [a, b] = await Promise.all([run("a"), run("b")]);
+      const results = await Promise.allSettled([run("a"), run("b")]);
+      const [a, b] = results.map(result => {
+        if (result.status === "rejected") throw result.reason;
+        return result.value;
+      });
       const final = stateDirProjectRecords(stateDir).read(folder);
       if (!final.ok || final.record === null) throw new Error("no record");
-      expect(a + b).toBe(final.record.seq);
+      expect(a! + b!).toBe(final.record.seq);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
