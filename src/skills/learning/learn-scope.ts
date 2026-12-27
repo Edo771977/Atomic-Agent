@@ -16,7 +16,9 @@ export function learnedSkillScope(stateDir: string, workingDir: string) {
 }
 
 function canonicalStateDir(stateDir: string): string {
-  try { return realpathSync(stateDir); }
+  // Draft writes compare against fs.promises.realpath. On Windows the
+  // non-native sync variant can preserve the caller's casing or 8.3 alias.
+  try { return process.platform === "win32" ? realpathSync.native(stateDir) : realpathSync(stateDir); }
   catch { return resolve(stateDir); }
 }
 
