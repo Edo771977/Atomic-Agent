@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { accessSync, closeSync, constants, fstatSync, lstatSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { dirname } from "node:path";
 import { hostname } from "node:os";
 
 /**
@@ -96,6 +97,30 @@ function takeOver(lock: string, seen: string): boolean {
   return false;
 }
 
+// A failed initialization may leave no readable owner token. Compare
+// identities before removing a partial file, preserving any replacement.
+function initializeLock(lock: string, fd: number, body: string): void {
+  let identity;
+  try {
+    try {
+      identity = fstatSync(fd, { bigint: true });
+      if (writeSync(fd, body) !== Buffer.byteLength(body)) throw new Error("Incomplete project lock write.");
+    } finally {
+      closeSync(fd);
+    }
+  } catch (error) {
+    try {
+      const current = lstatSync(lock, { bigint: true });
+      if (identity && identity.ino !== 0n && current.dev === identity.dev && current.ino === identity.ino) {
+        rmSync(lock, { force: true });
+      }
+    } catch {
+      // Preserve the original failure if ownership cannot be verified.
+    }
+    throw error;
+  }
+}
+
 export type FileLockResult<T> = { ok: true; value: T } | { ok: false; locked: true };
 
 /** Run `fn` holding `lock`; `locked` when a live holder keeps it past `waitMs`. */
@@ -107,21 +132,40 @@ function acquireFileLock(lock: string, options: FileLockOptions): (() => void) |
   const token = randomUUID();
   const body = JSON.stringify({ pid: process.pid, host, at: now(), token });
   const deadline = Date.now() + waitMs;
+  let firstDenial: unknown;
   for (;;) {
-    let fd: number | null = null;
+    let fd: number;
     try {
       fd = openSync(lock, "wx");
-      writeSync(fd, body);
-      break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-      const read = readBody(lock);
-      if (read !== null && isStale(read, now(), staleMs, host) && takeOver(lock, read.text)) continue;
-      if (Date.now() >= deadline) return null;
-      sleepSync(25);
-    } finally {
-      if (fd !== null) closeSync(fd);
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "EEXIST") {
+        const read = readBody(lock);
+        if (read !== null && isStale(read, now(), staleMs, host) && takeOver(lock, read.text)) continue;
+        if (Date.now() >= deadline) return null;
+        sleepSync(25);
+        continue;
+      }
+      // An existing Windows handle may still be completing deletion.
+      // No callback, write, stale takeover or release is retried here.
+      if (process.platform !== "win32" || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) throw err;
+      if (!firstDenial) {
+        firstDenial = err;
+        try {
+          accessSync(dirname(lock), constants.W_OK);
+        } catch (parentError) {
+          const reason = (parentError as NodeJS.ErrnoException).code;
+          if (reason === "EACCES" || reason === "EPERM" || reason === "EROFS") throw err;
+        }
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw firstDenial;
+      sleepSync(Math.min(25, remaining));
+      if (Date.now() >= deadline) throw firstDenial;
+      continue;
     }
+    initializeLock(lock, fd, body);
+    break;
   }
   return () => {
     const mine = readBody(lock);

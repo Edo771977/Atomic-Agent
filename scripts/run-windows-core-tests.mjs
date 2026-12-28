@@ -217,6 +217,8 @@ export const externalCriticalFiles = [
   'src/tools/os/pptx/pptx-layout-bounds.test.ts',
   'src/tools/os/pptx/pptx-review-regressions.test.ts',
   'src/prompt/pptx-catalog-stability.test.ts',
+  'src/session/project-decisions.test.ts',
+  'src/session/project-lock-retry.test.ts',
   'src/session/reply-version-store.test.ts',
   'src/http/reply-versions-projection.test.ts',
   'src/session/session-search-trashed.test.ts',
