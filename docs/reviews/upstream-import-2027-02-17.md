@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-Rilievi del 27 e 28 dicembre 2026 su Windows, ora italiana. Il nome del rapporto prosegue la numerazione convenzionale. **Eseguita** la verifica dopo fetch di origin/main, base 873702dc29 con #711, #709, #710 e #712. Nessun candidato avviato.
+Rilievi del 27 e 28 dicembre 2026 su Windows, ora italiana. Il nome del rapporto prosegue la numerazione convenzionale. **Eseguita** la verifica dopo fetch di origin/main, base 873702dc29 con #711, #709, #710 e #712. Nessun candidato avviato. La sezione A include la seconda taratura della #714 del 28 dicembre.
 
 ## A. Inventario prima delle modifiche
 
@@ -72,95 +72,117 @@ Non pertinenti anche le asserzioni e fixture, i commenti, le riesportazioni e l'
 
 </details>
 
-### Calibrazione
+### Calibrazione su testo naturale
 
-**Eseguita** la tokenizzazione offline dei campioni della notte 74, ripetuti fino a 4.096 punti di codice, senza token iniziale o interpretazione dei token speciali. Errore = 100 × (stima / riferimento − 1). La stima tiene il massimo tra costo ponderato, lunghezza UTF-16 divisa per 3,6 e parole per 1,4. I pesi sostituiscono il costo delle sole unità interessate. L'arrotondamento avviene una volta per testo.
+La prima taratura per ciascuna lingua usava una sola frase ripetuta. Le 260 letture senza rifiuti riguardavano esclusivamente quel campione di 13 scenari per 20 giri. La revisione Linux ha trovato rifiuti già sulla prima parte con messaggi naturali cinesi e giapponesi. I pesi di 0,66 e 0,55 erano stati scelti anche per rientrare nelle cinque parti delle vecchie fixture. Inoltre il taglio consentiva alla stima ponderata di usare il 97% del libero.
 
-| Campione | Main | Cloud | T1 | Errore T1 | T2 | Errore T2 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Italiano | 1138 | 1138 | 1110 | 2,52% | 1110 | 2,52% |
-| Inglese | 1138 | 1138 | 811 | 40,32% | 811 | 40,32% |
-| Codice | 1138 | 1138 | 1085 | 4,88% | 997 | 14,14% |
-| Cinese | 1138 | 2552 | 2642 | -3,41% | 2378 | 7,32% |
-| Giapponese | 1138 | 2272 | 1971 | 15,27% | 1971 | 15,27% |
-| Arabo | 1138 | 1546 | 1333 | 15,98% | 1288 | 20,03% |
-| Hangul | 1316 | 2459 | 1962 | 25,33% | 2133 | 15,28% |
-| Emoji | 1821 | 7946 | 3891 | 104,21% | 8807 | -9,78% |
-| ZWJ | 1821 | 9231 | 4096 | 125,37% | 10240 | -9,85% |
-| Bandiere | 2276 | 11060 | 4096 | 170,02% | 12288 | -9,99% |
-| Modificatori | 2276 | 11060 | 4096 | 170,02% | 12288 | -9,99% |
-| Misto | 1138 | 1780 | 1805 | -1,39% | 1685 | 5,64% |
-| Han supplementari | 2276 | 14746 | 16384 | -10,00% | 15018 | -1,81% |
+**Eseguita** la misura offline dei messaggi di TypeScript 5.9.3. Per ogni lingua si prendono i valori di `node_modules/typescript/lib/<lingua>/diagnosticMessages.generated.json` in ordine di file. «Prosa» conserva le righe con almeno il 70% di punti dello script pertinente, inclusi Han, hiragana e katakana per il giapponese. Si mescolano con `random.Random(75).shuffle` di Python 3.12, inizializzato separatamente per ogni serie. Un LF dopo ogni riga. La tabella misura un solo giro. Per l'arabo ho scritto 13 paragrafi diversi, riportati sotto, senza ripetizioni.
 
-**Simulata** la scelta dei pesi. Partenza a 0,72 per Han, kana e hangul. Con il catalogo completo le fixture numerate di main in `cloud-document-loop.test.ts` davano sette parti a 128.000 per cinese e giapponese e sei a 200.000 per giapponese, contro il massimo di cinque imposto da quei test su quei testi. Scendere a 0,55 per Han ha prodotto un rifiuto a 200.000. La versione finale usa 0,66 per Han, 0,55 per kana, 0,72 per hangul e 0,40 per arabo. Il campione supplementare `𠀀𠮷𪚥` ha richiesto 3,60 per punto, anche se rappresentato da due unità UTF-16.
+«Prima» indica la #714 a `3443df7b33`, «Ora» la stima cloud corretta. Ogni colonna di riferimento contiene il conteggio e l'errore percentuale calcolato come 100 × (stima nuova / conteggio − 1). T1 e T2 sono i due vocabolari locali originali, nello stesso ordine, senza token iniziale o riconoscimento di token speciali. Gli altri due sono vocabolari pubblici usati con `encode_ordinary` fuori dai checkout. Nessuna dipendenza aggiunta. La stima tiene il massimo tra costo ponderato, lunghezza UTF-16 divisa per 3,6 e parole per 1,4, con arrotondamento per eccesso.
 
-Il campione misto di emoji è `🙂🚀🧑🏽‍💻🌍✅🧪📁🔍⚙️❤️🇮🇹🍎✨` con LF. Misurati separatamente `👨‍👩‍👧‍👦👩‍💻`, `🇮🇹🇬🇧🇯🇵` e `👍🏽👏🏻👋🏿`. A passi di 0,01, con 2,70 per indicatore regionale, 3,35 per modificatore e 2,56 per ZWJ fra emoji, il minimo per il simbolo ordinario è 2,05. A 2,04 il campione misto perde oltre 26 token, scendendo sotto 7.927, e fallisce anche il controllo sui modificatori. Il correttivo resta conservativo per T1. La soglia del 10% riguarda questi campioni, senza garanzia per sequenze arbitrarie.
+| Testo | Caratteri | Prima | Ora | o200k_base | cl100k_base | T1 | T2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cinese semplificato | 62001 | 29666 | 38456 | 37891 (+1,49%) | 45713 (-15,88%) | 35388 (+8,67%) | 34638 (+11,02%) |
+| Cinese semplificato, prosa | 13838 | 8209 | 11291 | 9703 (+16,37%) | 12418 (-9,08%) | 8660 (+30,38%) | 8168 (+38,23%) |
+| Cinese tradizionale | 64730 | 30598 | 39511 | 45503 (-13,17%) | 60166 (-34,33%) | 39580 (-0,17%) | 38415 (+2,85%) |
+| Cinese tradizionale, prosa | 12747 | 7597 | 10461 | 11644 (-10,16%) | 16331 (-35,94%) | 9631 (+8,62%) | 9004 (+16,18%) |
+| Giapponese | 94862 | 44761 | 50514 | 55521 (-9,02%) | 74171 (-31,90%) | 43420 (+16,34%) | 44301 (+14,02%) |
+| Giapponese, prosa | 34152 | 17945 | 20648 | 22232 (-7,12%) | 30570 (-32,46%) | 16379 (+26,06%) | 16807 (+22,85%) |
+| Coreano | 92055 | 47166 | 47166 | 46630 (+1,15%) | 62931 (-25,05%) | 46303 (+1,86%) | 44064 (+7,04%) |
+| Coreano, prosa | 15896 | 9540 | 9540 | 8864 (+7,63%) | 13075 (-27,04%) | 8866 (+7,60%) | 8321 (+14,65%) |
+| Italiano | 181456 | 50405 | 50405 | 45383 (+11,07%) | 49426 (+1,98%) | 45431 (+10,95%) | 44373 (+13,59%) |
+| Arabo | 1652 | 623 | 623 | 506 (+23,12%) | 1150 (-45,83%) | 562 (+10,85%) | 483 (+28,99%) |
+
+<details>
+<summary>Campione arabo, righe separate da LF senza LF finale</summary>
+
+```text
+في صباح يوم الخميس، وصلت إلى المحطة قبل موعد القطار بنصف ساعة. كان المطر قد توقف، لكن الأرصفة ظلت مبللة وكانت الريح تدفع الأوراق في اتجاه النهر.
+سألت الموظفة عن الطريق إلى المتحف، فأشارت إلى جسر حجري خلف السوق وقالت إن الحافلة تمر كل عشرين دقيقة ما عدا أيام العطل.
+عندما فتحنا الصندوق وجدنا صورا قديمة ودفتر حسابات صغيرا. على الصفحة الأولى رسم أحدهم خريطة للقرية ووضع علامة بجوار بئر لم تعد موجودة.
+تحتاج الشتلات في أسابيعها الأولى إلى ضوء غير مباشر وتربة رطبة. تجنب الإفراط في الري لأن الماء الراكد يمنع وصول الهواء إلى الجذور.
+هل يمكن تغيير عنوان التسليم بعد إتمام الطلب؟ اتصل بخدمة العملاء وأرسل رقم الفاتورة مع العنوان الجديد قبل خروج الشحنة من المستودع.
+ارتفعت تكاليف النقل في الربع الأخير من السنة، بينما انخفض سعر القمح في الأسواق المحلية. ويناقش المجلس غدا خطة لدعم المزارعين الصغار.
+لا يتطلب تثبيت التحديث إعادة تشغيل الجهاز. احفظ عملك، ثم افتح قائمة الإعدادات واختر اللغة التي تفضلها وانتظر حتى يكتمل التنزيل.
+تختلف مدة النهار باختلاف خطوط العرض والفصول. وفي بعض المناطق القريبة من القطب لا تغيب الشمس طوال أسابيع متتالية.
+قبل بدء المباراة بدقائق، امتلأت المدرجات بالعائلات ورفع الأطفال أعلام فرقهم. انتهى اللقاء بالتعادل بعدما سجل الضيوف هدفا في الوقت الإضافي.
+أضيفي البصل المفروم إلى الزيت الساخن وقلبيه حتى يصبح لونه ذهبيا، ثم ضعي العدس والكمون واتركي الخليط على نار هادئة.
+يضم المعرض أعمالا من الخزف والزجاج الملون، وتقام في القاعة المجاورة ورشة مجانية لتعليم مبادئ الخط العربي للمبتدئين.
+قررت البلدية توسيع شبكة مسارات الدراجات لربط المدارس بالأحياء السكنية، وطلبت من السكان تقديم ملاحظاتهم قبل نهاية الشهر.
+في المساء جلس جدي قرب النافذة يروي لنا كيف كان الصيادون يستدلون بالنجوم على طريق العودة إلى الميناء حين لم تكن لديهم أجهزة ملاحة.
+```
+
+</details>
+
+### Scelta dei pesi e margine
+
+**Simulata** la risposta del fornitore, con soglia di accettazione della prova fissata al 97% dell'intera finestra, riserva inclusa. Il prodotto usa **l'80% dello spazio libero** per dividere i documenti, con la stessa regola per ogni scrittura. Ricontrolla la proiezione con escape e indicazioni per proseguire. La ricerca incrementale di `prefixCap` conserva la stessa struttura e ora riceve solo testo e quota. La parte finale che entra intera può costare più di una parte tagliata. Per questo il picco non cala sempre al crescere del peso.
+
+La ricerca a passi di 0,01 è partita dal prototipo della revisione per Han e dal primo incremento sul vecchio peso per i kana. La coppia minima trovata nei casi provati è **0,93 per gli ideogrammi ordinari e 0,59 per i kana**. Invariati hangul 0,72, arabo 0,40, ideogrammi supplementari 3,60 e pesi delle emoji.
+
+- Con 0,90 la revisione Linux ha misurato 201.246 token per la prosa tradizionale a 200.000. Qui lo stesso prototipo su un diverso mescolamento ha raggiunto 185.943. A 0,89 ho misurato 216.406 sull'ultima richiesta e a 0,87 ancora 199.615, troppo vicino al limite.
+- A 128.000 la prosa tradizionale raggiunge 128.569 con 0,91 su Windows. Con 0,92 scende a 116.832, ma con il profilo Linux simulato arriva a 131.293. Con 0,93 il profilo Linux simulato arriva a 116.151.
+- Con Han 0,93, profilo Linux simulato e catalogo ridotto a 128.000, la prosa giapponese arriva a 131.595 con 0,56, 134.655 con 0,57 e 137.639 con 0,58. A 0,59 passa in cinque parti con un picco di 113.669. Anche il giapponese completo è incluso nella misura finale.
+- **Non eseguita** una replica nativa su Linux in questa sessione. Il motore Docker locale non era attivo. Il profilo simulato cambia `capabilities.platform` in `linux` sullo stesso host Windows. I picchi dipendono anche dal percorso temporaneo, dalla distribuzione delle righe, dal catalogo e dall'ultima parte. Il minimo è empirico.
 
 ### Invio e letture
 
-**Simulate** le risposte e i rifiuti. **Eseguiti** sul PC il ciclo, il registro strumenti, la lettura di file reali in un percorso con spazi, la sessione con archivio in memoria, il giornale append-only, la compattazione e la tokenizzazione offline T1. Il fornitore riceve il corpo nativo serializzato, aggiunge la riserva di 16.384 e risponde con errore di finestra se il totale supera il limite. Nessun servizio esterno. Il controllo riguarda il corpo JSON e non riproduce il template privato di un servizio.
+**Eseguita** su Windows la lettura di file reali con il ciclo di `cloud-document-loop.test.ts`, strumenti nativi, sessione in memoria, giornale e compattazione. Per riempire il documento si rimescola ogni volta la lista corrente con lo stesso generatore, poi si taglia a 600.000 caratteri a 128.000 o 1.000.000 a 200.000. **Simulata** la risposta del fornitore. A ogni passo si conta `JSON.stringify(body)` con `o200k_base`, si sommano 16.384 token e si rifiuta oltre la finestra. Il picco è il massimo di tutta la lettura, inclusa la riserva.
 
-Riproduzione con la struttura di `src/agent/cloud-document-loop.test.ts`, strumenti di lettura e risposta, 600.000 punti di codice per file. Riga cinese `打开项目文件并检查数值是否发生了变化。请保留空行和标点符号。` con LF. Nel misto una riga italiana e tre cinesi. Risposta di sintesi simulata e fissa. Il ciclo legge a partire dal primo offset e continua fino alla fine del file. A ogni passo si applicano gli argomenti del suggerimento ricevuto, verificando l'offset in punti di codice e l'uguaglianza finale con la sorgente. La colonna L/R/C conta letture di file incluse quelle rifiutate, rifiuti del fornitore e compattazioni. I tempi includono gli avvii del tokenizzatore. Un fallimento alla prima parte interrompe presto la misura.
+Su `3443df7b33` si fermano 12 delle 18 letture singole con il catalogo completo. **Non eseguita** la misura precedente per il lotto triplo naturale (—). Dopo la modifica tutte e 40 le letture, 20 per catalogo, arrivano alla risposta senza avvisi e ricostruiscono esattamente ogni sorgente. Le colonne centrali usano tutti gli strumenti. L'ultima riporta parti, rifiuti e picco con i soli strumenti di lettura e risposta. Per tre file distinti con lo stesso testo nello stesso turno le parti sono sommate sui tre file. Per esempio, 66 significa 22 parti per file.
 
-| Documento | Finestra | Main L/R/C | ms | Modifica L/R/C | ms | Picco con riserva |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Cinese | 128000 | 1/1/0 | 2162 | 4/0/3 | 5487 | 125621 |
-| Giapponese | 128000 | 1/1/0 | 1903 | 4/0/3 | 5923 | 108825 |
-| Hangul | 128000 | 1/1/0 | 1971 | 4/0/3 | 6005 | 101742 |
-| Arabo | 128000 | 2/0/1 | 3373 | 3/0/2 | 4673 | 108658 |
-| Emoji | 128000 | 1/1/0 | 2139 | 12/0/11 | 16208 | 70156 |
-| Misto | 128000 | 1/1/0 | 2105 | 3/0/2 | 4325 | 123741 |
-| Cinese | 200000 | 1/1/0 | 2098 | 3/0/2 | 4385 | 196920 |
-| Giapponese | 200000 | 1/1/0 | 2021 | 2/0/1 | 3843 | 168800 |
-| Hangul | 200000 | 1/1/0 | 2223 | 3/0/2 | 5147 | 156964 |
-| Arabo | 200000 | 1/1/0 | 2147 | 2/0/1 | 3650 | 168530 |
-| Emoji | 200000 | 1/1/0 | 2020 | 7/0/6 | 10573 | 104112 |
-| Misto | 200000 | 1/1/0 | 1996 | 2/0/1 | 3375 | 193786 |
-| Cinese × 3 | 128000 | 6/2/1 | 3004 | 33/0/10 | 14324 | 126900 |
+| Testo | Finestra | Rifiuti prima | Parti | Rifiuti | Picco | Margine | Ridotto P/R/picco |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cinese semplificato | 128000 | 1 | 7 | 0 | 117102 | 8,51% | 5/0/106573 |
+| Cinese semplificato | 200000 | 1 | 6 | 0 | 167966 | 16,02% | 5/0/165155 |
+| Cinese semplificato, prosa | 128000 | 1 | 10 | 0 | 102855 | 19,64% | 6/0/96153 |
+| Cinese semplificato, prosa | 200000 | 1 | 8 | 0 | 154374 | 22,81% | 6/0/147670 |
+| Cinese tradizionale | 128000 | 1 | 7 | 0 | 118282 | 7,59% | 5/0/120730 |
+| Cinese tradizionale | 200000 | 1 | 6 | 0 | 186319 | 6,84% | 5/0/188783 |
+| Cinese tradizionale, prosa | 128000 | 1 | 10 | 0 | 116160 | 9,25% | 6/0/117393 |
+| Cinese tradizionale, prosa | 200000 | 1 | 8 | 0 | 182009 | 9,00% | 6/0/183247 |
+| Giapponese | 128000 | 1 | 6 | 0 | 117093 | 8,52% | 4/0/115579 |
+| Giapponese | 200000 | 1 | 5 | 0 | 179635 | 10,18% | 4/0/180151 |
+| Giapponese, prosa | 128000 | 1 | 7 | 0 | 113824 | 11,08% | 5/0/113705 |
+| Giapponese, prosa | 200000 | 1 | 6 | 0 | 177180 | 11,41% | 5/0/177017 |
+| Coreano | 128000 | 0 | 6 | 0 | 109468 | 14,48% | 4/0/106563 |
+| Coreano | 200000 | 0 | 5 | 0 | 167985 | 16,01% | 4/0/165071 |
+| Coreano, prosa | 128000 | 0 | 7 | 0 | 106363 | 16,90% | 5/0/101767 |
+| Coreano, prosa | 200000 | 0 | 6 | 0 | 161643 | 19,18% | 5/0/157039 |
+| Italiano | 128000 | 0 | 3 | 0 | 112103 | 12,42% | 2/0/99465 |
+| Italiano | 200000 | 0 | 3 | 0 | 158649 | 20,68% | 2/0/153228 |
+| Cinese semplificato × 3 | 128000 | — | 66 | 0 | 109762 | 14,25% | 42/0/106722 |
+| Cinese semplificato × 3 | 200000 | — | 54 | 0 | 168377 | 15,81% | 42/0/165374 |
 
-**Simulati** su main 12 casi falliti e uno riuscito. Dopo, 13/13 ricostruzioni identiche, ripetute per 20 giri (260/260 senza rifiuti o avvisi), compresi 1.800.000 punti nel turno triplo. A 128.000 la prima parte cinese su main richiedeva 212.321 token con riserva. La quota storica dell'80% resta un tetto nella metrica originale. Nel costo corretto la maggiorazione può assorbire parte del margine fino al 97% del libero, con nuovo controllo del candidato effettivo. È una scelta di calibrazione per conservare le attese sul numero di letture delle fixture storiche. Nessuna modifica al tetto fisso dei file. Il documento finale viene ricontrollato con i suggerimenti e gli escape. Un collegamento più piccolo può omettere la coppia già registrata con avviso esplicito, conservandola per il ritorno al collegamento grande.
+**Simulata** anche la matrice del profilo Linux a catalogo completo su tradizionale e giapponese, completi e in prosa. Otto ricostruzioni identiche, zero rifiuti. Picchi massimi di 118.239 a 128.000 e 186.338 a 200.000.
 
-**Simulata** anche la variante con tutto il catalogo di schemi, stessa sessione di prova e unico giro supplementare per ramo. I descrittori occupano più spazio e aumentano le letture. Stesse colonne della tabella precedente. L'ultima riga conta tre letture per chiamata multipla.
+### Regressioni e compattazione
 
-| Documento | Finestra | Main L/R/C | ms | Modifica L/R/C | ms | Picco con riserva |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Cinese | 128000 | 1/1/0 | 2111 | 6/0/5 | 8444 | 122156 |
-| Giapponese | 128000 | 1/1/0 | 2072 | 6/0/5 | 8845 | 111614 |
-| Hangul | 128000 | 1/1/0 | 2090 | 6/0/5 | 8802 | 107165 |
-| Arabo | 128000 | 3/0/2 | 4403 | 4/0/3 | 6103 | 111514 |
-| Emoji | 128000 | 1/1/0 | 2119 | 19/0/18 | 26865 | 87343 |
-| Misto | 128000 | 1/1/0 | 2158 | 5/0/4 | 7265 | 120952 |
-| Cinese | 200000 | 1/1/0 | 2131 | 3/0/2 | 4893 | 193434 |
-| Giapponese | 200000 | 1/1/0 | 2128 | 3/0/2 | 5109 | 171591 |
-| Hangul | 200000 | 1/1/0 | 2257 | 3/0/2 | 5337 | 162388 |
-| Arabo | 200000 | 2/0/1 | 3377 | 2/0/1 | 3862 | 171364 |
-| Emoji | 200000 | 1/1/0 | 2178 | 9/0/8 | 13758 | 121316 |
-| Misto | 200000 | 1/1/0 | 2305 | 2/0/1 | 3521 | 190994 |
-| Cinese × 3 | 128000 | 6/2/1 | 3145 | 54/0/17 | 24226 | 122147 |
+- **Simulata** la lettura nella suite predefinita con i dati installati di TypeScript in ordine di file, prosa tradizionale a 0,914 token per carattere e giapponese completo a 0,585. Il fornitore di test aggiunge 38.400 token per catalogo e messaggi iniziali e 16.384 di riserva. Tutti e quattro i casi erano rossi a `3443df7b33`. Ora controllano risposta finale, assenza di rifiuti, margine del 3%, offset e uguaglianza con il file. Nelle sole fixture numerate `chinese` e `japanese` il massimo passa da cinque alle parti necessarie, rispettivamente 8 e 7 a 128.000 e 7 e 6 a 200.000. Restano le prove di rifiuto esplicito a un token per carattere.
+- **Simulata** la conversazione a 128.000 con 200 righe cinesi per passo, risposta breve e riassunto cinese di 500 caratteri. **Eseguita** la tokenizzazione T1 dei corpi con riserva di 16.384. Completati 80 passi senza rifiuti, picco 90.461. Undici compattazioni ai passi 19, 25, 31, 37, 43, 49, 55, 61, 67, 73 e 79, contro sette della prima taratura. La maggiore prudenza può aumentare le chiamate di compattazione.
+- **Simulata** la verifica dei riassunti. Usare i nuovi pesi anche per respingere un riassunto già scritto causava quattro sostituzioni con estratti in quattro compattazioni automatiche. In modalità con riassunto generato obbligatorio falliva il primo tentativo e i successivi automatici erano sospesi per il turno. Due regressioni rosse lo hanno confermato con i nuovi pesi. Il limite di 2.048 token conserva il criterio di ammissione precedente per l'output già generato. Ogni ingresso successivo e la verifica della riduzione del contesto applicano i pesi nuovi. Un riassunto eccessivo secondo il criterio originale viene ancora scartato.
+- **Simulata** la ripetizione su 40 passi per caso. Prosa semplificata e tradizionale a 500, 2.000 e 3.000 caratteri e giapponese a 500, 2.000 e 3.800, in entrambe le modalità. I tre riassunti lunghi passano da 1.794, 1.799 e 2.013 token per l'ammissione a 2.472, 2.481 e 2.318 per il contesto. Conservati tutti e 72 i riassunti generati in 18 sequenze. **Non eseguita** una valutazione semantica.
+- **Simulato** il collegamento di riserva da 200.000 a 128.000 e ritorno. La coppia documento e chiamata può sparire dalla singola richiesta con un avviso. Il giornale conserva il testo per il ritorno. **Eseguita** la prova sulle 5.800, 5.900, 6.100, 6.150 e 6.190 righe cinesi a 128.000. T2 misura con riserva 120.809, 122.609, 126.209, 127.109 e 127.829 token. Il controllo del passo e del corpo li accetta tutti anche se la stima ponderata è superiore. Nessun nuovo veto della sola stima in `assertContextCapacity`. Rimane il rifiuto dell'input ordinario fuori misura.
+- **Eseguita** la verifica contro la base main `873702dc29` su 40 documenti latini cloud in otto famiglie e cinque dimensioni, oltre a una sessione cinese locale. Identici byte del prefisso, testo piatto, messaggi, corpo e conteggi. La #713 successiva riguarda il blocco del progetto su Windows.
 
-Campioni per riprodurre le altre letture, ciascuno seguito da LF prima della ripetizione. Per le emoji si usa il campione misto indicato sopra.
+**Eseguita** la misura del taglio su 600.000 caratteri sintetici, quota 80.000 per il solo `prefixCap`. Mediane in ms di 21 coppie a ordine alternato dopo tre riscaldamenti. I due confronti sono esecuzioni separate e i tempi assoluti risentono del carico della macchina. Il costo del taglio cinese cresce rispetto alla base main e resta vicino alla precedente #714.
 
-- Italiano «Apri il file del progetto e controlla se il valore è cambiato. Conserva le righe vuote e la punteggiatura.»
-- Giapponese «プロジェクトのファイルを開き、値が変更されたか確認してください。空行と句読点はそのまま残してください。»
-- Hangul «프로젝트 파일을 열고 값이 변경되었는지 확인하세요. 빈 줄과 문장 부호를 유지하세요.»
-- Arabo «افتح ملف المشروع وتحقق مما إذا كانت القيمة قد تغيرت. احتفظ بالأسطر الفارغة وعلامات الترقيم.»
+| Misura | Base main | Correzione nello stesso giro | Prima #714 | Correzione nello stesso giro |
+| --- | ---: | ---: | ---: | ---: |
+| Taglio italiano | 132,67 | 119,14 | 73,10 | 74,06 |
+| Solo prefisso italiano | 66,47 | 8,93 | 4,80 | 4,79 |
+| Taglio cinese | 63,15 | 93,43 | 63,59 | 60,03 |
+| Solo prefisso cinese | 38,50 | 7,42 | 5,42 | 4,96 |
 
-**Simulata** la conversazione senza documenti con 200 righe cinesi per passo, risposta breve e riassunto cinese di 500 caratteri. **Eseguita** la tokenizzazione T1 di ogni corpo JSON, con riserva di 16.384 token e finestra di 128.000. Main riceve il primo rifiuto al passo 28, 130.531 token e nessuna compattazione in 25.680 ms. Dopo, 80 passi, picco 118.510 e zero rifiuti in 74.781 ms. Compattazioni ai passi 26, 34, 42, 50, 58, 66 e 74. La simulazione rapida con 20 token per riga e 0,8 per unità residua anticipa il rifiuto di main al passo 27, con gli stessi sette checkpoint dopo il correttivo. Nessuna misura di qualità semantica.
+### Vocabolari più costosi e recupero proposto
 
-**Simulati** anche messaggio, risultato `os.fs.read`, riassunto, taglio in blocchi, collegamento 200.000 → 128.000 e ritorno. Per evitare un rifiuto nuovo, al controllo finale una stima corretta oltre soglia può provocare compattazione anticipata ma non basta da sola a respingere un input che passava. Decide il fornitore. A 128.000, 5.800, 5.900, 6.100, 6.150 e 6.190 righe cinesi superano lo spazio stimato disponibile. T2 sul corpo, inclusa la riserva, dà rispettivamente 120.809, 122.609, 126.209, 127.109 e 127.829 token. Il controllo del passo e quello del corpo li accettano tutti in 20 giri. Il limite storico continua a rifiutare l'input ordinario fuori misura. Restano possibili rifiuti reali su testi più densi o con un altro vocabolario.
+**Simulata** la stessa prosa tradizionale con `cl100k_base` e il catalogo completo. Sul campione il costo è 1,281 token per carattere. La prima richiesta con il documento viene rifiutata a 139.170 e 230.307 token, riserva inclusa. Oggi il ciclo prova a liberare spazio compattando la cronologia. Se non ci riesce, il turno termina con `loop_failed` e la persona legge che la conversazione supera la finestra e che occorre una nuova sessione o una finestra maggiore. In questi due casi non riceve la lettura.
 
-**Simulato** il confronto byte per byte con main su 40 documenti latini cloud e una sessione locale cinese, 20 giri. Otto famiglie senza gli alfabeti selezionati, fra cui italiano, inglese, JSON, tabulazioni, virgolette e spazi, in cinque dimensioni ciascuna. Anche una variante con cinque testi greci e cirillici dà lo stesso esito. Identici prefisso, testo piatto, messaggi, corpo e conteggi. Il prefisso stabile non cambia. Per testo denso cloud possono cambiare i numeri del pannello, i tagli, la quantità di ragionamento conservato e i checkpoint.
+**Non eseguita** la modifica seguente, proposta per un intervento separato.
 
-**Eseguiti** i tempi in processo sul taglio di 600.000 caratteri con fixture sintetiche. Mediana di 21 coppie a ordine alternato dopo tre riscaldamenti. In `prefixCap` si accumulano parole, unità e caratteri serializzati della parte già accettata. Si ricontrolla solo il nuovo intervallo con la giunzione.
-
-| Misura in ms | Main | Modifica |
-| --- | ---: | ---: |
-| Taglio italiano | 86,70 | 75,00 |
-| Solo prefixCap italiano, quota 80.000 | 45,63 | 6,16 |
-| Taglio cinese | 47,30 | 61,71 |
-| Solo prefixCap cinese, quota 80.000 | 26,28 | 5,25 |
-
-**Simulati** i 16 nuovi test, rossi su main e verdi dopo. **Eseguita** la selezione di 89 file, 1.276 superati e 24 condizionati al worker web. Con worker esplicito, 52/52 nei primi due file e 3/3 nel terzo.
+1. In `agent-loop.ts` e `turn/overflow-compaction.ts` riconoscere solo un rifiuto di dimensione confermato prima di emettere contenuto. Condividere il limite esistente di un solo nuovo tentativo nel turno con la compattazione. Escludere annullamenti, errori generici e richieste senza un documento appena letto.
+2. In `step/step-commit.ts` conservare per il solo tentativo i dati necessari a riproiettare il lotto. In `cloud-document.ts` ridurre la quota in base ai conteggi restituiti o dimezzarla in loro assenza. Usare `documentPart` per ricostruire offset, pagina, avviso e continuazione. Ricalcolare il corpo serializzato senza rieseguire strumenti.
+3. Allineare la porzione mostrata, le prove di lettura e l'offset per il passo seguente senza riscrivere il giornale persistente. Verificare coppie e identificativi nei lotti, limiti del collegamento di riserva, percorsi privati e file cambiati. Evitare salti o duplicati, perdita di risultati paralleli, doppie spese e duplicazione dello streaming. Al secondo rifiuto mantenere l'errore esplicito.
 
 ## B. Blocco del progetto
 
@@ -248,19 +270,18 @@ Proposta per entrambi, trattare la scadenza prima di leggere codice e output, sc
 
 **Eseguiti** fetch reale di upstream/main e `npm run upstream:status`. Nessun nuovo commit rispetto alla notte 74. Nessun import.
 
-## E. Limiti, pubblicazione e ordine di unione
+## E. Verifiche e stato delle PR
 
-**Non eseguite** chiamate cloud a pagamento, prove su un fornitore remoto, né una nuova campagna su altre piattaforme locali. T1 e T2 sono riferimenti offline, senza tokenizer aggiunto al prodotto. I tempi dipendono da questa macchina. I protocolli estesi con processi e filesystem sono prove esterne su richiesta esplicita, fuori dalla suite predefinita. Nessuna nuova dipendenza di produzione. Nessuna importazione o modifica dei percorsi esclusi.
+**Eseguita** la verifica locale con `NODE_OPTIONS` rimosso prima dei test. Su #714 superati `lint`, `imports:check`, `typecheck:tests` (659 diagnostici già registrati, nessuno nuovo) e `docs:check`. Con il worker web abilitato e la raccolta esplicita della memoria, la selezione comprende `src/prompt/`, `src/agent/cloud*`, `src/agent/step*`, `src/llm/provider/openai/`, compattazione, contesto documenti e capacità. Passati 180 file e 2.982 test. Ripetuti i tre file mirati dopo aver fissato le soglie per finestra, 52/52. Nessuna nuova esclusione o quarantena.
 
-**Eseguiti** su ogni ramo `lint`, `imports:check`, `typecheck:tests` (659 diagnostici già registrati, nessuno nuovo) e `docs:check`. **Eseguito** `git merge-tree --write-tree` con main e fra ogni coppia senza conflitti. Rami indipendenti da main. Nessun ramo di prova, checkout di misura con HEAD scollegata. Nessuna PR unita.
+**Non eseguita** localmente la misura W10.2 nei processi separati. Vitest marca come saltati i 64 casi condizionati di `step-main-parity.test.ts` nel lancio ordinario. La CI li attiva con `ATOMIC_AGENT_W102_COST_GATE=1` nei job per i tre trasporti. Non sono inclusi nei 2.982 né dichiarati verdi prima del risultato. **Non eseguita** inferenza su un servizio remoto. Nessun nuovo pacchetto nel repository.
 
-**Eseguita** la lettura delle PR aperte il 28/12/2026 alle 00:31 CET. Ordine proposto per priorità. La #437 resta fuori incarico.
+**Eseguita** la lettura di GitHub alle 21:17 CET del 28 dicembre 2026. La #713 è stata unita alle 07:59 CET. Le altre due PR restano aperte sui rami originali. La #714 contiene la correzione, la #715 registra i dati. Nessuna unione eseguita durante la correzione.
 
-| Ordine e livello | PR | Testa | Verdi | In corso | Esclusi | Errori |
+| PR | Stato | Testa osservata | Verdi | In corso | Saltati da GitHub | Errori |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| 1 · normale | [#714](https://github.com/Edo771977/Atomic-Agent/pull/714) | `3443df7b33` | 22 | 0 | 0 | 0 |
-| 2 · normale | [#713](https://github.com/Edo771977/Atomic-Agent/pull/713) | `513facf40e` | 22 | 0 | 0 | 0 |
-| 3 · doc/test | [#715](https://github.com/Edo771977/Atomic-Agent/pull/715) | `936ca1ee6c` | 0 | 18 | 0 | 0 |
-| Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 14 | 0 | 0 | 1 |
+| [#713](https://github.com/Edo771977/Atomic-Agent/pull/713) | Unita | `513facf40e` | 22 | 0 | 0 | 0 |
+| [#714](https://github.com/Edo771977/Atomic-Agent/pull/714/checks) | Aperta | `105607a326` | 4 | 15 | 1 | 0 |
+| [#715](https://github.com/Edo771977/Atomic-Agent/pull/715/checks) | Aperta | `c1db42107a` | 21 | 0 | 1 | 0 |
 
-La fotografia della PR del rapporto riguarda il commit indicato. Il commit che la registra avvia nuovi controlli. [Windows core reliability della #437](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) è rosso.
+Il job condizionale è [promptfoo sulla #714](https://github.com/Edo771977/Atomic-Agent/actions/runs/52377003258/job/162007485360) e [sulla #715](https://github.com/Edo771977/Atomic-Agent/actions/runs/52188757095/job/161383288478). La riga della #715 fotografa la testa precedente al commit che registra questa tabella. Il push del rapporto avvia un nuovo ciclo.
