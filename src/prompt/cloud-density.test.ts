@@ -33,7 +33,7 @@ it("uses the cloud price for the user, a file result and the compaction source",
   expect(prompt.tokens.total).toBe(estimateTokens(prompt.text, "cloud") + prompt.cloudContext!.entries.length * 12 + 32);
   const chunks = planCompactionChunks(text, 1000, "cloud");
   expect(chunks.map(({start,end}) => text.slice(start,end)).join("")).toBe(text);
-  for (const {start,end} of chunks) expect((end - start) * 0.66).toBeLessThanOrEqual(1000);
+  for (const {start,end} of chunks) expect((end - start) * 0.93).toBeLessThanOrEqual(1000);
 });
 
 it("does not turn a conservative estimate into a new refusal at the boundary", () => {

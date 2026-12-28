@@ -7,7 +7,7 @@ import { getReasoningTurnFraming } from "../llm/model-profile.js";
 import { hashPrefix } from "../llm/slot-manager.js";
 import type { BuildPromptInput, BuiltPrompt } from "../prompt/build-prompt-types.js";
 import type { CompactionPlan } from "../prompt/plan-compaction.js";
-import { estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
+import { estimateSummaryOutputTokens, estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
 import type { SessionState } from "../session/session-state.js";
 import { findCurrentMacroTurnStart } from "../session/conversation-turn.js";
 import { stripTitleReasoning } from "../session/session-title.js";
@@ -204,7 +204,7 @@ export function summaryRejection(result: CompletionResult, summary: string, summ
       : `The model's summary was cut off at its reply allowance (${replyMaxTokens} tokens).`;
   }
   if (!summary) return thought ? "The model returned only thinking and no summary." : "The model returned an empty summary.";
-  const tokens = estimateTokens(summary, mode);
+  const tokens = estimateSummaryOutputTokens(summary, mode);
   if (tokens > summaryMaxTokens) return `The model's summary (about ${tokens} tokens) is longer than its ${summaryMaxTokens}-token limit.`;
   return null;
 }

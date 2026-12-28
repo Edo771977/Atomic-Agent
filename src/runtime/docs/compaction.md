@@ -231,7 +231,10 @@ covered records, the prompt says so and asks not to list that request as unfinis
 or not started; the extractive summary carries the same note. While that turn is
 still running (no reply yet after the cut), the note only says the request was
 started and asks to keep what remained to do. Empty, truncated, oversized and non-reducing
-summaries are rejected, as are failed checkpoint writes. Automatic failures that
+summaries are rejected, as are failed checkpoint writes. The output check retains
+the previous cloud Han and kana weights for a completed summary. The next input
+and the rebuilt checkpoint use the higher estimates, and the checkpoint must
+still reduce active history to the planned target. Automatic failures that
 leave no checkpoint warn
 and suppress further automatic attempts until the next turn; manual requests
 remain available. An automatic attempt that timed out is held longer, across

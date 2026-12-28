@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentLoop } from "./agent-loop.js";
@@ -47,6 +47,7 @@ interface Scenario {
   html?: boolean;
   strict?: boolean;
   small?: boolean;
+  diagnostics?: { locale: "zh-tw" | "ja"; tokensPerChar: number };
 }
 
 async function readThroughLoop(test: Scenario) {
@@ -67,15 +68,26 @@ async function readThroughLoop(test: Scenario) {
     const signal = new AbortController().signal;
     const size = test.small ? 320_000 : window === 128_000 ? 600_000 : 1_000_000;
     let text = "";
-    for (let i = 0; text.length < size; i++) text += rows[kind](i) + "\n";
+    if (test.diagnostics) {
+      const path = join("node_modules", "typescript", "lib", test.diagnostics.locale, "diagnosticMessages.generated.json");
+      const lines = Object.values<string>(JSON.parse(await readFile(path, "utf8")));
+      // Keep prose distinct from the full set, which also includes code and placeholders.
+      const sample = (test.diagnostics.locale === "zh-tw"
+        ? lines.filter(line => (line.match(/\p{Ideographic}/gu)?.length ?? 0) >= 0.7 * line.length)
+        : lines).join("\n") + "\n";
+      expect(sample.length).toBeGreaterThan(10_000);
+      text = sample.repeat(Math.ceil(size / sample.length)).slice(0, size);
+    } else {
+      for (let i = 0; text.length < size; i++) text += rows[kind](i) + "\n";
+    }
     const files = await Promise.all(Array.from({ length: batch }, async (_, i) => {
       const path = `a ${i}.${test.html ? "html" : "txt"}`;
-      const source = test.html ? `<p>${text}</p>` : i + " " + text;
+      const source = test.html ? `<p>${text}</p>` : test.diagnostics ? text : i + " " + text;
       await writeFile(join(workingDir, path), source);
       const result = await registry.invoke(name, { path }, { workingDir, sessionId: "reference", stepIndex: 0,
         signal, modelMode: "cloud" });
       expect(result.status).toBe("ok");
-      let expected = fullToolResult(result).summary;
+      let expected = test.diagnostics ? source : fullToolResult(result).summary;
       if (test.html) {
         expect(expected.slice(-htmlNotice.length)).toBe(htmlNotice);
         expected = expected.slice(0, -htmlNotice.length);
@@ -116,12 +128,17 @@ async function readThroughLoop(test: Scenario) {
         const body = buildOpenAiChatBody({ ...params, ...link, modelMode: mode }, "model", false);
         const messages = body.messages as { role: string; content: string }[];
         const tools = messages.filter(message => message.role === "tool");
-        if (test.strict) {
-          const tokens = Array.from(JSON.stringify(body)).length;
+        if (test.strict || test.diagnostics) {
+          // Offline measurements, independent of the estimator under test.
+          // The full catalog and initial messages cost about 38,400 tokens.
+          const tokens = test.diagnostics
+            ? 38_400 + 16_384 + Math.ceil(test.diagnostics.tokensPerChar * tools.reduce((n, t) => n + t.content.length, 0))
+            : Array.from(JSON.stringify(body)).length;
           if (tokens > window) {
             refusals.push(tokens);
             throw new OpenAiHttpError(`This model's maximum context length is ${window} tokens. However, you requested ${tokens} tokens.`, 400, "test");
           }
+          if (test.diagnostics) expect(tokens).toBeLessThanOrEqual(window * 0.97);
         }
         if (!first && pending.length) {
           const results = tools.slice(-pending.length);
@@ -185,6 +202,7 @@ async function readThroughLoop(test: Scenario) {
       expect(failures[0]).toMatch(/context window/);
       return;
     }
+    expect(refusals).toEqual([]);
     expect(failures).toEqual([]);
     expect(result.reason).toBe("reply");
     expect(restarts).toBe(test.mutate ? 1 : 0);
@@ -200,7 +218,11 @@ async function readThroughLoop(test: Scenario) {
         expect(file.joined === file.expected, file.sizes.join(",")).toBe(true);
         expect(file.sizes.length).toBeGreaterThan(1);
         for (const length of file.sizes.slice(0, -1)) expect(length).toBeGreaterThan(30_000 / batch);
-        expect(file.sizes.length).toBeLessThanOrEqual(5 * batch + (test.mutate ? 2 : 0) + (kind === "escapes" ? 2 : 0));
+        // The higher Han/kana prices and full 20% headroom require more parts
+        // for the two dense fixtures. Keep the original bounds for all others.
+        const denseLimits = window === 128_000 ? { chinese: 8, japanese: 7 } : { chinese: 7, japanese: 6 };
+        const limit = test.diagnostics ? 10 : kind === "chinese" || kind === "japanese" ? denseLimits[kind] : 5;
+        expect(file.sizes.length).toBeLessThanOrEqual(limit * batch + (test.mutate ? 2 : 0) + (kind === "escapes" ? 2 : 0));
       }
     }
     store.save(result.session);
@@ -214,6 +236,13 @@ async function readThroughLoop(test: Scenario) {
 }
 
 for (const window of [128_000, 200_000]) {
+  it.each([
+    { kind: "chinese", locale: "zh-tw", tokensPerChar: 0.914 },
+    { kind: "japanese", locale: "ja", tokensPerChar: 0.585 },
+  ] as const)("reads varied $locale diagnostics without refusals at " + window, async diagnostics => {
+    await readThroughLoop({ window, kind: diagnostics.kind, diagnostics });
+  }, 60_000);
+
   it.each(Object.keys(rows) as (keyof typeof rows)[])("reassembles %s at " + window, async kind => {
     await readThroughLoop({ window, kind });
   }, 60_000);

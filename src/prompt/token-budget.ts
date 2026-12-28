@@ -34,11 +34,15 @@ export type EstimateMode = "local" | "cloud";
 // Integer units (1/900 token) avoid rounding once per run or prefix block.
 // One ordinary UTF-16 unit costs 250. Charge only the difference for dense
 // code points. A joiner outside an emoji sequence has no special weight.
-// Han 0.66 (supplementary 3.60), kana 0.55, hangul 0.72, Arabic
+// Han 0.93 (supplementary 3.60), kana 0.59, hangul 0.72, Arabic
 // 0.40. Emoji 2.05, flags 2.70 per indicator, modifiers 3.35, ZWJ 2.56.
 const denseRun = /(\p{Ideographic}+)|([\p{sc=Hiragana}\p{sc=Katakana}ー]+)|(\p{sc=Hangul}+)|(\p{sc=Arabic}+)|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Extended_Pictographic}(?=\uFE0F)|(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})/gu;
 
 export function cloudExtraUnits(text: string): number {
+  return denseExtraUnits(text, 837, 531);
+}
+
+function denseExtraUnits(text: string, hanRate: number, kanaRate: number): number {
   if (!/[^\u0000-\u05ff]/.test(text)) return 0;
   let extra = 0;
   for (const [run, han, kana, hangul, arabic] of text.matchAll(denseRun)) {
@@ -46,7 +50,7 @@ export function cloudExtraUnits(text: string): number {
       // A rare supplementary ideograph may need several fallback tokens.
       // Count pairs once, without an array of all characters in the run.
       const supplementary = run.match(/[\ud800-\udbff]/g)?.length ?? 0;
-      const rate = han ? 594 : kana ? 495 : hangul ? 648 : 360;
+      const rate = han ? hanRate : kana ? kanaRate : hangul ? 648 : 360;
       extra += (rate - 250) * (run.length - 2 * supplementary);
       extra += ((han ? 3240 : Math.max(500, rate)) - 500) * supplementary;
     } else {
@@ -59,6 +63,14 @@ export function cloudExtraUnits(text: string): number {
     }
   }
   return extra;
+}
+
+// Only for accepting a completed summary. Keep its former Han/kana limits
+// (0.66/0.55) so input headroom cannot repeatedly force extractive fallback.
+// The next chunk and the rebuilt checkpoint still pay the full cloud cost.
+export function estimateSummaryOutputTokens(text: string, mode?: EstimateMode): number {
+  if (mode !== "cloud") return estimateTokens(text);
+  return estimateTokensFromCounts(text.length, text.trim().split(/\s+/).length, denseExtraUnits(text, 594, 495));
 }
 
 /** No mode is the historical local API. Shared session paths pass their mode. */

@@ -84,7 +84,7 @@ function extend(counts: { chars: number; words: number; inWord: boolean }, part:
     inWord: part.length ? /\S$/.test(part) : counts.inWord };
 }
 
-export function prefixCap(text: string, tokens: number, correctedLimit = tokens) {
+export function prefixCap(text: string, tokens: number) {
   let lo = 0;
   let hi = Math.min(text.length, Math.ceil(tokens * 3.6));
   let raw = { chars: 0, words: 0, inWord: false };
@@ -99,8 +99,7 @@ export function prefixCap(text: string, tokens: number, correctedLimit = tokens)
     const wire = extend(json, JSON.stringify(part).slice(1));
     const units = extra + cloudExtraUnits(part);
     const fits = (chars: number, words: number) =>
-      estimateTokensFromCounts(chars, words) <= tokens &&
-      estimateTokensFromCounts(chars, words, units) <= correctedLimit;
+      estimateTokensFromCounts(chars, words, units) <= tokens;
     if (!fits(plain.chars, Math.max(1, plain.words)) || !fits(wire.chars, wire.words)) {
       hi = mid - 1;
       continue;
@@ -160,8 +159,7 @@ export function fitCloudDocuments(
     // history budget. A quarter rejects that geometric tail, while leaving
     // room for other tools. Standalone steps have no maintenance control.
     const minimum = Math.max(1024, compact ? Math.ceil(prompt.conversationCapEffective / 4) : 0);
-    const share = 0.8;
-    const total = Math.floor(free * share);
+    const total = Math.floor(free * 0.8);
     if (total < minimum) return;
     const lengths = documents.map(({ turn }) => cost(turn.summary));
     // Reprice the actual continuation hints and JSON escapes as well.
@@ -169,11 +167,7 @@ export function fitCloudDocuments(
       const quotas = shares(lengths, allowance);
       const candidate = project(session, documents.map(({ turn, args, details }, i) => {
         if (lengths[i]! <= quotas[i]!) return turn.summary;
-        // Preserve the original 80% cap in ordinary units. The density
-        // premium can consume some of that headroom, leaving at least 3%
-        // for framing and hints. Recheck the exact projection below.
-        const quota = quotas[i]!;
-        const cap = prefixCap(turn.summary, quota, Math.floor(quota * 0.97 / share));
+        const cap = prefixCap(turn.summary, quotas[i]!);
         return documentPart(turn.summary, details, args, cap, true);
       }));
       if (remaining(candidate) >= 0) return candidate;

@@ -84,3 +84,10 @@ it("compacts a dense conversation before overflow and keeps breathing room after
   expect(summaryRejection(fakeAnswer("remote", summary), summary, 300, 2048, "cloud")).toMatch(/longer/);
   expect(summaryRejection(fakeAnswer("remote", summary), summary, 300, 2048, "local")).toBeNull();
 });
+
+it.each(["文".repeat(3000), "あ".repeat(3600)])("keeps a previously admissible summary at the higher cloud price %#", summary => {
+  expect(estimateTokens(summary, "cloud")).toBeGreaterThan(2048);
+  expect(summaryRejection(fakeAnswer("remote", summary), summary, 2048, 4096, "cloud")).toBeNull();
+  const oversized = summary.repeat(2);
+  expect(summaryRejection(fakeAnswer("remote", oversized), oversized, 2048, 4096, "cloud")).toMatch(/longer/);
+});
