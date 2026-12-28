@@ -29,14 +29,55 @@ export interface BudgetCheckResult {
   };
 }
 
-/**
- * Deterministic, non-tokenizer token estimator. We do not want to ship a
- * real tokenizer inside the sidecar just for budgeting — the estimate
- * intentionally over-counts by ~10-15% so the hard cap is safe.
- */
-export function estimateTokens(text: string): number {
+export type EstimateMode = "local" | "cloud";
+
+// Integer units (1/900 token) avoid rounding once per run or prefix block.
+// One ordinary UTF-16 unit costs 250. Charge only the difference for dense
+// code points. A joiner outside an emoji sequence has no special weight.
+// Han 0.93 (supplementary 3.60), kana 0.59, hangul 0.72, Arabic
+// 0.40. Emoji 2.05, flags 2.70 per indicator, modifiers 3.35, ZWJ 2.56.
+const denseRun = /(\p{Ideographic}+)|([\p{sc=Hiragana}\p{sc=Katakana}ー]+)|(\p{sc=Hangul}+)|(\p{sc=Arabic}+)|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Extended_Pictographic}(?=\uFE0F)|(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})/gu;
+
+export function cloudExtraUnits(text: string): number {
+  return denseExtraUnits(text, 837, 531);
+}
+
+function denseExtraUnits(text: string, hanRate: number, kanaRate: number): number {
+  if (!/[^\u0000-\u05ff]/.test(text)) return 0;
+  let extra = 0;
+  for (const [run, han, kana, hangul, arabic] of text.matchAll(denseRun)) {
+    if (han || kana || hangul || arabic) {
+      // A rare supplementary ideograph may need several fallback tokens.
+      // Count pairs once, without an array of all characters in the run.
+      const supplementary = run.match(/[\ud800-\udbff]/g)?.length ?? 0;
+      const rate = han ? hanRate : kana ? kanaRate : hangul ? 648 : 360;
+      extra += (rate - 250) * (run.length - 2 * supplementary);
+      extra += ((han ? 3240 : Math.max(500, rate)) - 500) * supplementary;
+    } else {
+      const point = run.codePointAt(0)!;
+      const weight = point === 0x200d ? 2304 // joiner in an emoji sequence
+        : point >= 0x1f1e6 && point <= 0x1f1ff ? 2430 // regional indicator
+        : point >= 0x1f3fb && point <= 0x1f3ff ? 3015 // skin tone
+        : 1845;
+      extra += weight - 250 * run.length;
+    }
+  }
+  return extra;
+}
+
+// Only for accepting a completed summary. Keep its former Han/kana limits
+// (0.66/0.55) so input headroom cannot repeatedly force extractive fallback.
+// The next chunk and the rebuilt checkpoint still pay the full cloud cost.
+export function estimateSummaryOutputTokens(text: string, mode?: EstimateMode): number {
+  if (mode !== "cloud") return estimateTokens(text);
+  return estimateTokensFromCounts(text.length, text.trim().split(/\s+/).length, denseExtraUnits(text, 594, 495));
+}
+
+/** No mode is the historical local API. Shared session paths pass their mode. */
+export function estimateTokens(text: string, mode?: EstimateMode): number {
   if (text.length === 0) return 0;
-  return estimateTokensFromCounts(text.length, text.trim().split(/\s+/).length);
+  return estimateTokensFromCounts(text.length, text.trim().split(/\s+/).length,
+    mode === "cloud" ? cloudExtraUnits(text) : 0);
 }
 
 /**
@@ -44,9 +85,10 @@ export function estimateTokens(text: string): number {
  * already summed. Lets a line-at-a-time packer price a candidate
  * without re-scanning everything it has accepted so far.
  */
-export function estimateTokensFromCounts(chars: number, words: number): number {
+export function estimateTokensFromCounts(chars: number, words: number, extraUnits = 0): number {
   if (chars === 0) return 0;
-  return Math.max(Math.ceil(chars / 3.6), Math.ceil(words * 1.4));
+  const base = Math.max(Math.ceil(chars / 3.6), Math.ceil(words * 1.4));
+  return extraUnits > 0 ? Math.max(base, Math.ceil((chars * 250 + extraUnits) / 900)) : base;
 }
 
 /**

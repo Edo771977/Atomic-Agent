@@ -1,5 +1,5 @@
 import type { CompactionPlan } from "../prompt/plan-compaction.js";
-import { estimateTokens } from "../prompt/token-budget.js";
+import { estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
 import { renderTurnForPrompt, type ConversationTurn } from "../session/conversation-turn.js";
 import { finishedTurnCompactionCuts, safeCompactionCuts, validRollingSummary, type RollingCompactionSummary } from "../session/session-compaction.js";
 import type { SessionState } from "../session/session-state.js";
@@ -25,16 +25,16 @@ export const ROLLING_MAX_UNCOVERED_SHARE = 0.5;
 /** A job whose new records render smaller than this is not worth a call. */
 export const ROLLING_MIN_SOURCE_TOKENS = 256;
 
-function renderedTokens(turns: readonly ConversationTurn[], from: number, through: number): number {
+function renderedTokens(turns: readonly ConversationTurn[], from: number, through: number, mode: EstimateMode | undefined): number {
   let total = 0;
-  for (let index = from; index < through; index++) total += estimateTokens(renderTurnForPrompt(turns[index]!, { inCurrentMacroTurn: false }));
+  for (let index = from; index < through; index++) total += estimateTokens(renderTurnForPrompt(turns[index]!, { inCurrentMacroTurn: false }), mode);
   return total;
 }
 
-function clipToTokens(text: string, maxTokens: number): string {
+function clipToTokens(text: string, maxTokens: number, mode: EstimateMode | undefined): string {
   let max = Math.floor(maxTokens * 3.6);
   let clipped = clipMiddle(text, max);
-  while (max > 0 && estimateTokens(clipped) > maxTokens) {
+  while (max > 0 && estimateTokens(clipped, mode) > maxTokens) {
     max = Math.floor(max * 0.9);
     clipped = clipMiddle(text, max);
   }
@@ -52,16 +52,16 @@ function clipToTokens(text: string, maxTokens: number): string {
  * alone and cut in the middle to the cap, so a job's input stays bounded.
  * Null when no safe cut lies in `(from, limit]`.
  */
-export function renderRollingSource(turns: readonly ConversationTurn[], from: number, limit: number, maxTokens: number): { text: string; through: number } | null {
+export function renderRollingSource(turns: readonly ConversationTurn[], from: number, limit: number, maxTokens: number, mode?: EstimateMode): { text: string; through: number } | null {
   const inRange = (cut: number) => cut > from && cut <= limit;
-  const finished = collectRollingRecords(turns, from, finishedTurnCompactionCuts(turns).filter(inRange), maxTokens);
-  const source = finished && !finished.overCap ? finished : collectRollingRecords(turns, from, safeCompactionCuts(turns).filter(inRange), maxTokens);
+  const finished = collectRollingRecords(turns, from, finishedTurnCompactionCuts(turns).filter(inRange), maxTokens, mode);
+  const source = finished && !finished.overCap ? finished : collectRollingRecords(turns, from, safeCompactionCuts(turns).filter(inRange), maxTokens, mode);
   if (!source) return null;
-  return { text: clipToTokens(source.lines.join("\n"), maxTokens), through: source.through };
+  return { text: clipToTokens(source.lines.join("\n"), maxTokens, mode), through: source.through };
 }
 
 /** Whole records up to the latest of `cuts` that fits; `overCap` when only the first group was taken, larger than the cap. */
-function collectRollingRecords(turns: readonly ConversationTurn[], from: number, cuts: readonly number[], maxTokens: number): { lines: string[]; through: number; overCap: boolean } | null {
+function collectRollingRecords(turns: readonly ConversationTurn[], from: number, cuts: readonly number[], maxTokens: number, mode: EstimateMode | undefined): { lines: string[]; through: number; overCap: boolean } | null {
   const lines: string[] = [];
   let used = 0;
   let through = 0;
@@ -72,7 +72,7 @@ function collectRollingRecords(turns: readonly ConversationTurn[], from: number,
       const line = renderTurnForPrompt(turns[index]!, { inCurrentMacroTurn: false });
       group.push(`Record ${index}: ${clipMiddle(line, ROLLING_RECORD_MAX_CHARS)}`);
     }
-    const cost = group.reduce((sum, line) => sum + estimateTokens(line) + 1, 0);
+    const cost = group.reduce((sum, line) => sum + estimateTokens(line, mode) + 1, 0);
     if (through && used + cost > maxTokens) break;
     lines.push(...group);
     used += cost;
@@ -103,20 +103,20 @@ export interface RollingCheckpoint {
  * next finished turn's end instead, so the move never separates a request
  * from its answer; with no such cut left, null.
  */
-export function compactFromRolling(state: SessionState, plan: CompactionPlan): RollingCheckpoint | null {
+export function compactFromRolling(state: SessionState, plan: CompactionPlan, mode?: EstimateMode): RollingCheckpoint | null {
   const rolling = validRollingSummary(state);
   if (!rolling || rolling.from !== plan.from || rolling.coveredThrough >= state.turns.length) return null;
   const through = rollingCut(state.turns, plan.through, rolling.coveredThrough);
   if (through === null) return null;
-  if (renderedTokens(state.turns, rolling.coveredThrough, through) > renderedTokens(state.turns, plan.from, through) * ROLLING_MAX_UNCOVERED_SHARE) return null;
-  const used = estimateTokens(rolling.summary);
+  if (renderedTokens(state.turns, rolling.coveredThrough, through, mode) > renderedTokens(state.turns, plan.from, through, mode) * ROLLING_MAX_UNCOVERED_SHARE) return null;
+  const used = estimateTokens(rolling.summary, mode);
   if (used > plan.summaryMaxTokens) return null;
   if (through === rolling.coveredThrough) return { summary: rolling.summary, through, rolling };
   const tailBudget = plan.summaryMaxTokens - used - 2;
   if (tailBudget < MIN_TAIL_TOKENS) return null;
-  const tail = buildExtractiveSummary(state.turns, rolling.coveredThrough, through, { maxTokens: tailBudget });
+  const tail = buildExtractiveSummary(state.turns, rolling.coveredThrough, through, { maxTokens: tailBudget, mode });
   const summary = `${rolling.summary}\n\n${tail}`;
-  if (estimateTokens(summary) > plan.summaryMaxTokens) return null;
+  if (estimateTokens(summary, mode) > plan.summaryMaxTokens) return null;
   return { summary, through, rolling };
 }
 

@@ -29,7 +29,7 @@ export interface RuntimePromptPreviewDependencies {
   profileWindowApplies?(sessionId?: string): boolean;
   resolveModelMode?(sessionId?: string): ResolvedModelMode;
   /** The native `tools` array this session would send, priced and split by MCP server (ATO-2453). */
-  resolveToolSchema?(sessionId: string, descriptors: readonly ToolDescriptor[]): ToolSchemaMeasure;
+  resolveToolSchema?(sessionId: string, descriptors: readonly ToolDescriptor[], mode?: "local" | "cloud"): ToolSchemaMeasure;
 }
 
 /** Build the next prompt without running memory prefetch, inference or persistence. */
@@ -80,7 +80,7 @@ export function buildRuntimePromptInput(config: AtomicAgentConfig, deps: Runtime
       ...(modelMode ? { modelMode } : {}),
       // Any model mode: a local native-tools link sends the schemas too (ATO-1678).
       ...(transport === "native_tools" && deps.resolveToolSchema
-        ? toolSchemaPromptInput(deps.resolveToolSchema(session.id, descriptors)) : {}),
+        ? toolSchemaPromptInput(deps.resolveToolSchema(session.id, descriptors, modelMode?.mode)) : {}),
       // Called, not read: main made the descriptors late-bound so a live MCP
       // add/remove is visible without a restart. The preview wants the same
       // catalogue the next real turn would get.

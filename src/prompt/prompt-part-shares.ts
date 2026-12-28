@@ -1,4 +1,4 @@
-import { estimateTokens } from "./token-budget.js";
+import { estimateTokens, type EstimateMode } from "./token-budget.js";
 
 /**
  * Turning measured pieces of prompt text into token rows that add up
@@ -69,13 +69,14 @@ export function shareOut(weights: readonly number[], total: number): number[] {
 export function apportionParts(
   measured: readonly MeasuredPart[],
   total: number,
+  mode?: EstimateMode,
 ): PromptPart[] {
-  const shares = shareOut(measured.map((m) => estimateTokens(m.text)), total);
+  const shares = shareOut(measured.map((m) => estimateTokens(m.text, mode)), total);
   const parts: PromptPart[] = [];
   measured.forEach((m, index) => {
     const tokens = shares[index]!;
     if (tokens <= 0) return;
-    const tools = m.tools !== undefined ? priceTools(m.tools, tokens) : [];
+    const tools = m.tools !== undefined ? priceTools(m.tools, tokens, mode) : [];
     parts.push({
       label: m.label,
       tokens,
@@ -90,8 +91,9 @@ export function apportionParts(
 function priceTools(
   tools: readonly { label: string; text: string }[],
   total: number,
+  mode?: EstimateMode,
 ): PromptToolCost[] {
-  const shares = shareOut(tools.map((t) => estimateTokens(t.text)), total);
+  const shares = shareOut(tools.map((t) => estimateTokens(t.text, mode)), total);
   return tools
     .map((t, index) => ({ label: t.label, tokens: shares[index]! }))
     .filter((t) => t.tokens > 0)

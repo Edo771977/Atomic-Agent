@@ -736,9 +736,9 @@ export async function createAgentRuntime(
       id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined,
     ),
     resolveToolTransport: (id?: string) => resolveActiveLlmSlice(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined).transport,
-    resolveToolSchema: (id: string, descriptors: readonly ToolDescriptor[]) => {
+    resolveToolSchema: (id: string, descriptors: readonly ToolDescriptor[], mode?: "local" | "cloud") => {
       const slice = resolveActiveLlmSlice(fallbackChain.standingOverrideFor(id) ?? undefined);
-      return slice.adapter ? measureToolSchema(slice.adapter, descriptors, { strict: slice.strictTools }) : NO_TOOL_SCHEMA;
+      return slice.adapter ? measureToolSchema(slice.adapter, descriptors, { strict: slice.strictTools }, mode) : NO_TOOL_SCHEMA;
     },
     profileWindowApplies: (id?: string) => resolveActiveLlmSlice(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined).isLlamaServer,
     resolveCatalogContextWindow: (id?: string) => resolveCatalogContextWindow(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined),

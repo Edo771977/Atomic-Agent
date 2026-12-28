@@ -7,7 +7,7 @@ import { getReasoningTurnFraming } from "../llm/model-profile.js";
 import { hashPrefix } from "../llm/slot-manager.js";
 import type { BuildPromptInput, BuiltPrompt } from "../prompt/build-prompt-types.js";
 import type { CompactionPlan } from "../prompt/plan-compaction.js";
-import { estimateTokens } from "../prompt/token-budget.js";
+import { estimateSummaryOutputTokens, estimateTokens, type EstimateMode } from "../prompt/token-budget.js";
 import type { SessionState } from "../session/session-state.js";
 import { findCurrentMacroTurnStart } from "../session/conversation-turn.js";
 import { stripTitleReasoning } from "../session/session-title.js";
@@ -99,6 +99,7 @@ export interface ModelSummaryRequest {
 export async function summarizeWithModel(request: ModelSummaryRequest): Promise<{ summary: string; model: string | null }> {
   const { input, prompt, plan, config, route, source: prepared, tally, emit } = request;
   const state = input.session;
+  const mode = input.modelMode?.mode;
   const deadline = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const signal = AbortSignal.any([request.signal, deadline.signal]);
@@ -123,22 +124,22 @@ export async function summarizeWithModel(request: ModelSummaryRequest): Promise<
     const preambleFor = (previous: string, cursor: number, context = "") => `${userInstructions}User request anchors (historical context, not completed work):\n${anchors}\n\nPrevious summary:\n${previous || "(none)"}\n\n${continuingNote}The source fragment starts in this record (historical metadata):\n${context}\nAttribute tool output only to its recorded source; never infer a file was read from its mention in a request.\n\nNew conversation records (part starting at character ${cursor}):\n`;
     // Reserve the largest previous summary, not only the initially empty one.
     // This fixes chunk boundaries before generation so progress has an exact total.
-    const overhead = estimateTokens(system + preambleFor("", source.length)) + 64;
+    const overhead = estimateTokens(system + preambleFor("", source.length), mode) + 64;
     const entireInput = system + preambleFor(summary, 0, prepared.contextAt(0)) + source;
-    const chunks = estimateTokens(entireInput) <= inputBudget
+    const chunks = estimateTokens(entireInput, mode) <= inputBudget
       ? [{ start: 0, end: source.length }]
-      : planCompactionChunks(source, inputBudget - overhead - prepared.maxContextTokens - Math.max(plan.summaryMaxTokens, estimateTokens(summary)));
+      : planCompactionChunks(source, inputBudget - overhead - prepared.maxContextTokens - Math.max(plan.summaryMaxTokens, estimateTokens(summary, mode)), mode);
     tally.chunkCount = chunks.length;
     tally.totalTimeoutMs = Math.min(config.maxTotalTimeoutMs, config.timeoutMs * Math.max(1, tally.chunkCount));
     timer = setTimeout(() => { tally.totalDeadlineReached = true; deadline.abort(); }, tally.totalTimeoutMs);
     timer.unref?.();
-    const sourceTokens = estimateTokens(source);
+    const sourceTokens = estimateTokens(source, mode);
     const progress = (chunk: number) => emit({ type: "compaction_progress", sessionId: state.id,
       chunk, chunks: tally.chunkCount, completedChunks: tally.calls, sourceTokens });
     for (const [index, chunk] of chunks.entries()) {
       signal.throwIfAborted();
       const user = preambleFor(summary, chunk.start, prepared.contextAt(chunk.start)) + source.slice(chunk.start, chunk.end);
-      if (estimateTokens(system + user) > inputBudget) throw new Error("Compaction input exceeds its token budget.");
+      if (estimateTokens(system + user, mode) > inputBudget) throw new Error("Compaction input exceeds its token budget.");
       const framing = input.profile ? getReasoningTurnFraming(input.profile) : undefined;
       const plain = `${system}\n\n${user}`;
       const raw = framing
@@ -180,7 +181,7 @@ export async function summarizeWithModel(request: ModelSummaryRequest): Promise<
       if (cost !== undefined) tally.costUsd = (tally.costUsd ?? 0) + cost;
       signal.throwIfAborted();
       summary = stripTitleReasoning(result.content);
-      const rejection = summaryRejection(result, summary, plan.summaryMaxTokens, maxTokens);
+      const rejection = summaryRejection(result, summary, plan.summaryMaxTokens, maxTokens, mode);
       if (rejection) throw new Error(rejection);
       model = result.modelId ?? null;
       progress(index + 1);
@@ -192,7 +193,7 @@ export async function summarizeWithModel(request: ModelSummaryRequest): Promise<
 }
 
 /** Why a summary reply cannot be used, or `null` when it can. Names thinking when it took the reply. */
-export function summaryRejection(result: CompletionResult, summary: string, summaryMaxTokens: number, replyMaxTokens: number): string | null {
+export function summaryRejection(result: CompletionResult, summary: string, summaryMaxTokens: number, replyMaxTokens: number, mode?: EstimateMode): string | null {
   if (result.toolCalls?.length) return "The model answered with tool calls instead of a summary.";
   // Reasoning arrived in its own channel, or the text was nothing but reasoning.
   // A provider that skips the field must not turn a usable reply into a TypeError.
@@ -203,7 +204,7 @@ export function summaryRejection(result: CompletionResult, summary: string, summ
       : `The model's summary was cut off at its reply allowance (${replyMaxTokens} tokens).`;
   }
   if (!summary) return thought ? "The model returned only thinking and no summary." : "The model returned an empty summary.";
-  const tokens = estimateTokens(summary);
+  const tokens = estimateSummaryOutputTokens(summary, mode);
   if (tokens > summaryMaxTokens) return `The model's summary (about ${tokens} tokens) is longer than its ${summaryMaxTokens}-token limit.`;
   return null;
 }
