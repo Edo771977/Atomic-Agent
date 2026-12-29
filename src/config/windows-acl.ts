@@ -136,7 +136,15 @@ function runWindowsAclScript(path: string, commands: readonly string[]): boolean
   try {
     execFileSync(join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
       "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
-    ], { stdio: "ignore", timeout: 5_000, windowsHide: true });
+    ], {
+      stdio: "ignore", timeout: 5_000, windowsHide: true,
+      // Windows PowerShell must load its own Security module even under pwsh.
+      env: {
+        SystemRoot: root, WINDIR: root, PATH: join(root, "System32"),
+        TEMP: process.env.TEMP, TMP: process.env.TMP, USERPROFILE: process.env.USERPROFILE,
+        PSModulePath: join(root, "System32", "WindowsPowerShell", "v1.0", "Modules"),
+      },
+    });
     return true;
   } catch {
     return false;
