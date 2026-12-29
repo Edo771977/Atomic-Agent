@@ -1,3 +1,6 @@
+import { win32 } from "node:path";
+import { windowsProcess } from "../../../native/windows-process.js";
+import { windowsSystemExecutable } from "../../../sandbox/windows-system-executable.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import { runCommand } from "../../../sandbox/command-runner.js";
@@ -35,7 +38,12 @@ export function buildOsProcKillTool(
     readonly: false,
     async run(rawArgs, ctx) {
       const args = parseArgs(rawArgs);
-      const preview = await describeTarget(args.pid, ctx.signal);
+      ctx.signal.throwIfAborted();
+      const target = await describeTarget(args.pid, ctx.signal);
+      ctx.signal.throwIfAborted();
+      const preview = target.kind === "verified" ? `target: ${target.line}`
+        : target.kind === "absent" ? `target pid ${args.pid} not found`
+        : `WARNING: identity NOT VERIFIED for pid ${args.pid} (${target.reason}). Approving signals whoever holds this PID.`;
       await requireApproval(
         options,
         {
@@ -49,17 +57,18 @@ export function buildOsProcKillTool(
         ctx.signal,
       );
 
-      const sent = await sendSignal(args.pid, args.signal);
+      const sent = await signalApprovedTarget(args, target, ctx.signal);
       return compressToolResult({
         tool: "os.proc.kill",
         status: sent.ok ? "ok" : "error",
         output: sent.ok
           ? `sent ${args.signal} to pid ${args.pid}`
+          : sent.unknown ? sent.error
           : `failed to send ${args.signal} to pid ${args.pid}: ${sent.error}`,
         details: {
           pid: args.pid,
           signal: args.signal,
-          success: sent.ok,
+          success: !sent.ok && sent.unknown ? null : sent.ok,
           error: sent.error ?? null,
           preview,
         },
@@ -71,12 +80,12 @@ export function buildOsProcKillTool(
 function parseArgs(raw: Record<string, unknown>): KillArgs {
   if (
     typeof raw.pid !== "number" ||
-    !Number.isFinite(raw.pid) ||
-    raw.pid <= 0
+    !Number.isSafeInteger(raw.pid) ||
+    raw.pid <= 0 || raw.pid > (process.platform === "win32" ? 0xffffffff : 0x7fffffff)
   ) {
-    throw new Error("os.proc.kill: `pid` must be a positive number");
+    throw new Error("os.proc.kill: `pid` must be a positive integer");
   }
-  const pid = Math.floor(raw.pid);
+  const pid = raw.pid;
   let signal: KillSignal = "SIGTERM";
   if (raw.signal !== undefined && raw.signal !== null) {
     if (typeof raw.signal !== "string") {
@@ -93,33 +102,72 @@ function parseArgs(raw: Record<string, unknown>): KillArgs {
   return { pid, signal };
 }
 
-async function describeTarget(
-  pid: number,
-  signal: AbortSignal,
-): Promise<string> {
+type Target =
+  | { kind: "verified"; line: string; identity: string }
+  | { kind: "absent" }
+  | { kind: "unknown"; reason: string };
+
+const unknownTarget = (reason: string): Target => ({ kind: "unknown", reason });
+
+async function describeTarget(pid: number, signal: AbortSignal): Promise<Target> {
+  const windows = process.platform === "win32";
+  const opts = { cwd: process.cwd(), signal, timeoutMs: 5_000 };
   try {
-    if (process.platform === "win32") {
-      const res = await runCommand(
-        "tasklist",
-        ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"],
-        { cwd: process.cwd(), signal, timeoutMs: 5_000 },
-      );
-      const line = res.stdout.split(/\r?\n/).find((l) => l.trim().length > 0);
-      return line ? `target: ${line}` : `target pid ${pid} not found`;
-    }
-    const res = await runCommand(
-      "ps",
-      ["-o", "pid=,user=,comm=", "-p", String(pid)],
-      { cwd: process.cwd(), signal, timeoutMs: 5_000 },
-    );
+    const res = windows
+      ? await runCommand(win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tasklist.exe"),
+          ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], opts)
+      : await runCommand("ps", ["-o", "pid=,lstart=,user=,comm=", "-p", String(pid)], opts);
+    signal.throwIfAborted();
+    if (res.timedOut) return unknownTarget("check timed out after 5 seconds");
+    if (res.truncated || res.stderr.trim()) return unknownTarget("incomplete check");
     const line = res.stdout.trim();
-    return line ? `target: ${line}` : `target pid ${pid} not found`;
-  } catch (err) {
-    return `(could not resolve target: ${(err as Error).message})`;
+    if (!windows && res.exitCode === 1 && !line) return { kind: "absent" };
+    if (res.exitCode !== 0 || !line || /[\r\n]/.test(line)) return unknownTarget("check failed");
+    if (!windows) {
+      // lstart includes the year and seconds. Use owner and command as well.
+      const fields = /^(\d+)\s+(?:\S+\s+){3}\d\d:\d\d:\d\d\s+\d{4}\s+\S+\s+.+$/.exec(line);
+      return fields && Number(fields[1]) === pid
+        ? { kind: "verified", line, identity: line }
+        : unknownTarget("unexpected process row");
+    }
+
+    // /NH /FO CSV returns five quoted fields or a localized notice.
+    // A malformed row is never evidence of absence.
+    const fields = /^"([^"]+)","(\d+)","[^"]*","\d+","[^"]*"$/.exec(line);
+    if (!fields && /^[^":\r\n]+:\s+[^"\r\n]+$/.test(line)) {
+      try { process.kill(pid, 0); } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") return { kind: "absent" };
+      }
+    }
+    if (!fields || Number(fields[2]) !== pid) return unknownTarget("unexpected process row");
+    const instance = windowsProcess(pid);
+    if (!instance || win32.basename(instance.pidExecutable).toLowerCase() !== fields[1]!.toLowerCase()) {
+      return unknownTarget("could not confirm image and start time");
+    }
+    // Never put the full executable path in a preview or a receipt.
+    return { kind: "verified", line, identity: `${instance.pidStartTimeMs}:${instance.pidExecutable}` };
+  } catch {
+    signal.throwIfAborted();
+    return unknownTarget("check failed");
   }
 }
 
-type SendResult = { ok: true; error: null } | { ok: false; error: string };
+type SendResult = { ok: true; error: null } | { ok: false; error: string; unknown?: boolean };
+
+async function signalApprovedTarget(args: KillArgs, target: Target, signal: AbortSignal): Promise<SendResult> {
+  signal.throwIfAborted();
+  if (target.kind === "absent") return { ok: false, error: "process not found at approval" };
+  if (target.kind === "verified") {
+    const current = await describeTarget(args.pid, signal);
+    signal.throwIfAborted();
+    if (current.kind === "absent") return { ok: false, error: "process no longer exists" };
+    if (current.kind === "unknown") {
+      return { ok: false, error: `could not verify identity (${current.reason}). Check the PID and retry.` };
+    }
+    if (current.identity !== target.identity) return { ok: false, error: "process identity changed since approval" };
+  }
+  return sendSignal(args.pid, args.signal);
+}
 
 async function sendSignal(
   pid: number,
@@ -134,17 +182,20 @@ async function sendSignal(
       ? ["/PID", String(pid), "/F"]
       : ["/PID", String(pid)];
     try {
-      const res = await runCommand("taskkill", taskkillArgs, {
+      const res = await runCommand(windowsSystemExecutable("taskkill.exe"), taskkillArgs, {
         cwd: process.cwd(),
         timeoutMs: 5_000,
       });
+      if (res.timedOut) {
+        return { ok: false, unknown: true, error: "taskkill timed out. Outcome unknown. Check the process list before retrying." };
+      }
       if (res.exitCode === 0) return { ok: true, error: null };
       return {
         ok: false,
-        error: res.stderr.trim() || `taskkill exited with ${res.exitCode}`,
+        error: `taskkill exited with ${res.exitCode}`,
       };
-    } catch (err) {
-      return { ok: false, error: (err as Error).message };
+    } catch {
+      return { ok: false, error: "could not run taskkill" };
     }
   }
   try {
