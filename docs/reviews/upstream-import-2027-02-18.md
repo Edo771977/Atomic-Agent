@@ -79,6 +79,10 @@ Il giornale conserva le voci originali e riceve in coda una correzione per risul
 
 **Simulati** conteggi presenti e assenti, errore generico, sola riserva della risposta, contenuto già emesso, lettura ordinaria, cancellazione, doppio rifiuto, perdita di spazio sul collegamento di riserva, mascheramento di un sentinel e compattazione insieme al nuovo tentativo. Due completamenti da 1 e un riassunto da 0,25 danno 2,25 nel contatore di spesa di prova. Nessuna doppia invocazione degli strumenti. Al secondo rifiuto resta l'errore di finestra. **Eseguito** il confronto in byte di prefisso, prompt, messaggi, corpo e conteggi su 40 documenti latini in otto famiglie e cinque dimensioni e un caso locale cinese, identici alla base.
 
+**Eseguito** un secondo confronto sul ciclo completo, con fornitore **simulato**. 40 documenti naturali senza rifiuto, **95 richieste su 95 identiche byte per byte** a main, comprese le continuazioni. Stesso percorso, data dei file fissata e stesso catalogo. Confronto di ogni corpo JSON prima dell'invio e del numero di invii per documento. Diagnostica it, fr, es, pt-br e de rimescolata per ogni ciclo con Fisher–Yates e generatore Park–Miller inizializzato a 137 più la lunghezza. Lunghezze 302000, 309000, 316500, 326000, 348000, 360000, 375000, 395000 caratteri. Finestra 200000 quando la lunghezza è divisibile per tre, altrimenti 128000.
+
+**Simulata** anche una serie esplorativa su otto lingue e cinque dimensioni (302000, 326000, 348000, 375000, 395000). La prima prova su main si è fermata al controllo del limite sul ceco di 302000 caratteri, 135486 token su 128000. Con il contatore in sola osservazione, 104 richieste su 104 identiche fra i due rami. Dieci documenti superavano il limite. Ripetendo le 15 letture in cs, pl e tr sulla #718 con rifiuto effettivo del simulatore, cinque ceche, una polacca e quattro turche hanno richiesto un tentativo aggiuntivo ciascuna. Le altre cinque non hanno avuto rifiuti. Testo ricostruito esattamente in 15 casi su 15. Le matrici di misura usano un adattamento locale di `cloud-document-loop.test.ts` e un contatore esterno, senza aggiungere dipendenze alla suite.
+
 **Eseguite** 20 riaperture consecutive con nuovo SessionStore e nuovo ciclo, con SQLite reale nello stesso processo e fornitore simulato. La ripresa presenta una sola volta la parte corretta. Per riprodurre usare `ATOMIC_AGENT_DOCUMENT_RESTART_HOST=1` e Vitest su `src/agent/cloud-document-retry.test.ts`. Nella selezione finale 142/142 prove fra reali e simulate. **Non eseguiti** arresto forzato durante la scrittura, chiamate cloud reali e acquisizione integrale di sidecar e trace esterni.
 
 ## D. Upstream
@@ -87,14 +91,14 @@ Il giornale conserva le voci originali e riceve in coda una correzione per risul
 
 ## E. Verifiche e ordine proposto
 
-**Eseguiti** sui tre rami di codice lint, imports:check, typecheck:tests e docs:check. Tutti superati, 659 diagnostiche di debito note, nessun errore nuovo. **Eseguito** il controllo con `git merge-tree --write-tree` fra i rami di codice e con main, senza conflitti. Rami della notte `night76-a`, `night76-b`, `night76-c`, `night76-e`. Nessun altro ramo di prova. Nessuna unione.
+**Eseguiti** sui quattro rami lint, imports:check, typecheck:tests e docs:check. Tutti superati, 659 diagnostiche di debito note, nessun errore nuovo. **Eseguito** il controllo con `git merge-tree --write-tree` sulle dieci coppie fra i quattro rami e main, senza conflitti. Rami della notte `night76-a`, `night76-b`, `night76-c`, `night76-e`. Nessun altro ramo di prova. Nessuna unione.
 
-**Eseguita** la lettura della CI GitHub alle 19:33 del 29 dicembre. Le PR sono indipendenti.
+**Eseguita** la lettura della CI GitHub alle 19:39 del 29 dicembre. Le PR sono indipendenti. La riga della #719 fotografa il primo commit. L'aggiornamento della tabella avvia una nuova esecuzione.
 
 | Ordine | PR | Livello | Testa | CI GitHub |
 | --- | --- | --- | --- | --- |
-| 1 | #716 processi e ACL | sicurezza, alto | `684d237d8c` | 12 riusciti, 11 in corso |
+| 1 | #716 processi e ACL | sicurezza, alto | `684d237d8c` | 15 riusciti, 8 in corso |
 | 2 | #717 verifiche skill | normale, medio | `4dea783e0d` | 8 riusciti, 11 in corso |
-| 3 | #718 documenti | normale, medio | `0b2f3d813a` | 19 in coda |
-| 4 | Rapporto | doc/test, basso | da pubblicare | non avviata |
+| 3 | #718 documenti | normale, medio | `0b2f3d813a` | 8 riusciti, 11 in corso |
+| 4 | #719 rapporto | doc/test, basso | `95695afa92` | 6 riusciti, 10 in corso, 2 in coda |
 | Fuori serie | #437 percorsi e preferiti | esclusa dall'intervento | `56ab053911` | 14 riusciti, [Windows core reliability fallito](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825/job/144017973493) |
