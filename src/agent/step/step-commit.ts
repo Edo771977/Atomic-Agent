@@ -252,6 +252,7 @@ export function commitStepBatch(args: StepCommitArgs, compact?: StepDependencies
     }
   }
 
+  let pendingDocuments: StepOutcome["pendingDocuments"];
   const finish = (nextSession: SessionState): StepOutcome => {
     void stepDurationMs; // captured for future cross-call observability hooks
     // Folder projects were saved by the fold. Persist embedded projects
@@ -269,6 +270,7 @@ export function commitStepBatch(args: StepCommitArgs, compact?: StepDependencies
       throw new CancelledError("batch cancelled mid-execution");
     }
     return {
+      ...(pendingDocuments ? { pendingDocuments } : {}),
       toolCalls: outcomeCalls,
       toolResults: outcomeResults,
       completion,
@@ -284,8 +286,17 @@ export function commitStepBatch(args: StepCommitArgs, compact?: StepDependencies
     };
   };
   if (modelMode === "cloud" && args.documentLink && stepResults.some(result => result.tool === "os.fs.read_document")) {
+    const first = ctx.session.turns.length;
+    const documents = stepResults.flatMap((result, i) => {
+      const index = first + 2 * i + 1;
+      const turn = nextSession.turns[index];
+      return result.tool === "os.fs.read_document" && result.status === "ok" && result.details.format &&
+        turn?.kind === "tool_result" && turn.summary
+        ? [{ index, summary: turn.summary, details: result.details, latest: i === stepResults.length - 1 }] : [];
+    });
+    if (documents.length) pendingDocuments = { first, documents };
     const fitted = fitCloudDocuments(nextSession, ctx.session, stepResults, args.documentLink,
-      batchOutcome.cancelled ? undefined : compact);
+      batchOutcome.cancelled ? undefined : compact, deps.documentAllowance);
     return fitted instanceof Promise ? fitted.then(finish) : finish(fitted);
   }
   return finish(nextSession);

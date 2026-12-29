@@ -197,9 +197,10 @@ async function readThroughLoop(test: Scenario) {
     if (test.strict) {
       expect(first).toBe(false);
       expect(refusals).toHaveLength(1);
-      expect(result.reason).toBe("failed");
-      expect(failures).toHaveLength(1);
-      expect(failures[0]).toMatch(/context window/);
+      expect(result.reason).toBe("reply");
+      expect(failures).toEqual([]);
+      expect(warnings).toEqual([]);
+      for (const file of files) expect(file.joined === file.expected).toBe(true);
       return;
     }
     expect(refusals).toEqual([]);

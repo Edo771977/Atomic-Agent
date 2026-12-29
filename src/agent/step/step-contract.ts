@@ -184,6 +184,7 @@ export interface StepDependencies {
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../../session/workspace-context.js").WorkspacePrepareOptions) => import("../../session/workspace-context.js").SessionWorkspace;
   /** Publish completed cloud tool pairs even if the batch then cancels. */
   commitSession?: (state: SessionState) => void;
+  documentAllowance?: import("../cloud-document.js").DocumentAllowance;
   /** One automatic attempt on the already sent history, before appending document results. */
   compactForDocument?: (input: import("../../prompt/build-prompt-types.js").BuildPromptInput) =>
     Promise<SessionState> | "disabled" | undefined;
@@ -512,6 +513,7 @@ export type StepTerminal = "turn" | "session" | null;
  * this step.
  */
 export interface StepOutcome {
+  pendingDocuments?: import("../cloud-document.js").PendingDocuments;
   toolCalls: ToolCallPayload[];
   toolResults: CompressedToolResult[];
   completion: CompletionResult;

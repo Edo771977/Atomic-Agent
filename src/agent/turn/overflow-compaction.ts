@@ -132,6 +132,18 @@ export function isConversationSizeRefusal(error: unknown): boolean {
   return messageTokens === undefined || messageTokens >= window;
 }
 
+/** A document can only pay down the variable part of the request.
+ * Leave headroom for the unchanged catalog, history and reply reserve. */
+export function documentRetryRatio(plan: OverflowCompactionPlan, believed: number | null): number {
+  const text = causeChainText(plan.rejection);
+  const requested = /requested (?:about )?(\d[\d,_]*) tokens/i.exec(text);
+  const count = plan.serverPromptTokens ?? readContextMessageTokensFromRejection(plan.rejection)
+    ?? readMessageTokenCount(text) ?? Number(requested?.[1]?.replace(/[,_]/g, ""));
+  const window = plan.serverWindow ?? believed;
+  return window && Number.isSafeInteger(count) && count > 0
+    ? Math.min(0.65, 0.65 * window / count) : 0.5;
+}
+
 function causeChainText(error: unknown): string {
   const parts: string[] = [];
   let current: unknown = error;
