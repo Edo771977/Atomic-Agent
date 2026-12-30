@@ -58,6 +58,8 @@ Checks:
 
 - `judge`: a judge model grades the reply against `rubric` (and `reference`, when given) on a 1..5 scale: 1 wrong, 3 partly right, 5 fully right. Passes at `minScore` or above; output the judge cannot be read as a score never passes. For answers no pattern can check.
 
+On Windows the required PowerShell supervisor has 15 seconds to start a suspended shell inside its kill-on-close job. The parent releases the shell only after receiving readiness before the deadline. The command timeout starts at release. If startup expires or the supervisor is unavailable, the check fails without running the command outside the job.
+
 A run that timed out or crashed fails without running its checks.
 
 ### The judge

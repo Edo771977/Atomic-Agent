@@ -27,6 +27,7 @@ Add-AtomicNative CreateProcessW ([bool]) @([string],[Text.StringBuilder],[IntPtr
 Add-AtomicNative InitializeProcThreadAttributeList ([bool]) @([IntPtr],[int],[uint32],[IntPtr].MakeByRefType())
 Add-AtomicNative UpdateProcThreadAttribute ([bool]) @([IntPtr],[uint32],[IntPtr],[IntPtr],[IntPtr],[IntPtr],[IntPtr])
 Add-AtomicNative DeleteProcThreadAttributeList ([void]) @([IntPtr])
+Add-AtomicNative ResumeThread ([uint32]) @([IntPtr])
 Add-AtomicNative WaitForSingleObject ([uint32]) @([IntPtr],[uint32])
 Add-AtomicNative GetExitCodeProcess ([bool]) @([IntPtr],[int].MakeByRefType())
 Add-AtomicNative QueryInformationJobObject ([bool]) @([IntPtr],[int],[IntPtr],[int],[IntPtr])
@@ -65,7 +66,7 @@ function New-AtomicToolJob([string]$name) {
     [Runtime.InteropServices.Marshal]::FreeHGlobal($attributes); [Runtime.InteropServices.Marshal]::FreeHGlobal($limits)
   }
 }
-function Start-AtomicToolJob([IntPtr]$job,[string]$executable,[string]$arguments) {
+function Start-AtomicToolJob([IntPtr]$job,[string]$executable,[string]$arguments,[bool]$awaitRelease=$false) {
   # Win64 STARTUPINFOEX: size 112; STARTUPINFO.Flags @60, std handles @80/88/96,
   # attribute-list @104. PROCESS_INFORMATION: handles @0/8, PID/TID @16/20.
   $startup=New-AtomicBuffer 112; $process=New-AtomicBuffer 24; $jobs=New-AtomicBuffer 8
@@ -85,8 +86,18 @@ function Start-AtomicToolJob([IntPtr]$job,[string]$executable,[string]$arguments
     if(![AtomicToolJob]::UpdateProcThreadAttribute($attributes,0,[IntPtr]0x${JOB_LIST_ATTRIBUTE.toString(16).padStart(8,"0").toUpperCase()},$jobs,[IntPtr]8,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'Tool job creation-time assignment unavailable' }
     [Runtime.InteropServices.Marshal]::WriteIntPtr($startup,104,$attributes)
     # lpCurrentDirectory is a pointer: PowerShell binds $null to an empty [string].
-    $created=[AtomicToolJob]::CreateProcessW($executable,[Text.StringBuilder]::new(('"'+$executable+'" '+$arguments)),[IntPtr]::Zero,[IntPtr]::Zero,$true,0x08080000,[IntPtr]::Zero,[IntPtr]::Zero,$startup,$process)
+    $flags=0x08080000
+    if($awaitRelease) { $flags=$flags -bor 4 } # CREATE_SUSPENDED
+    $created=[AtomicToolJob]::CreateProcessW($executable,[Text.StringBuilder]::new(('"'+$executable+'" '+$arguments)),[IntPtr]::Zero,[IntPtr]::Zero,$true,$flags,[IntPtr]::Zero,[IntPtr]::Zero,$startup,$process)
     if(!$created) { throw ('Cannot start tool runner in job: '+[Runtime.InteropServices.Marshal]::GetLastWin32Error()) }
+    if($awaitRelease) {
+      # Only the parent can release the suspended shell. Read exactly one
+      # byte so the command inherits the remaining answer on the same pipe.
+      [Console]::OpenStandardError().WriteByte(0)
+      if([Console]::OpenStandardInput(1).ReadByte() -ne 1) { throw 'Launch cancelled' }
+      $thread=[Runtime.InteropServices.Marshal]::ReadIntPtr($process,8)
+      if([AtomicToolJob]::ResumeThread($thread) -ne 1) { throw 'Cannot release tool job' }
+    }
     $handle=[Runtime.InteropServices.Marshal]::ReadIntPtr($process,0)
     [void][AtomicToolJob]::WaitForSingleObject($handle,[uint32]::MaxValue)
     $code=0; if(![AtomicToolJob]::GetExitCodeProcess($handle,[ref]$code)) { throw 'Cannot read tool runner exit code' }
