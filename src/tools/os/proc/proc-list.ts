@@ -1,7 +1,7 @@
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { listingResultCaps } from "../../../compressor/listing-caps.js";
 import type { ToolDefinition } from "../../tool-registry.js";
-import { runCommand } from "../../../sandbox/command-runner.js";
+import { runCommand, type CommandResult } from "../../../sandbox/command-runner.js";
 
 /**
  * One row in the process table. We normalise field names across platforms
@@ -20,6 +20,21 @@ export interface ProcessInfo {
 interface ListArgs {
   filter?: string;
   limit: number;
+}
+
+const LIST_TIMEOUT_MS = 15_000;
+
+function checkList(result: CommandResult, signal: AbortSignal, command: string) {
+  signal.throwIfAborted();
+  if (result.timedOut) {
+    throw new Error(`os.proc.list: could not obtain the process list in ${LIST_TIMEOUT_MS / 1000} seconds. Please retry.`);
+  }
+  if (result.truncated) {
+    throw new Error("os.proc.list: output exceeded the limit. The process list is incomplete.");
+  }
+  if (result.exitCode !== 0) {
+    throw new Error(`os.proc.list: ${command} exited with ${result.exitCode}`);
+  }
 }
 
 const DEFAULT_LIMIT = 500;
@@ -102,6 +117,7 @@ function parseArgs(raw: Record<string, unknown>): ListArgs {
 }
 
 async function collectProcessRows(signal: AbortSignal): Promise<ProcessInfo[]> {
+  signal.throwIfAborted();
   if (process.platform === "win32") return collectWindows(signal);
   return collectPosix(signal);
 }
@@ -117,15 +133,11 @@ async function collectPosix(signal: AbortSignal): Promise<ProcessInfo[]> {
     {
       cwd: process.cwd(),
       signal,
-      timeoutMs: 15_000,
+      timeoutMs: LIST_TIMEOUT_MS,
       maxOutputBytes: 4 * 1024 * 1024,
     },
   );
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `os.proc.list: ps exited with ${result.exitCode}: ${result.stderr.trim()}`,
-    );
-  }
+  checkList(result, signal, "ps");
   const rows: ProcessInfo[] = [];
   for (const raw of result.stdout.split("\n")) {
     const line = raw.trim();
@@ -169,14 +181,10 @@ async function collectWindows(signal: AbortSignal): Promise<ProcessInfo[]> {
   const result = await runCommand("tasklist", ["/FO", "CSV", "/NH"], {
     cwd: process.cwd(),
     signal,
-    timeoutMs: 15_000,
+    timeoutMs: LIST_TIMEOUT_MS,
     maxOutputBytes: 4 * 1024 * 1024,
   });
-  if (result.exitCode !== 0) {
-    throw new Error(
-      `os.proc.list: tasklist exited with ${result.exitCode}: ${result.stderr.trim()}`,
-    );
-  }
+  checkList(result, signal, "tasklist");
   const rows: ProcessInfo[] = [];
   for (const raw of result.stdout.split(/\r?\n/)) {
     const line = raw.trim();
