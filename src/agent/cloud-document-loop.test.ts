@@ -47,11 +47,14 @@ interface Scenario {
   html?: boolean;
   strict?: boolean;
   small?: boolean;
-  diagnostics?: { locale: "zh-tw" | "ja"; tokensPerChar: number };
+  diagnostics?: { locale: "zh-tw" | "ja" | "it"; tokensPerChar: number };
+  actualWindow?: number;
 }
 
 async function readThroughLoop(test: Scenario) {
-  const { window, kind, batch = 1 } = test;
+  const { kind, batch = 1 } = test;
+  let window = test.window;
+  const learned: number[] = [];
   const workingDir = await mkdtemp(join(tmpdir(), "cloud documents "));
   const store = new SessionStore({ dbFile: ":memory:" });
   try {
@@ -113,7 +116,8 @@ async function readThroughLoop(test: Scenario) {
       emit: event => { if (event.type === "compaction_completed") compacted++; },
       promptInput: session => ({ ...common, session, contextWindow: window }),
     });
-    let pending = files.map(file => ({ file, args: { path: file.path } as Record<string, unknown> }));
+    const start = () => files.map(file => ({ file, args: { path: file.path } as Record<string, unknown> }));
+    let pending = start();
     let first = true;
     let restarts = 0;
     const failures: string[] = [];
@@ -123,6 +127,7 @@ async function readThroughLoop(test: Scenario) {
       onEvent: event => { if (event.type === "loop_failed") failures.push(event.error.message); },
       ...common, registry, slotManager: new SlotManager(1), grammar: "", supportsSlotAffinity: false,
       contextWindow: () => window, persistContext: state => store.save(state), compaction: compaction.control,
+      onContextWindowObserved: value => { learned.push(value); window = value; },
       llmComplete: async params => {
         const link = params.prepareForLink?.({ modelMode: mode, contextWindow: window, transport: "native_tools" });
         const body = buildOpenAiChatBody({ ...params, ...link, modelMode: mode }, "model", false);
@@ -130,15 +135,17 @@ async function readThroughLoop(test: Scenario) {
         const tools = messages.filter(message => message.role === "tool");
         if (test.strict || test.diagnostics) {
           // Offline measurements, independent of the estimator under test.
-          // The full catalog and initial messages cost about 38,400 tokens.
+          // About 38,400 tokens for the full scaffold, 29,000 in compact mode at 64k.
+          const fixed = window === 64_000 ? 29_000 : 38_400;
           const tokens = test.diagnostics
-            ? 38_400 + 16_384 + Math.ceil(test.diagnostics.tokensPerChar * tools.reduce((n, t) => n + t.content.length, 0))
+            ? fixed + 16_384 + Math.ceil(test.diagnostics.tokensPerChar * tools.reduce((n, t) => n + t.content.length, 0))
             : Array.from(JSON.stringify(body)).length;
-          if (tokens > window) {
+          const limit = test.actualWindow ?? window;
+          if (tokens > limit) {
             refusals.push(tokens);
-            throw new OpenAiHttpError(`This model's maximum context length is ${window} tokens. However, you requested ${tokens} tokens.`, 400, "test");
+            throw new OpenAiHttpError(`This model's maximum context length is ${limit} tokens. However, you requested ${tokens} tokens.`, 400, "test");
           }
-          if (test.diagnostics) expect(tokens).toBeLessThanOrEqual(window * 0.97);
+          if (test.diagnostics && !test.actualWindow) expect(tokens).toBeLessThanOrEqual(window * 0.97);
         }
         if (!first && pending.length) {
           const results = tools.slice(-pending.length);
@@ -193,6 +200,27 @@ async function readThroughLoop(test: Scenario) {
     // leave room in the flat estimate but not in the native JSON body.
     const userMessage = test.history === "pinned" ? "x".repeat(220_000)
       : test.history === "escaped" ? '"'.repeat(100_000) : "Read.";
+    if (test.actualWindow) {
+      const file = files[0]!;
+      for (let turn = 0; turn < 2; turn++) {
+        first = true;
+        pending = start();
+        file.joined = "";
+        file.sizes = [];
+        refusals.length = 0;
+        const result = await loop.runTurn(turn ? store.load("s")! : state, { ...options, userMessage });
+        store.save(result.session);
+        expect(learned).toEqual([test.actualWindow]);
+        expect(refusals).toHaveLength(turn && kind === "prose" ? 0 : 1);
+        expect(failures).toEqual([]);
+        expect(warnings).toEqual([]);
+        expect(result.reason).toBe("reply");
+        expect(file.joined === file.source, file.sizes.join(",")).toBe(true);
+        // Applying the original shrink again to the 90k budget takes 13 parts.
+        if (test.actualWindow === 90_000) expect(file.sizes.length).toBeLessThanOrEqual(8);
+      }
+      return;
+    }
     const result = await loop.runTurn(state, { ...options, userMessage });
     if (test.strict) {
       expect(first).toBe(false);
@@ -235,6 +263,14 @@ async function readThroughLoop(test: Scenario) {
     await rm(workingDir, { recursive: true, force: true });
   }
 }
+
+it.each([
+  { window: 128_000, actualWindow: 90_000, kind: "prose", locale: "it", tokensPerChar: 0.273 },
+  { window: 128_000, actualWindow: 64_000, kind: "prose", locale: "it", tokensPerChar: 0.273 },
+  { window: 200_000, actualWindow: 128_000, kind: "chinese", locale: "zh-tw", tokensPerChar: 1.281 },
+] as const)("learns the smaller window and rereads $locale at $actualWindow", async test => {
+  await readThroughLoop({ ...test, diagnostics: test });
+}, 60_000);
 
 for (const window of [128_000, 200_000]) {
   it.each([

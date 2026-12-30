@@ -21,7 +21,7 @@ import { markCommittedContextOverflow } from "../llm/reliability/request-size-ev
 const name = "os.fs.read_document";
 const mode = { mode: "cloud", source: "provider", providerId: "cloud", modelId: "test" } as const;
 const source = Array.from({ length: 2400 }, (_, i) => "第" + i + "段𠮷 大小不同 " + i ** 2 + "\n").join("");
-type Scenario = "count" | "half" | "twice" | "cancel" | "reserve" | "committed" | "ordinary" | "fallback" | "history" | "plain" | "masked";
+type Scenario = "count" | "half" | "twice" | "cancel" | "reserve" | "committed" | "ordinary" | "fallback" | "smaller" | "history" | "plain" | "masked";
 
 async function run(scenario: Scenario) {
   const tool = scenario === "plain" ? "os.fs.read" : name;
@@ -76,8 +76,10 @@ async function run(scenario: Scenario) {
       if (event.type === "loop_failed") errors.push(event.error.message);
     },
     llmComplete: async params => {
-      const window = scenario === "fallback" ? 160_000 : 200_000;
-      const link = params.prepareForLink?.({ modelMode: mode, contextWindow: window, transport: "native_tools" });
+      const fallback = scenario === "fallback" || scenario === "smaller";
+      const window = fallback ? 160_000 : 200_000;
+      const modelMode = fallback ? { ...mode, providerId: "backup" } : mode;
+      const link = params.prepareForLink?.({ modelMode, contextWindow: window, transport: "native_tools" });
       const body = buildOpenAiChatBody({ ...params, ...link, modelMode: mode }, "model", false);
       const messages = body.messages as { role: string; content: string }[];
       const results = messages.filter(m => m.role === "tool").map(m => m.content);
@@ -90,7 +92,8 @@ async function run(scenario: Scenario) {
       if (batches.length === 1 || scenario === "twice") {
         const counts = scenario === "half" ? "" : scenario === "reserve"
           ? " (1000 in the messages, 210000 in the completion)" : " (225000 in the messages, 100 in the completion)";
-        const error = new OpenAiHttpError(`Maximum context length is ${window} tokens.${counts}`, 400, "test");
+        const limit = scenario === "smaller" ? 128_000 : window;
+        const error = new OpenAiHttpError(`Maximum context length is ${limit} tokens.${counts}`, 400, "test");
         if (scenario === "committed") markCommittedContextOverflow(error);
         if (scenario === "ordinary") throw new Error("unrelated failure");
         throw error;
@@ -120,10 +123,12 @@ async function run(scenario: Scenario) {
   return { batches, result, saved, learned, errors, resume, reads, cuts };
 }
 
-it.each(["count", "half", "fallback"] as const)("reprojects one mixed batch and preserves the original journal (%s)", async scenario => {
+it.each(["count", "half", "fallback", "smaller"] as const)("reprojects one mixed batch and preserves the original journal (%s)", async scenario => {
   const { batches, result, saved, learned } = await run(scenario);
   expect(result.reason).toBe("reply");
-  expect(learned).not.toHaveBeenCalled();
+  // Compare with the refusing link's own 160k, even though the primary has 200k.
+  if (scenario === "smaller") expect(learned.mock.calls).toEqual([[128_000, "backup"]]);
+  else expect(learned).not.toHaveBeenCalled();
   expect(batches).toHaveLength(2);
   const [before, after] = batches;
   expect(after).toHaveLength(4);

@@ -128,6 +128,27 @@ export interface PendingDocuments {
   documents: { index: number; summary: string; details: Record<string, unknown>; latest: boolean }[];
 }
 
+export function documentRetryRatios(state: SessionState, pending: PendingDocuments, request: {
+  window: number | null; learnedWindow: number | null; estimated: number; counted: number | undefined;
+}) {
+  const { window, learnedWindow, estimated, counted } = request;
+  const ratio = window && counted ? Math.min(0.65, 0.65 * window / counted) : 0.5;
+  if (learnedWindow === null) return { retry: ratio, continuation: ratio };
+
+  // Only the visible prefixes can shrink. Keep the catalog, history and
+  // reply reserve in the retry, even for a much smaller provider window.
+  const visible = pending.documents.reduce((sum, { index }) => {
+    const turn = state.turns[index];
+    return sum + (turn?.kind === "tool_result" ? estimateTokens(turn.summary) : 0);
+  }, 0);
+  const fixed = Math.max(0, estimated - visible);
+  const charged = Math.max(visible, (counted ?? estimated) - fixed, 1);
+  const retry = Math.min(ratio, 0.8 * Math.max(1, learnedWindow - fixed) / charged);
+  // fitCloudDocuments already budgets later parts against the learned
+  // window. Only compensate for an undercount of the document itself.
+  return { retry, continuation: counted ? visible / charged : 0.5 };
+}
+
 /** Only an unaccepted, still-visible batch is eligible. Keep the original
  * masked extraction in memory until the next completion so a continuation
  * is never computed by slicing another continuation. */
