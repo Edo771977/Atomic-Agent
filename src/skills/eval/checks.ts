@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -145,6 +146,7 @@ async function runCommandCheck(
       stdin: input.answer,
       timeoutMs,
     });
+    if (result.startFailure) return { type: "command", passed: false, detail: result.startFailure };
     if (result.unconfirmed) return { type: "command", passed: false, detail: "timed out; the command may still be running" };
     if (result.timedOut) return { type: "command", passed: false, detail: `timed out after ${timeoutMs}ms` };
     if (result.error) return { type: "command", passed: false, detail: `could not run: ${result.error}` };
@@ -160,7 +162,12 @@ async function runCommandCheck(
 
 const CLOSE_LIMIT_MS = 2_000;
 
+const START_LIMIT_MS = 15_000;
+const START_EXPIRED = `Check did not start. Windows supervisor startup exceeded ${START_LIMIT_MS}ms.`;
+const UNAVAILABLE = "Check did not start. The required Windows supervisor is unavailable.";
+
 interface ShellResult {
+  startFailure?: string;
   unconfirmed?: boolean;
   exitCode: number | null;
   output: string;
@@ -181,10 +188,9 @@ try {
   $shell=$env:ATOMIC_CHECK_SHELL
   $env:ATOMIC_CHECK_LINE=$null
   $env:ATOMIC_CHECK_SHELL=$null
-  [Console]::OpenStandardError().WriteByte(0)
-  $code=Start-AtomicToolJob $job $shell $line
+  $code=Start-AtomicToolJob $job $shell $line $true
   exit $code
-} finally {
+} catch { exit 1 } finally {
   [void][AtomicToolJob]::CloseHandle($job)
 }`;
 
@@ -208,50 +214,69 @@ function spawnShell(
     // Its own process group, so a timeout stops the command and not only the
     // shell around it (on Linux `sh -c` leaves the command running otherwise).
     const group = process.platform !== "win32";
-    const child = group
-      ? spawn(command, { cwd: opts.cwd, env: opts.env, shell: true, detached: true, stdio: "pipe" })
-      : spawn(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", supervisor], {
-          cwd: opts.cwd, windowsHide: true, stdio: "pipe",
-          env: { ...opts.env, ATOMIC_CHECK_SHELL: windowsCommandInterpreter(opts.env),
-            ATOMIC_CHECK_LINE: `/d /s /c "${command}"` },
-        });
-    const keep = (chunk: Buffer): void => {
-      // The last few KB are what explains a failure; never hold more.
-      output = (output + chunk.toString("utf8")).slice(-4096);
-    };
-    child.stdout.on("data", keep);
     let ready = group;
+    const startDeadline = Date.now() + START_LIMIT_MS;
+    function failedStart() {
+      done({ exitCode: null, output: "", error: null, timedOut: false,
+        startFailure: timedOut ? START_EXPIRED : UNAVAILABLE });
+    }
+    let child: ChildProcessWithoutNullStreams;
+    try {
+      child = group
+        ? spawn(command, { cwd: opts.cwd, env: opts.env, shell: true, detached: true, stdio: "pipe" })
+        : spawn(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", supervisor], {
+            cwd: opts.cwd, windowsHide: true, stdio: "pipe",
+            env: { ...opts.env, ATOMIC_CHECK_SHELL: windowsCommandInterpreter(opts.env),
+              ATOMIC_CHECK_LINE: `/d /s /c "${command}"` },
+          });
+    } catch (error) {
+      if (group) throw error;
+      return failedStart();
+    }
+    const stdout = group ? undefined : new StringDecoder("utf8");
+    const stderr = group ? undefined : new StringDecoder("utf8");
+    const keep = (chunk: Buffer, decoder?: StringDecoder): void => {
+      output = (output + (decoder ? decoder.write(chunk) : chunk.toString("utf8"))).slice(-4096);
+    };
+    child.stdout.on("data", chunk => { if (ready) keep(chunk, stdout); });
     child.stderr.on("data", (chunk: Buffer) => {
-      // Bound the Windows supervisor startup separately. The command gets
-      // its original deadline, starting just before CreateProcessW.
-      if (!ready && !timedOut && chunk[0] === 0) {
-        ready = true;
+      if (!ready) {
+        if (settled || timedOut || exited || chunk[0] !== 0) return;
         clearTimeout(timer);
+        // The shell already belongs to the job and is still suspended.
+        // Never send the release byte after expiry, even on a busy event loop.
+        if (Date.now() >= startDeadline) return stop();
+        ready = true;
         timer = setTimeout(stop, opts.timeoutMs);
+        child.stdin.end("\x01" + opts.stdin);
         chunk = chunk.subarray(1);
       }
-      if (ready) keep(chunk);
+      keep(chunk, stderr);
     });
     child.on("error", err => {
-      if (!timedOut) done({ exitCode: null, output, timedOut: false, error: err.message });
+      if (!ready) return failedStart();
+      if (!timedOut) done({ exitCode: null, output, timedOut: false, error: group ? err.message : "Windows supervisor failed" });
       else unconfirmed = true;
     });
     child.on("exit", () => { exited = true; });
     child.on("close", code => {
-      done({ exitCode: code, output, timedOut, unconfirmed,
-        error: ready ? null : "Windows check supervisor unavailable" });
+      if (!ready) return failedStart();
+      if (stdout && stderr) output = (output + stdout.end() + stderr.end()).slice(-4096);
+      done({ exitCode: code, output, timedOut, unconfirmed, error: null });
     });
     child.stdin.on("error", () => undefined);
-    child.stdin.end(opts.stdin);
-    timer = setTimeout(stop, group ? opts.timeoutMs : 5_000);
+    if (group) child.stdin.end(opts.stdin);
+    timer = setTimeout(stop, group ? opts.timeoutMs : Math.max(0, startDeadline - Date.now()));
 
     function stop() {
       timedOut = true;
+      if (!ready) child.stdin.destroy();
       timer = setTimeout(() => {
         child.unref();
         child.stdin.destroy();
         child.stdout.destroy();
         child.stderr.destroy();
+        if (!ready) return failedStart();
         done({ exitCode: null, output, timedOut: true, unconfirmed: true, error: null });
       }, CLOSE_LIMIT_MS);
       try {
