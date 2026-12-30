@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-Rilievi del **30 dicembre 2026** su Windows x64, Node 26.13.1. La data del nome segue la sequenza dei rapporti. **Eseguiti** fetch di origin/main e quattro controlli di ascendenza sulla base `96a1b002f6`. Presenti #716 `ce9c3f00d1`, #717 `7226fe5a79`, #718 `5ff9d6f752` e #719 `96a1b002f6`. Tre worktree indipendenti nel clone temporaneo. Nessun nuovo candidato.
+Rilievi del **30 dicembre 2026** su Windows x64, Node 26.13.1. La data del nome segue la sequenza dei rapporti. **Eseguiti** fetch di origin/main e quattro controlli di ascendenza sulla base `96a1b002f6`. Presenti #716 `ce9c3f00d1`, #717 `7226fe5a79`, #718 `5ff9d6f752` e #719 `96a1b002f6`. Tre worktree indipendenti nel clone temporaneo. Nessun nuovo candidato. Nessuna PR unita durante questa attività.
 
 ## A. Hook
 
@@ -59,13 +59,15 @@ I campioni sono molto sotto entrambi i limiti e non rappresentano un PC saturo. 
 
 ## PR aperte e ordine di unione
 
-**Eseguiti** sui tre rami `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` e `npm run docs:check`. Restano 659 diagnostiche note, nessuna nuova. Nessun ramo di prova pubblicato.
+**Eseguiti** sui tre rami `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` e `npm run docs:check`. Restano 659 diagnostiche note, nessuna nuova. **Eseguito** `git merge-tree --write-tree` per tutte le sei coppie fra main e i tre rami, senza conflitti. Nessun ramo di prova pubblicato.
 
-**Verifica eseguita** su GitHub il 30 dicembre alle 17:35 italiane. Ordine consigliato per la revisione e l’unione dopo i controlli richiesti. Tutte le PR della notte partono direttamente da main.
+**Verifica eseguita** su GitHub il 30 dicembre alle 17:37 italiane. Ordine consigliato per la revisione e l’unione dopo i controlli richiesti. Tutte le PR della notte partono direttamente da main.
 
 | Ordine | PR e livello | Ramo | CI GitHub osservata |
 | --- | --- | --- | --- |
 | 1 | [#720](https://github.com/Edo771977/Atomic-Agent/pull/720/checks) · sicurezza | `n77/hook-tree` | 12 job riusciti e 11 in corso, compresi i campioni W10.2 |
-| 2 | [#721](https://github.com/Edo771977/Atomic-Agent/pull/721/checks) · normale | `n77/check-start` | LSP in corso, altri tre workflow in coda |
-| 3 | Rapporto · doc/test | `n77/report` | In preparazione al momento della lettura |
+| 2 | [#721](https://github.com/Edo771977/Atomic-Agent/pull/721/checks) · normale | `n77/check-start` | 5 job riusciti e 18 in corso |
+| 3 | [#722](https://github.com/Edo771977/Atomic-Agent/pull/722/checks) · doc/test | `n77/report` | 10 job in corso e 8 in coda su `310051f43a` |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437/checks) · preesistente | Invariato | Test fallito, altri tre workflow riusciti |
+
+Il push che registra questa lettura avvia una nuova CI sul rapporto. Lo stato della tabella riguarda le teste osservate, senza anticipare i verdetti.
