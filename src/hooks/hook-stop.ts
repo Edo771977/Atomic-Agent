@@ -1,9 +1,35 @@
 import type { ChildProcess } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { holdWindowsProcess, windowsProcessTable } from "../native/windows-process.js";
 import { killProcessTree } from "../sandbox/kill-process-tree.js";
 
 type Held = NonNullable<ReturnType<typeof holdWindowsProcess>>;
 const LIMIT_MS = 2500;
+
+/** Linux signal 0 can still succeed while PID 1 has yet to reap the group. */
+function onlyZombies(pgid: number): boolean {
+  try {
+    let seen = false;
+    for (const name of readdirSync("/proc")) {
+      if (!/^\d+$/.test(name)) continue;
+      let stat;
+      try { stat = readFileSync(`/proc/${name}/stat`, "utf8"); }
+      catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ESRCH") continue;
+        return false;
+      }
+      // The command name can itself contain spaces and closing parentheses.
+      const end = stat.lastIndexOf(")");
+      if (end < 0) return false;
+      const [state, , group] = stat.slice(end + 2).split(" ");
+      if (Number(group) !== pgid) continue;
+      if (state !== "Z" && state !== "X") return false;
+      seen = true;
+    }
+    return seen;
+  } catch { return false; }
+}
 
 /** Cleanup owns its timers even after the caller has returned on abort. */
 export function stopHook(child: ChildProcess, root: Held | undefined, complete: (confirmed: boolean) => void) {
@@ -11,6 +37,10 @@ export function stopHook(child: ChildProcess, root: Held | undefined, complete: 
   if (!pid) return complete(false);
   const held = new Map<number, Held>();
   let finished = false;
+  let shellClosed = false;
+  let previousZombies = false;
+  let nextScan = 0;
+  function onClose() { shellClosed = true; }
   let timer: NodeJS.Timeout | undefined;
   let escalation: NodeJS.Timeout | undefined;
   const deadline = setTimeout(() => finish(false), LIMIT_MS);
@@ -20,6 +50,7 @@ export function stopHook(child: ChildProcess, root: Held | undefined, complete: 
     clearTimeout(deadline);
     clearTimeout(timer);
     clearTimeout(escalation);
+    child.removeListener("close", onClose);
     process.removeListener("exit", forceGroup);
     for (const handle of held.values()) handle.close();
     complete(ok);
@@ -30,17 +61,29 @@ export function stopHook(child: ChildProcess, root: Held | undefined, complete: 
     catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH" ? "gone" : "unknown"; }
   }
   function checkGroup() {
-    if (signal(0) === "gone") finish(true);
-    else timer = setTimeout(checkGroup, 25);
+    const status = signal(0);
+    if (status === "gone") return finish(true);
+    if (status !== "sent") previousZombies = false;
+    else if (shellClosed && performance.now() >= nextScan) {
+      // A child could have been born during enumeration. Check again on
+      // the next poll, backing off on live members or incomplete evidence.
+      const zombies = onlyZombies(pid!);
+      if (zombies && previousZombies) return finish(true);
+      previousZombies = zombies;
+      nextScan = zombies ? 0 : performance.now() + 250;
+    }
+    timer = setTimeout(checkGroup, 25);
   }
   function forceGroup() {
     // The group may have disappeared since the last poll. Never signal it
     // again once we have seen ESRCH, even if the group ID gets reused.
     process.removeListener("exit", forceGroup);
+    nextScan = 0;
     if (signal(0) === "gone" || signal("SIGKILL") === "gone") finish(true);
   }
   if (process.platform !== "win32") {
     if (signal("SIGTERM") === "gone") return finish(true);
+    if (process.platform === "linux") child.once("close", onClose);
     process.once("exit", forceGroup);
     escalation = setTimeout(forceGroup, 2000);
     checkGroup();

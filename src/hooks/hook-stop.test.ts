@@ -4,7 +4,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { interpretHookRun } from "./hook-output.js";
 import { runHookCommand } from "./hook-runner.js";
 
-const mock = vi.hoisted(() => ({ spawn: vi.fn(), table: vi.fn(), pin: vi.fn() }));
+const mock = vi.hoisted(() => ({
+  spawn: vi.fn(), table: vi.fn(), pin: vi.fn(), list: vi.fn(), read: vi.fn(),
+}));
+vi.mock("node:fs", async importOriginal => ({
+  ...await importOriginal<typeof import("node:fs")>(), readdirSync: mock.list, readFileSync: mock.read,
+}));
 vi.mock("node:child_process", () => ({ spawn: mock.spawn }));
 vi.mock("../native/windows-process.js", () => ({
   windowsProcessTable: mock.table, holdWindowsProcess: mock.pin,
@@ -23,6 +28,7 @@ const rows = (...entries: typeof root[]) => new Map(entries.map(row => [row.pid,
 
 function simulate(platform = "win32", cwd = "D:\\my project\\sub") {
   vi.useFakeTimers();
+  mock.list.mockReturnValue([]);
   const kill = vi.fn((_pid: number, _signal: NodeJS.Signals | 0) => true);
   vi.stubGlobal("process", Object.create(process, { platform: { value: platform }, kill: { value: kill } }));
   const child = Object.assign(new EventEmitter(), {
@@ -60,6 +66,7 @@ it("cancels escalation when the last child exits between polls", async () => {
   await vi.advanceTimersByTimeAsync(2500);
   expect(await result).toMatchObject({ timedOut: true, stopConfirmed: true, durationMs: 125 });
   expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
+  expect(mock.list).not.toHaveBeenCalled();
 });
 
 it.each(["linux", "darwin"])("keeps checking a resistant group on %s and escalates at 2 s", async platform => {
@@ -71,9 +78,91 @@ it.each(["linux", "darwin"])("keeps checking a resistant group on %s and escalat
   expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
   await vi.advanceTimersByTimeAsync(1);
   expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
-  // A group containing zombies can still answer signal 0 after SIGKILL.
+  // No visible members in /proc is not evidence that the group is empty.
   await vi.advanceTimersByTimeAsync(500);
   expect(await result).toMatchObject({ timedOut: true, stopConfirmed: false, durationMs: 2600 });
+});
+
+function zombieGroup(platform = "linux", childState = "R") {
+  const run = simulate(platform);
+  mock.list.mockReturnValue(["self", "1", "124"]);
+  mock.read.mockImplementation((path: string) => {
+    if (path === "/proc/1/stat") return "1 (init) S 0 1 1";
+    if (path === "/proc/124/stat") return "124 (a ) b (c)) Z 1 123 123";
+    if (childState === "EACCES") throw Object.assign(Error(), { code: "EACCES" });
+    return `125 (new child) ${childState} 1 123 123`;
+  });
+  return run;
+}
+
+it("confirms two Linux zombie-only scans after close, even with spaces and parentheses in stat", async () => {
+  const { child, kill, result } = zombieGroup();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(mock.list).not.toHaveBeenCalled();
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(25);
+  expect(mock.list).toHaveBeenCalledExactlyOnceWith("/proc");
+  await vi.advanceTimersByTimeAsync(25);
+  expect(mock.list).toHaveBeenCalledTimes(2);
+  const signals = kill.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(await result).toMatchObject({ stopConfirmed: true, durationMs: 250 });
+  expect(kill).toHaveBeenCalledTimes(signals);
+});
+
+it("escalates at 2 s when a live process shares the group with a zombie", async () => {
+  const { child, kill, result } = zombieGroup();
+  mock.list.mockReturnValue(["124", "125"]);
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
+  expect(mock.list.mock.calls.length).toBeLessThan(20);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await result).toMatchObject({ stopConfirmed: false, durationMs: 2600 });
+});
+
+it("requires two fresh scans if a child appears between scans", async () => {
+  const { child, result } = zombieGroup();
+  mock.list.mockReturnValueOnce(["124"]).mockReturnValueOnce(["124", "125"]);
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(mock.list).toHaveBeenCalledTimes(4);
+  expect((await result).stopConfirmed).toBe(true);
+});
+
+it("does not infer a stopped group from an unsuccessful probe", async () => {
+  const { child, kill, result } = zombieGroup();
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  kill.mockImplementation(() => { throw Object.assign(Error(), { code: "EPERM" }); });
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(mock.list).not.toHaveBeenCalled();
+  expect((await result).stopConfirmed).toBe(false);
+});
+
+it.each(["missing", "unreadable"])("keeps the normal deadline with %s proc data", async mode => {
+  const { child, kill, result } = zombieGroup("linux", "EACCES");
+  if (mode === "missing") mock.list.mockImplementation(() => { throw Object.assign(Error(), { code: "ENOENT" }); });
+  else mock.list.mockReturnValue(["124", "125"]);
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(mock.list).toHaveBeenCalled();
+  expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
+  expect(await result).toMatchObject({ stopConfirmed: false, durationMs: 2600 });
+});
+
+it("never scans /proc on macOS", async () => {
+  const { child, result } = zombieGroup("darwin");
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(mock.list).not.toHaveBeenCalled();
+  expect((await result).stopConfirmed).toBe(false);
 });
 
 it("checks for disappearance just before escalation", async () => {
