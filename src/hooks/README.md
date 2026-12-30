@@ -24,7 +24,7 @@ User and plugin commands that run before and after a tool call, in the Claude Co
 }
 ```
 
-`timeout` and `defaultTimeout` are seconds (default 60, max 600). A hook past its timeout is killed with its process group and logged; the call is not blocked by it.
+`timeout` and `defaultTimeout` are seconds (default 60, max 600). A timeout is logged without blocking the tool. Cancellation returns immediately. Cleanup has 2.5 seconds and survives shell close. POSIX signals the group with SIGTERM and then SIGKILL after 2 seconds. Windows holds the shell's process handle until close and only scans the process table on stop. It checks creation times before terminating descendants through their handles. A missing census falls back to taskkill on the live shell with an unconfirmed result. A normal exit leaves background work alone. An already missing intermediate parent can break ancestry evidence. No unverified orphan is targeted.
 
 ## Matching
 

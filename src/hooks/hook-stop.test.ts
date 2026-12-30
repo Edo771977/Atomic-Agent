@@ -1,0 +1,96 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { afterEach, expect, it, vi } from "vitest";
+import { interpretHookRun } from "./hook-output.js";
+import { runHookCommand } from "./hook-runner.js";
+
+const mock = vi.hoisted(() => ({ spawn: vi.fn(), table: vi.fn(), pin: vi.fn() }));
+vi.mock("node:child_process", () => ({ spawn: mock.spawn }));
+vi.mock("../native/windows-process.js", () => ({
+  windowsProcessTable: mock.table, holdWindowsProcess: mock.pin,
+}));
+
+const hook = { type: "command", command: "SENTINEL", source: { kind: "user", file: "SENTINEL" }, timeoutMs: 100 } as const;
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+const root = { pid: 123, ppid: process.pid, startTime: "100" };
+const leaf = { pid: 124, ppid: 123, startTime: "200" };
+const rows = (...entries: typeof root[]) => new Map(entries.map(row => [row.pid, row]));
+
+function simulate(platform = "win32", cwd = "D:\\my project\\sub") {
+  vi.useFakeTimers();
+  const kill = vi.fn(() => true);
+  vi.stubGlobal("process", Object.create(process, { platform: { value: platform }, kill: { value: kill } }));
+  const child = Object.assign(new EventEmitter(), {
+    pid: 123, kill: vi.fn(), unref: vi.fn(), stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  const task = new EventEmitter();
+  mock.spawn.mockReturnValueOnce(child).mockReturnValue(task);
+  const terminate = vi.fn((_pid: number) => true);
+  mock.pin.mockImplementation((pid: number) => ({ terminate: () => terminate(pid), startTime: pid === 123 ? "100" : "200", close: vi.fn() }));
+  mock.table.mockReturnValue(rows(root, leaf));
+  const ac = new AbortController();
+  const result = runHookCommand(hook, {}, { cwd, signal: ac.signal });
+  return { child, task, kill, ac, result, terminate };
+}
+
+it.each(["linux", "darwin"])("escalates on %s after cancellation and early shell close", async platform => {
+  const { child, kill, ac, result } = simulate(platform);
+  ac.abort();
+  child.emit("close", null);
+  expect((await result).spawnError).toBe("cancelled");
+  expect(kill).toHaveBeenCalledWith(-123, "SIGTERM");
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
+});
+
+it.each(["missing", "denied", "gone", "hung"])("does not claim a stop with taskkill %s", async mode => {
+  const { child, task, result } = simulate();
+  mock.table.mockReturnValue(undefined);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(mock.spawn.mock.calls[1]?.[1]).toEqual(["/PID", "123", "/T", "/F"]);
+  if (mode === "missing") task.emit("error", Error("SENTINEL"));
+  else if (mode !== "hung") task.emit("close", mode === "gone" ? 128 : 1);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  const verdict = interpretHookRun("PreToolUse", hook, await result);
+  expect(verdict.decision).toBe("none");
+  expect(verdict.error).toMatch(/could not confirm/i);
+  expect(verdict.error).not.toMatch(/SENTINEL|was stopped/);
+});
+
+it.each(["E:\\alias link\\sub", "F:\\PROJEC~1\\sub", "D:\\work space\\sub"])("accepts normal completion in %s without a census", async cwd => {
+  const { child, result } = simulate("win32", cwd);
+  child.emit("close", 0);
+  expect((await result).exitCode).toBe(0);
+  expect(mock.spawn).toHaveBeenCalledOnce();
+  expect(mock.spawn.mock.calls[0]?.[1].cwd).toBe(cwd);
+  expect(mock.table).not.toHaveBeenCalled();
+});
+
+it("targets only a verified surviving child when the shell exited", async () => {
+  const { child, terminate, result } = simulate();
+  child.emit("exit", 0);
+  mock.table.mockReturnValue(rows(leaf, { ...leaf, pid: 125, startTime: "90" }));
+  await vi.advanceTimersByTimeAsync(100);
+  expect(terminate.mock.calls).toEqual([[124]]);
+  mock.table.mockReturnValue(rows());
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(mock.spawn).toHaveBeenCalledOnce();
+  expect((await result).timedOut).toBe(true);
+});
+
+it("does not target a recycled root or its new children", async () => {
+  const { child, result, terminate } = simulate();
+  child.emit("exit", 0);
+  mock.table.mockReturnValue(rows({ ...root, startTime: "150" }, leaf));
+  await vi.advanceTimersByTimeAsync(2600);
+  expect(mock.spawn).toHaveBeenCalledOnce();
+  expect(terminate).not.toHaveBeenCalled();
+  expect(interpretHookRun("PreToolUse", hook, await result).error).toMatch(/could not confirm/i);
+});
