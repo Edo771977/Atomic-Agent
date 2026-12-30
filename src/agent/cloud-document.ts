@@ -1,3 +1,4 @@
+import { compactionBoundaryHash } from "../session/session-compaction.js";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { buildOpenAiChatBody } from "../llm/provider/openai/openai-build-body.js";
 import { buildPrompt } from "../prompt/build-prompt.js";
@@ -117,10 +118,72 @@ export function prefixCap(text: string, tokens: number) {
   return lo;
 }
 
+export interface DocumentAllowance {
+  ratio: number;
+  paths: ReadonlySet<unknown>;
+}
+
+export interface PendingDocuments {
+  first: number;
+  documents: { index: number; summary: string; details: Record<string, unknown>; latest: boolean }[];
+}
+
+export function documentRetryRatios(state: SessionState, pending: PendingDocuments, request: {
+  window: number | null; learnedWindow: number | null; estimated: number; counted: number | undefined;
+}) {
+  const { window, learnedWindow, estimated, counted } = request;
+  const ratio = window && counted ? Math.min(0.65, 0.65 * window / counted) : 0.5;
+  if (learnedWindow === null) return { retry: ratio, continuation: ratio };
+
+  // Only the visible prefixes can shrink. Keep the catalog, history and
+  // reply reserve in the retry, even for a much smaller provider window.
+  const visible = pending.documents.reduce((sum, { index }) => {
+    const turn = state.turns[index];
+    return sum + (turn?.kind === "tool_result" ? estimateTokens(turn.summary) : 0);
+  }, 0);
+  const fixed = Math.max(0, estimated - visible);
+  const charged = Math.max(visible, (counted ?? estimated) - fixed, 1);
+  const retry = Math.min(ratio, 0.8 * Math.max(1, learnedWindow - fixed) / charged);
+  // fitCloudDocuments already budgets later parts against the learned
+  // window. Only compensate for an undercount of the document itself.
+  return { retry, continuation: counted ? visible / charged : 0.5 };
+}
+
+/** Only an unaccepted, still-visible batch is eligible. Keep the original
+ * masked extraction in memory until the next completion so a continuation
+ * is never computed by slicing another continuation. */
+export function reduceRefusedDocuments(state: SessionState, pending: PendingDocuments, ratio: number): SessionState | undefined {
+  const journal = state.cloudContext;
+  if (!journal || (state.compaction?.coveredThrough ?? 0) > pending.first) return;
+  const entries = journal.entries.slice();
+  const turns = state.turns.slice();
+  let latestResult = state.latestResult;
+  for (const { index, summary, details, latest } of pending.documents) {
+    const call = turns[index - 1];
+    const turn = turns[index];
+    const entry = journal.entries.find(row => row.id === `turn:${index}`);
+    if (call?.kind !== "assistant_tool_call" || turn?.kind !== "tool_result" ||
+        entry?.turn.kind !== "tool_result" || entry.turn.body !== turn.summary ||
+        turn.tool !== "os.fs.read_document" || !entry.turn.callId) return;
+    const cap = Math.floor(turn.summary.length * ratio);
+    const part = documentPart(summary, details, call.args, cap, true);
+    if (part.length >= turn.summary.length || turn.summary.startsWith("Document cannot fit.")) continue;
+    // The uncompacted transcript tail is the effective view used by
+    // compaction and UI. Never replace an entry in the request journal.
+    turns[index] = { ...turn, summary: part, truncated: true };
+    if (latest && latestResult) latestResult = { ...latestResult, summary: part };
+    entries.push({ id: `document:${entry.id}`, through: entry.through,
+      turn: { ...entry.turn, body: part, truncated: true } });
+  }
+  if (entries.length === journal.entries.length) return;
+  return { ...state, turns, latestResult, cloudContext: { ...journal, entries,
+    boundaryHash: compactionBoundaryHash(turns[journal.turnsThrough - 1]!) } };
+}
+
 /** Only price this batch, before any of its turns enter the append-only journal. */
 export function fitCloudDocuments(
   state: SessionState, previous: SessionState, results: readonly CompressedToolResult[], link: DocumentLink,
-  compact?: StepDependencies["compactForDocument"],
+  compact?: StepDependencies["compactForDocument"], allowance?: DocumentAllowance,
 ): SessionState | Promise<SessionState> {
   if (link.input.modelMode?.mode !== "cloud") return state;
   const first = previous.turns.length;
@@ -133,6 +196,7 @@ export function fitCloudDocuments(
     return [{ index, turn, args: call.args, details: result.details, latest: i === results.length - 1 }];
   });
   if (!documents.length) return state;
+  const ratio = allowance && documents.some(d => allowance.paths.has(d.details.path)) ? allowance.ratio : 1;
   const remaining = (session: SessionState) => {
     const input = { ...link.input, session };
     return room(linkedProjection(buildPrompt(input), { ...link, input }), link);
@@ -150,7 +214,7 @@ export function fitCloudDocuments(
   }
 
   function fit(session: SessionState) {
-    if (remaining(session) >= 0) return session;
+    if (ratio === 1 && remaining(session) >= 0) return session;
     const empty = project(session, documents.map(() => ""));
     const input = { ...link.input, session: empty };
     const prompt = linkedProjection(buildPrompt(input), { ...link, input });
@@ -158,8 +222,12 @@ export function fitCloudDocuments(
     // At 80% per batch the next allowance is at most 16% of a fresh
     // history budget. A quarter rejects that geometric tail, while leaving
     // room for other tools. Standalone steps have no maintenance control.
-    const minimum = Math.max(1024, compact ? Math.ceil(prompt.conversationCapEffective / 4) : 0);
-    const total = Math.floor(free * 0.8);
+    const minimum = Math.max(1024, compact ? Math.ceil(prompt.conversationCapEffective * ratio / 4) : 0);
+    // After an undercount, prior parts still occupy the active context.
+    // Charge their excess as well, including on the final, uncut page.
+    const prior = ratio === 1 ? 0 : prompt.messages.turns.reduce((sum, turn) =>
+      turn.kind === "tool_result" && turn.tool === "os.fs.read_document" ? sum + cost(turn.body) : sum, 0);
+    const total = Math.floor((free * ratio - prior * (1 - ratio)) * 0.8);
     if (total < minimum) return;
     const lengths = documents.map(({ turn }) => cost(turn.summary));
     // Reprice the actual continuation hints and JSON escapes as well.

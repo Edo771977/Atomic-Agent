@@ -99,12 +99,25 @@ export function extendCloudContext(
 
 /** Carry full active instructions/state across a checkpoint, then the unchanged suffix. */
 export function cloudContextEntries(context: CloudContext, offset: number): CloudContextEntry[] {
-  if (!offset) return context.entries;
+  // Rejected requests stay in the journal. Project the last correction
+  // at the original call position, never as an extra result or state turn.
+  let entries = context.entries;
+  if (entries.some(entry => entry.id.startsWith("document:"))) {
+    const corrections = new Map(entries.filter(entry => entry.id.startsWith("document:"))
+      .map(entry => [entry.id.slice("document:".length), entry.turn]));
+    entries = entries.filter(entry => !entry.id.startsWith("document:")).map(entry => {
+      const replacement = corrections.get(entry.id);
+      if (replacement?.kind !== "tool_result" || entry.turn.kind !== "tool_result" ||
+          entry.turn.tool !== "os.fs.read_document" || entry.turn.callId !== replacement.callId) return entry;
+      return { ...entry, turn: replacement };
+    });
+  }
+  if (!offset) return entries;
   const latest = new Map<string, CloudContextEntry>();
-  for (const entry of context.entries) if (entry.key && entry.through <= offset) latest.set(entry.key, entry);
+  for (const entry of entries) if (entry.key && entry.through <= offset) latest.set(entry.key, entry);
   return [...latest.values()].filter((entry) => entry.active).map((entry) => entry.turn.kind === "tool_result"
     ? { ...entry, turn: { kind: "user" as const, text: `### ${entry.key}\nActive context retained from ${entry.id}:\n${entry.turn.body}` } } : entry)
-    .concat(context.entries.filter((entry) => entry.through > offset));
+    .concat(entries.filter((entry) => entry.through > offset));
 }
 
 export function renderCloudTurn(turn: PromptTurn): string {

@@ -132,6 +132,15 @@ export function isConversationSizeRefusal(error: unknown): boolean {
   return messageTokens === undefined || messageTokens >= window;
 }
 
+/** Count from the refusal, including providers that only report a request total. */
+export function refusedRequestTokens(plan: OverflowCompactionPlan): number | undefined {
+  const text = causeChainText(plan.rejection);
+  const requested = /requested (?:about )?(\d[\d,_]*) tokens/i.exec(text);
+  const count = plan.serverPromptTokens ?? readContextMessageTokensFromRejection(plan.rejection)
+    ?? readMessageTokenCount(text) ?? Number(requested?.[1]?.replace(/[,_]/g, ""));
+  return Number.isSafeInteger(count) && count > 0 ? count : undefined;
+}
+
 function causeChainText(error: unknown): string {
   const parts: string[] = [];
   let current: unknown = error;

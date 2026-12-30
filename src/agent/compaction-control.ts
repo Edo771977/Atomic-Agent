@@ -17,6 +17,8 @@ export interface CompactionStepOptions {
   requested?: "overflow";
   /** A completed document batch is waiting outside the journal for a useful share. */
   pendingDocument?: boolean;
+  /** A refused document batch must survive until its one retry. */
+  cloudCutLimit?: number;
   /**
    * Called once per compaction attempt with what its model calls cost,
    * whether the checkpoint was saved or not. The loop adds it to the

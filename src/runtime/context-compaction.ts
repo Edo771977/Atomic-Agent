@@ -174,7 +174,7 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
     const prefixReuse = input.profileWindowApplies === false ? undefined : input.profile?.prefixReuse;
     const decide = (measured?: number) => decideCompaction(input.session, prompt, config, request ? "manual" : options.requested,
       { ...(prefixReuse ? { prefixReuse } : {}), ...(measured !== undefined ? { measuredActiveTokens: measured } : {}),
-        ...(protectBatch ? { cloudCutLimit: sent } : {}),
+        ...(options.cloudCutLimit !== undefined ? { cloudCutLimit: options.cloudCutLimit } : protectBatch ? { cloudCutLimit: sent } : {}),
         ...(options.pendingDocument && prompt.cloudContext ? { pendingDocument: true } : {}) });
     const measureText = request ? null : exactCountCandidate(input.session, prompt, config, options.requested);
     let counter: TokenCounter | undefined;

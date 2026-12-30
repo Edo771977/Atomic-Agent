@@ -5,7 +5,8 @@ import { resolveModelMode } from "../llm/model-mode.js";
 import { prepareStepPrompt, refreshStepWorkspace } from "./step/step-inference.js";
 import type { StepContext, StepDependencies } from "./step/step-contract.js";
 import type { BuildPromptInput } from "../prompt/build-prompt-types.js";
-import { contextWindowExhaustedError, isConversationSizeRefusal, planOverflowCompaction } from "./turn/overflow-compaction.js";
+import { documentRetryRatios, reduceRefusedDocuments, type DocumentAllowance, type PendingDocuments } from "./cloud-document.js";
+import { refusedRequestTokens, contextWindowExhaustedError, isConversationSizeRefusal, planOverflowCompaction } from "./turn/overflow-compaction.js";
 import { createTurnLoopState } from "./turn/turn-state.js";
 import { checkpointStep } from "./turn/turn-checkpoint.js";
 import { recoverTurnStep, abortableSleep, reportTurnFailure } from "./turn/turn-recovery.js";
@@ -187,6 +188,8 @@ export class AgentLoop {
     // compacted and retried once, never in a loop.
     let overflowCompactionAttempted = false;
     let overflowCompacted = false;
+    let pendingDocuments: PendingDocuments | undefined;
+    let documentAllowance: DocumentAllowance | undefined;
     // The window the last built prompt was packed to.
     let lastPromptWindow: number | null = null;
     // After an overflow, the window the server proved (in estimate units):
@@ -533,6 +536,9 @@ export class AgentLoop {
           : durationCeilingMs - elapsedMs,
       );
       let compactionInput: BuildPromptInput | undefined;
+      let documentProvider: string | undefined;
+      let replyReserve = 0;
+      let emitted = false;
       // Read by the truncation retry in the catch below: a cloud cap
       // is held, a local one raised (`planTruncationRetry`).
       let stepModelMode: "local" | "cloud" | undefined;
@@ -651,12 +657,14 @@ export class AgentLoop {
           ? this.deps.resolveLlmSlice?.(contextProviderId) ?? pinnedSlice : pinnedSlice;
         const control = loopFinal === null ? this.deps.compaction : undefined;
         const maintenanceOptions = {
+          ...(documentAllowance && pendingDocuments && turn.sizeRepackRetry?.stepIndex === i ? { cloudCutLimit: pendingDocuments.first } : {}),
           signal: requestDeadline.signal,
           ...(options.providerId ? { providerId: options.providerId } : {}),
           ...(options.ephemeral ? { ephemeral: true } : {}),
           onSpend: (usd: number) => recordCompactionSpend(turn, usd),
         };
         const stepDeps: StepDependencies = {
+            documentAllowance,
             knownSecrets: this.deps.knownSecrets,
             prepareWorkspace: this.deps.prepareWorkspace,
             registry: this.deps.registry,
@@ -756,6 +764,8 @@ export class AgentLoop {
                 }
               : {}),
             onEvent: (event) => {
+              if (event.type === "first_token" || event.type === "reasoning_delta" || event.type === "assistant_delta" ||
+                  event.type === "reasoning" || event.type === "llm_completed") emitted = true;
               this.deps.onEvent?.({ type: "llm_event", event });
               // A tool that ran this turn (ATO-1476), not one the runtime
               // refused before dispatch: a failure record names it.
@@ -795,6 +805,13 @@ export class AgentLoop {
                 if (outdated) this.deps.onEvent?.(outdated);
               }
               if (event.type === "prompt_built") {
+                // Each fallback rebuilds its prompt. An omitted or local
+                // result cannot have caused this link's refusal.
+                documentProvider = pendingDocuments && event.prompt.modelMode?.mode === "cloud" &&
+                  pendingDocuments.documents.every(({ index }) => event.prompt.messages.turns.some(t =>
+                    t.kind === "tool_result" && t.callId === `call_turn_${index - 1}` && t.tool === "os.fs.read_document"))
+                  ? event.prompt.modelMode.providerId : undefined;
+                replyReserve = event.prompt.contextBudget?.replyReserve ?? 0;
                 turn.lastPromptTokens = event.prompt.tokens.total;
                 lastPromptWindow = event.prompt.contextWindow;
                 // The packer cut into this turn's history: a read it
@@ -913,6 +930,7 @@ export class AgentLoop {
           turn.engineWaitVerdicts = null;
           turn.lockNoProcessSinceWaitedMs = null;
         }
+        pendingDocuments = outcome.pendingDocuments;
         state = rememberRestrictedProjectLessonExposure(outcome.nextSession, turnTranscriptStart);
         state = countReplanCadenceStep(state, replanEveryNSteps, outcome.toolResults);
         turn.stepsTaken += 1;
@@ -1231,12 +1249,19 @@ export class AgentLoop {
       } catch (err) {
         // A refused inference has executed no tools. Spend at most one compaction
         // retry, before recovery emits a terminal failure or touches step counters.
+        const eligible = documentProvider && !emitted && !options.signal.aborted &&
+          isConversationSizeRefusal(err) ? pendingDocuments : undefined;
         const overflow = loopFinal === null ? planOverflowCompaction({
           error: err, attempted: overflowCompactionAttempted, aborted: requestDeadline.signal.aborted,
-          canCompact: this.deps.compaction !== undefined && compactionInput !== undefined,
+          canCompact: !!eligible || (this.deps.compaction !== undefined && compactionInput !== undefined),
           promptTokens: turn.lastPromptTokens, believedWindow: lastPromptWindow,
         }) : null;
-        if (overflow !== null && this.deps.compaction && compactionInput) {
+        if (overflow !== null) {
+          const ratios = eligible ? documentRetryRatios(state, eligible, {
+            window: overflow.serverWindow ?? lastPromptWindow, learnedWindow: overflow.learnedWindow,
+            estimated: turn.lastPromptTokens + replyReserve, counted: refusedRequestTokens(overflow),
+          }) : undefined;
+          const reduced = eligible && ratios ? reduceRefusedDocuments(state, eligible, ratios.retry) : undefined;
           overflowCompactionAttempted = true;
           const logFields = {
             sessionId: state.id, stepIndex: i, promptTokens: turn.lastPromptTokens,
@@ -1244,38 +1269,54 @@ export class AgentLoop {
             serverPromptTokens: overflow.serverPromptTokens,
             compactionWindow: overflow.compactionWindow, source: overflow.source,
           };
-          this.deps.logger?.warn("model server refused the request as too large for its context window; compacting history and retrying the step once", logFields);
+          this.deps.logger?.warn(reduced ? "model server refused the document batch; reducing it for one retry"
+            : "model server refused the request as too large for its context window; compacting history and retrying the step once", logFields);
           const before = state.compaction;
-          try {
-            state = await (this.deps.compaction.beforeStep({ ...compactionInput, session: state,
-              ...(overflow.compactionWindow !== null ? { contextWindow: overflow.compactionWindow, profileWindowApplies: false } : {}),
-            }, {
-              signal: requestDeadline.signal, requested: "overflow",
-              ...(options.providerId ? { providerId: options.providerId } : {}),
-              ...(options.ephemeral ? { ephemeral: true } : {}),
-              onSpend: (usd) => recordCompactionSpend(turn, usd),
-            }) ?? Promise.resolve(state));
-          } catch (compactionError) {
-            this.deps.logger?.warn("overflow compaction failed", { ...logFields,
-              error: compactionError instanceof Error ? compactionError.message : String(compactionError) });
+          if (reduced && eligible && ratios) {
+            state = reduced;
+            const ratio = this.deps.onContextWindowObserved ? ratios.continuation : ratios.retry;
+            documentAllowance = { ratio, paths: new Set(eligible.documents.map(d => d.details.path)) };
+            if (!options.ephemeral) this.deps.persistContext?.(state);
           }
-          if (state.compaction !== before) {
-            overflowCompacted = true;
+          // A pinned user request alone cannot shrink. Trying to summarize
+          // it can disable automatic compaction for subsequent pages.
+          const hasHistory = !reduced || state.turns.slice(before?.coveredThrough ?? 0, eligible?.first)
+            .some(turn => turn.kind !== "user");
+          if (hasHistory && this.deps.compaction && compactionInput) {
+            try {
+              state = await (this.deps.compaction.beforeStep({ ...compactionInput, session: state,
+                ...(overflow.compactionWindow !== null ? { contextWindow: overflow.compactionWindow, profileWindowApplies: false } : {}),
+              }, {
+                signal: requestDeadline.signal, requested: "overflow",
+                ...(reduced && eligible ? { cloudCutLimit: eligible.first } : {}),
+                ...(options.providerId ? { providerId: options.providerId } : {}),
+                ...(options.ephemeral ? { ephemeral: true } : {}),
+                onSpend: (usd) => recordCompactionSpend(turn, usd),
+              }) ?? Promise.resolve(state));
+            } catch (compactionError) {
+              this.deps.logger?.warn("overflow compaction failed", { ...logFields,
+                error: compactionError instanceof Error ? compactionError.message : String(compactionError) });
+            }
+          }
+          if (reduced || state.compaction !== before) {
+            overflowCompacted = state.compaction !== before;
             forgetReadsBefore(state.compaction?.coveredThrough ?? 0);
-            overflowWindow = overflow.compactionWindow;
+            if (!reduced) overflowWindow = overflow.compactionWindow;
             // Learned only once the retry is certain: a learned window
             // would otherwise disarm the native-tools repack below.
             // Filed under the link that refused (a Fusion worker, a sticky
             // fallback), never under the active provider's model.
             if (overflow.learnedWindow !== null) {
-              this.deps.onContextWindowObserved?.(overflow.learnedWindow, options.providerId ?? this.deps.contextProviderId?.(state.id));
+              this.deps.onContextWindowObserved?.(overflow.learnedWindow,
+                documentProvider ?? options.providerId ?? this.deps.contextProviderId?.(state.id));
             }
             const shownWindow = overflow.serverWindow ?? overflow.compactionWindow;
             if (shownWindow !== null) {
               this.deps.onEvent?.({ type: "prompt_repacked", stepIndex: i, contextWindow: shownWindow,
                 source: overflow.serverWindow !== null ? "provider" : "estimate", promptTokens: turn.lastPromptTokens });
             }
-            this.deps.logger?.info("overflow compaction freed room; retrying the step", logFields);
+            this.deps.logger?.info(reduced ? "reduced document results; retrying the step"
+              : "overflow compaction freed room; retrying the step", logFields);
             requestDeadline.dispose();
             turn.sizeRepackRetry = { stepIndex: i };
             turn.pendingNotice = noticeForThisStep;
@@ -1292,6 +1333,9 @@ export class AgentLoop {
         const contextExhausted = overflowCompactionAttempted && !requestDeadline.signal.aborted &&
           !options.signal.aborted && isConversationSizeRefusal(err)
           ? contextWindowExhaustedError({ cause: err, compacted: overflowCompacted }) : undefined;
+        // The native per-step repack must not buy another attempt on
+        // later pages after the one turn-wide document recovery.
+        if (documentAllowance && documentProvider && contextExhausted) turn.sizeRepackRetry = { stepIndex: i };
         const decision = recoverTurnStep(err, {
           state, options, stepIndex: i, finalizationStep, noticeForThisStep,
           effectiveTransport, requestDeadline, resumesStoppedTask, taskStartedAt,
