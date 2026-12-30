@@ -20,8 +20,11 @@ type Ffi = {
 // Cache bindings, never process evidence. Only absence of node:ffi selects legacy probes.
 const bindings = new WeakMap<Ffi, ReturnType<typeof bind>>();
 function bind(ffi: Ffi) {
+  const termination = { TerminateProcess: fn(ptr, u) };
+  let stop: Api<typeof termination>;
   let k: Api<typeof kernel>, ip: Api<typeof tcp>, nt: Api<typeof system>;
   return {
+    termination: () => stop ??= ffi.dlopen("kernel32.dll", termination).functions,
     kernel: () => k ??= ffi.dlopen("kernel32.dll", kernel).functions,
     tcp: () => ip ??= ffi.dlopen("iphlpapi.dll", tcp).functions,
     system: () => nt ??= ffi.dlopen("ntdll.dll", system).functions,
@@ -179,4 +182,26 @@ function snapshot(labelPid?: number) {
     }
   } catch { /* No partial census or native diagnostics on the wire. */ }
   throw unavailable();
+}
+
+// Keep a PID from being recycled while its shell has exited but descendants
+// still own the pipes, or while taskkill is starting. No census on launch.
+// Read creation time lazily, only when a hook actually needs cancellation.
+export function holdWindowsProcess(pid: number) {
+  try {
+    const api = native();
+    const k = api?.kernel();
+    if (!api || !k || !Number.isSafeInteger(pid) || pid <= 0 || pid > 0xffffffff) return;
+    const handle = k.OpenProcess(0x1001, 0, pid); // QUERY_LIMITED_INFORMATION | TERMINATE
+    if (!handle) return;
+    return {
+      get startTime() {
+        const born = Buffer.alloc(8);
+        if (!k.GetProcessTimes(handle, born, Buffer.alloc(8), Buffer.alloc(8), Buffer.alloc(8))) throw unavailable();
+        return String(born.readBigUInt64LE() / 10n * 10n);
+      },
+      terminate: () => Boolean(api.termination().TerminateProcess(handle, 1)),
+      close: () => { k.CloseHandle(handle); },
+    };
+  } catch { return undefined; }
 }

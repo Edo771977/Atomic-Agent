@@ -31,6 +31,8 @@ import { windowsSystemExecutable } from "./windows-system-executable.js";
 export interface KillProcessTreeOptions {
   /** `taskkill /F` / `SIGKILL` rather than a polite stop. */
   force?: boolean;
+  /** Bound the helper itself when the caller has a shutdown deadline. */
+  taskkillTimeoutMs?: number;
   platform?: NodeJS.Platform;
   spawnImpl?: typeof spawn;
   /**
@@ -94,6 +96,7 @@ export function killProcessTree(
         spawnImpl: options.spawnImpl ?? spawn,
         report,
         mayEscalate: !force,
+        timeout: options.taskkillTimeoutMs,
       });
       return;
     }
@@ -113,6 +116,7 @@ interface TaskkillRun {
   report: (killed: boolean) => void;
   /** Retry once with `/F` if this pass is refused. */
   mayEscalate: boolean;
+  timeout: number | undefined;
 }
 
 /**
@@ -144,6 +148,7 @@ function runTaskkill(
     taskkill = run.spawnImpl(windowsSystemExecutable("taskkill.exe"), args, {
       stdio: "ignore",
       windowsHide: true,
+      ...(run.timeout === undefined ? {} : { timeout: run.timeout }),
     });
   } catch {
     // taskkill could not be spawned at all.

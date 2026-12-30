@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { holdWindowsProcess } from "../native/windows-process.js";
+import { stopHook } from "./hook-stop.js";
 import { buildCommandEnv } from "../sandbox/command-env.js";
 import type { HookCommand } from "./hook-types.js";
 
@@ -8,6 +10,7 @@ export interface HookRunResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
+  stopConfirmed?: boolean;
   /** Set when the command could not start or was cancelled. */
   spawnError?: string;
   durationMs: number;
@@ -22,8 +25,6 @@ export interface RunHookOptions {
 
 /** Output kept per stream; a hook that prints more is cut. */
 const MAX_OUTPUT_BYTES = 64 * 1024;
-/** Time a hook gets after SIGTERM before SIGKILL. */
-const KILL_GRACE_MS = 2_000;
 
 /**
  * Run one hook command with `input` as JSON on stdin.
@@ -50,20 +51,23 @@ export function runHookCommand(hook: HookCommand, input: unknown, options: RunHo
     let stderr = "";
     let timedOut = false;
     let settled = false;
-    let killTimer: NodeJS.Timeout | undefined;
+    let stopping = false;
+    let closed = false;
+    let stopConfirmed: boolean | undefined;
     const posix = process.platform !== "win32";
 
     const finish = (exitCode: number | null, spawnError?: string) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
+      if (!stopping) root?.close();
       options.signal?.removeEventListener("abort", onAbort);
       resolve({
         exitCode,
         stdout,
         stderr,
         timedOut,
+        ...(stopConfirmed === undefined ? {} : { stopConfirmed }),
         ...(spawnError !== undefined ? { spawnError } : {}),
         durationMs: Date.now() - startedAt,
       });
@@ -85,26 +89,29 @@ export function runHookCommand(hook: HookCommand, input: unknown, options: RunHo
       return;
     }
 
-    const kill = (sig: NodeJS.Signals) => {
-      if (child.pid === undefined) return;
-      try {
-        if (posix) process.kill(-child.pid, sig);
-        else child.kill(sig);
-      } catch {
-        // already gone
-      }
-    };
+    const root = !posix && child.pid ? holdWindowsProcess(child.pid) : undefined;
     const stop = () => {
-      kill("SIGTERM");
-      killTimer = setTimeout(() => kill("SIGKILL"), KILL_GRACE_MS);
-      killTimer.unref?.();
+      if (stopping) return;
+      stopping = true;
+      const deadline = setTimeout(() => release(false), 2500);
+      function release(confirmed: boolean) {
+        clearTimeout(deadline);
+        stopConfirmed = confirmed;
+        child.unref();
+        child.stdin?.destroy();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        if (timedOut) finish(null);
+      }
+      stopHook(child, root, confirmed => {
+        if (stopConfirmed !== undefined) return;
+        if (!confirmed || closed) release(confirmed);
+        else child.once("close", () => release(true));
+      });
     };
-
     const timer = setTimeout(() => {
       timedOut = true;
       stop();
-      // Do not wait for a process that ignores signals: report now.
-      setTimeout(() => finish(null), KILL_GRACE_MS + 500).unref?.();
     }, hook.timeoutMs);
     timer.unref?.();
 
@@ -112,6 +119,9 @@ export function runHookCommand(hook: HookCommand, input: unknown, options: RunHo
       stop();
       finish(null, "cancelled");
     };
+    child.on("error", err => { if (!stopping) finish(null, err.message); });
+    child.on("close", code => { closed = true; if (!stopping) finish(code); });
+    child.stdin?.on("error", () => {});
     if (options.signal?.aborted) {
       onAbort();
       return;
@@ -126,11 +136,6 @@ export function runHookCommand(hook: HookCommand, input: unknown, options: RunHo
     child.stderr?.on("data", (chunk: string) => {
       if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk.slice(0, MAX_OUTPUT_BYTES - stderr.length);
     });
-    child.on("error", (err) => finish(null, err.message));
-    child.on("close", (code) => finish(timedOut ? null : code));
-
-    // A hook that never reads stdin closes the pipe early: that is fine.
-    child.stdin?.on("error", () => {});
     child.stdin?.end(JSON.stringify(input));
   });
 }

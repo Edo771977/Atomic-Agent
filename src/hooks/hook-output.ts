@@ -1,3 +1,4 @@
+import { maskSecrets } from "../error-reporting/secret-detector.js";
 import type { HookRunResult } from "./hook-runner.js";
 import { describeHookSource, type HookCommand, type HookVerdict, type ToolHookEvent } from "./hook-types.js";
 
@@ -25,10 +26,12 @@ function str(value: unknown): string | undefined {
  * - any other exit, a timeout, or a failure to start: a non-blocking error.
  */
 export function interpretHookRun(event: ToolHookEvent, hook: HookCommand, run: HookRunResult): HookVerdict {
-  const who = `${event} hook "${hook.command}" from ${describeHookSource(hook.source)}`;
+  const who = `${event} hook "${maskSecrets(hook.command)}" from ${describeHookSource(hook.source)}`;
   if (run.timedOut) {
-    return { decision: "none", error: `${who} timed out after ${Math.round(hook.timeoutMs / 1000)} s and was stopped` };
+    const status = run.stopConfirmed ? "and was stopped" : "and could not confirm shutdown within 2.5 s. Check for running processes";
+    return { decision: "none", error: `${who} timed out after ${Math.round(hook.timeoutMs / 1000)} s ${status}` };
   }
+  if (run.spawnError === "cancelled") return { decision: "none", error: `${who} cancelled. Shutdown requested` };
   if (run.spawnError !== undefined) {
     return { decision: "none", error: `${who} did not run: ${run.spawnError}` };
   }

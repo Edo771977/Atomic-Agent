@@ -24,7 +24,13 @@ User and plugin commands that run before and after a tool call, in the Claude Co
 }
 ```
 
-`timeout` and `defaultTimeout` are seconds (default 60, max 600). A hook past its timeout is killed with its process group and logged; the call is not blocked by it.
+`timeout` and `defaultTimeout` are seconds (default 60, max 600). A timeout is logged without blocking the tool. Timeout and cancellation messages identify the command (with detected secrets masked) and its source. Cancellation returns immediately while cleanup continues in the background.
+
+Cleanup has 2.5 seconds and survives shell close. POSIX sends SIGTERM to the group and probes it immediately and every 25 ms. At 2 seconds it checks again before sending SIGKILL. Once the group disappears, cleanup cancels further signals. A timeout also requires the shell's channels to close before reporting a confirmed stop.
+
+On Linux, signal 0 can still succeed for zombies awaiting collection by PID 1. Only after shell close, while the group still answers, cleanup checks `/proc`. Two consecutive scans 25 ms apart must each find at least one group member and only zombie or dead processes (`Z` or `X`). This also confirms the stop and cancels further signals. A live member or inconclusive scan delays the next scan by 250 ms without slowing group probes. If `/proc` is unavailable or unreadable, a group that stays visible remains unconfirmed at the deadline. macOS uses only the group probes.
+
+Windows holds the shell's process handle until close and only scans the process table on stop. It checks creation times before terminating descendants through their handles. A missing census falls back to taskkill on the live shell with an unconfirmed result. A normal exit leaves background work alone. An already missing intermediate parent can break ancestry evidence. No unverified orphan is targeted.
 
 ## Matching
 
