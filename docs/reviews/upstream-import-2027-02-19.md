@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-Rilievi del **30 dicembre 2026** su Windows x64, Node 26.13.1. La data del nome segue la sequenza dei rapporti. **Eseguiti** fetch di origin/main e quattro controlli di ascendenza sulla base `96a1b002f6`. Presenti #716 `ce9c3f00d1`, #717 `7226fe5a79`, #718 `5ff9d6f752` e #719 `96a1b002f6`. Tre worktree indipendenti nel clone temporaneo. Nessun nuovo candidato. Nessuna PR unita durante questa attività.
+Rilievi del **30 dicembre 2026** su Windows x64, Node 26.13.1, e in un contenitore Linux con Node 25.7.0. La data del nome segue la sequenza dei rapporti. **Eseguiti** fetch di origin/main e quattro controlli di ascendenza sulla base `96a1b002f6`. Presenti #716 `ce9c3f00d1`, #717 `7226fe5a79`, #718 `5ff9d6f752` e #719 `96a1b002f6`. Tre worktree indipendenti nel clone temporaneo. Nessun nuovo candidato. La #721 è stata unita in `76394ba3dc`.
 
 ## A. Hook
 
@@ -30,7 +30,7 @@ La differenza di −0,52 ms rientra nella dispersione osservata. **Simulati** ta
 
 ### Correzione della #720 · `e4e995abb1`
 
-**Simulati** su Windows i segnali e il tempo di Linux e macOS. Prima della correzione, 12 fallimenti su `87a41e6214` tra arresto e messaggi. Ora, dopo SIGTERM, il primo controllo è immediato e i successivi distano 25 ms. A canali chiusi, il ritorno simulato avviene a 0 ms dal timeout per il gruppo già vuoto e a 25 ms per l’ultimo figlio uscito tra due controlli. La scomparsa del gruppo annulla SIGKILL. A 2 s si ricontrolla il gruppo prima di forzare l’arresto. Se resta visibile anche dopo SIGKILL, come può succedere con uno zombie, a 2,5 s l’esito resta non confermato. L’annullamento restituisce subito il turno e l’arresto dei figli continua anche se la shell si chiude.
+**Simulati** su Windows i segnali e il tempo di Linux e macOS. Prima della correzione, 12 fallimenti su `87a41e6214` tra arresto e messaggi. Su `e4e995abb1`, dopo SIGTERM, il primo controllo è immediato e i successivi distano 25 ms. A canali chiusi, il ritorno simulato avviene a 0 ms dal timeout per il gruppo già vuoto e a 25 ms per l’ultimo figlio uscito tra due controlli. La scomparsa del gruppo annulla SIGKILL. A 2 s si ricontrolla il gruppo prima di forzare l’arresto. Su questa versione bastava uno zombie a impedire la conferma. L’annullamento restituisce subito il turno e l’arresto dei figli continua anche se la shell si chiude.
 
 **Verificati con risultati simulati** il comando e la provenienza nei messaggi di scadenza con e senza conferma e in quello di annullamento. Quest’ultimo indica la richiesta di arresto. `maskSecrets` nasconde le credenziali riconoscibili e conserva il resto del comando.
 
@@ -40,7 +40,30 @@ La differenza di −0,52 ms rientra nella dispersione osservata. **Simulati** ta
 | --- | ---: | ---: | ---: | ---: |
 | Hook semplice, arresto confermato | 20 | 39,61 ms | 42,28 ms | 55,74 ms |
 
-**Non eseguita** in questa verifica la prova con processi reali Linux o macOS. Il nuovo caso in `hook-tree-host.test.ts` richiede un ritardo inferiore a 500 ms e l’arresto confermato. I tempi Windows non misurano il percorso POSIX.
+### Linux e gruppi di soli zombie · #720 `50af8529ea`
+
+**Riproduzione Linux comunicata per `e4e995abb1`**. L’hook cooperativo ha superato il limite di 500 ms in 6 prove su 6. Gli altri 10 casi sono passati. In una misura i canali si sono chiusi dopo 7 ms e a 12 ms restava solo uno zombie. Il gruppo ha risposto al segnale 0 fino a 1.733 ms perché il processo 1 non aveva ancora raccolto il figlio.
+
+Dopo la chiusura della shell, se il gruppo risponde ancora, Linux legge `/proc`. Due scansioni consecutive distanziate di 25 ms devono trovare ciascuna almeno un membro del gruppo e solo stati `Z` o `X`. Alla conferma cessano anche i segnali di verifica. Un membro vivo o una lettura inconcludente interrompe la sequenza e rinvia la scansione di 250 ms. Il controllo del gruppo prosegue ogni 25 ms. Senza accesso a `/proc` restano il controllo prima di SIGKILL a 2 s e l’esito non confermato a 2,5 s se il gruppo resta visibile.
+
+**Eseguiti con `NODE_OPTIONS` rimosso e `ATOMIC_AGENT_HOOK_TREE_HOST=1`** i casi di `src/hooks/hook-tree-host.test.ts`. Il ritardo misura il tempo in più rispetto alla scadenza di 500 ms dell’hook cooperativo. Tutti gli arresti di questo caso sono stati confermati.
+
+| Ambiente | Prove superate | Ritardo per giro |
+| --- | ---: | --- |
+| Linux in Docker, Node 25.7.0, shell come PID 1 | 33/33 | 26,24 ms · 27,04 ms · 27,60 ms |
+| Linux in Docker, Node 25.7.0 come PID 1 | 11/11 | 54,06 ms |
+| Windows x64, Node 26.13.1 | 11/11 | 325,61 ms |
+
+**Misura separata su Linux** con Node come PID 1, scadenza a 500 ms e PID della shell scritto su stdout per ritrovare il gruppo in `/proc`. Al ritorno restavano solo zombie con genitore 1. Arresto confermato nei quattro casi.
+
+| Comando | Zombie nel gruppo | Ritardo oltre la scadenza |
+| --- | ---: | ---: |
+| `sleep 30` | 1 | 54 ms |
+| Node con timer di 30 s | 1 | 54 ms |
+| `sleep 30 & sleep 30` | 2 | 54 ms |
+| `trap '' TERM; sleep 30` | 1 | 2.044 ms |
+
+**Simulazioni** in `hook-stop.test.ts` superate su Linux e Windows, 24/24 per sistema. Coperti zombie soli, gruppo misto con SIGKILL a 2 s, nuovo figlio tra le scansioni, nome con spazi e parentesi, `/proc` assente o illeggibile, segnale 0 negato e macOS senza accessi a `/proc`. Verificata anche l’assenza di ulteriori segnali dopo la conferma.
 
 ## B. Avvio dei controlli delle skill
 
@@ -67,21 +90,21 @@ I campioni sono molto sotto entrambi i limiti e non rappresentano un PC saturo. 
 
 ## Lacune e verifiche locali
 
-**Non eseguite** prove native Linux o macOS, avvio dopo riavvio del PC, blocco aziendale reale di PowerShell, symlink nativo (creazione negata con EPERM), suite integrale e acquisizione completa di sidecar, trace e cronologia. **Simulati** anche percorsi con alias e lettere di unità diverse. Un genitore intermedio già scomparso prima della prima osservazione può rendere la discendenza indimostrabile. Il limite di attesa non garantisce di fermare un processo non identificabile. Nessun segnale diretto a PID incerti.
+**Non eseguite** prove su macOS o su Linux fuori da Docker, avvio dopo riavvio del PC, blocco aziendale reale di PowerShell, symlink nativo (creazione negata con EPERM), suite integrale e acquisizione completa di sidecar, trace e cronologia. **Simulati** anche percorsi con alias e lettere di unità diverse. Un genitore intermedio già scomparso prima della prima osservazione può rendere la discendenza indimostrabile. Il limite di attesa non garantisce di fermare un processo non identificabile. Nessun segnale diretto a PID incerti.
 
-**Eseguite** dopo la correzione della #720 le prove mirate su hooks, dispatch, native e kill-process-tree. Superate 115 prove, 17 condizionali saltate nella selezione predefinita. Gli 11 casi reali degli hook sono stati eseguiti separatamente. Per B, **eseguita** su Windows fuori dal sandbox la selezione `src/skills/eval`, `src/sandbox/tool-windows-job.test.ts` e `src/sandbox/windows-system-executable.test.ts` con `ATOMIC_AGENT_SKILL_TREE_HOST=1` e `ATOMIC_AGENT_CHECK_START_HOST=1`, 127/127. Nel sandbox, **riprodotti su main** con Vitest su `src/sandbox/tool-windows-job.test.ts` gli stessi due errori di appartenenza al job e identità CIM nulla. Anche `npm run docs:check` fallisce su main con archivio estratto in CRLF. Ripristinati nei soli worktree i byte LF di Git, senza modifiche all’archivio nelle PR.
+**Eseguite** su Windows per la #720 a `50af8529ea` le prove mirate su hooks, dispatch, native e kill-process-tree. Superate 122 prove, 17 condizionali saltate nella selezione predefinita. Gli 11 casi reali degli hook sono stati eseguiti separatamente. Su Linux superati anche i 5 casi di `hook-runner.test.ts`. Per B, **eseguita** su Windows fuori dal sandbox la selezione `src/skills/eval`, `src/sandbox/tool-windows-job.test.ts` e `src/sandbox/windows-system-executable.test.ts` con `ATOMIC_AGENT_SKILL_TREE_HOST=1` e `ATOMIC_AGENT_CHECK_START_HOST=1`, 127/127. Nel sandbox, **riprodotti su main** con Vitest su `src/sandbox/tool-windows-job.test.ts` gli stessi due errori di appartenenza al job e identità CIM nulla. Anche `npm run docs:check` fallisce su main con archivio estratto in CRLF. Ripristinati nei soli worktree i byte LF di Git, senza modifiche all’archivio nelle PR.
 
-## PR aperte e ordine di unione
+## Stato delle PR e ordine di unione
 
 **Eseguiti** sui tre rami `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` e `npm run docs:check`. Restano 659 diagnostiche note, nessuna nuova. **Eseguito** `git merge-tree --write-tree` per tutte le sei coppie fra main e i tre rami, senza conflitti. Nessun ramo di prova pubblicato.
 
-**Verifica eseguita** su GitHub il 30 dicembre alle 18:04 italiane per le tre PR della notte, tutte aperte e basate su `main` a `96a1b002f6`. La #721 è indipendente dalla #720. L’ordine è indicativo. La riga fuori sequenza conserva la lettura delle 17:37.
+**Verifica eseguita** su GitHub il 30 dicembre alle 18:41 italiane. La #721 è già unita. Restano aperte la #720 e la #722. La riga fuori sequenza conserva la lettura delle 17:37.
 
 | Ordine | PR e livello | Ramo | CI GitHub osservata |
 | --- | --- | --- | --- |
-| 1 | [#720](https://github.com/Edo771977/Atomic-Agent/pull/720/checks) · sicurezza | `n77/hook-tree` | `e4e995abb1` · 11 job in corso, 12 in coda, 1 saltato |
-| 2 | [#721](https://github.com/Edo771977/Atomic-Agent/pull/721/checks) · normale | `n77/check-start` | `1c4ef8d9cf` · 20 job riusciti, 3 in corso |
-| 3 | [#722](https://github.com/Edo771977/Atomic-Agent/pull/722/checks) · doc/test | `n77/report` | `528578968d` · 11 job riusciti, 7 in corso, 1 saltato |
+| 1 | [#720](https://github.com/Edo771977/Atomic-Agent/pull/720/checks) · sicurezza | `n77/hook-tree` | `50af8529ea` · 21 job in corso, 2 in coda, 1 saltato |
+| Unita | [#721](https://github.com/Edo771977/Atomic-Agent/pull/721/checks) · normale | `n77/check-start` | Unita in `76394ba3dc` |
+| 2 | [#722](https://github.com/Edo771977/Atomic-Agent/pull/722/checks) · doc/test | `n77/report` | `309a1e02e3` · 15 job riusciti, 3 in corso, 1 saltato |
 | Fuori sequenza | [#437](https://github.com/Edo771977/Atomic-Agent/pull/437/checks) · preesistente | Invariato | Test fallito, altri tre workflow riusciti |
 
 Il push che registra questa lettura avvia una nuova CI sul rapporto. Lo stato della tabella riguarda le teste osservate, senza anticipare i verdetti.
