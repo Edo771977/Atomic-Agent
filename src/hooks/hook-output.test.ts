@@ -43,6 +43,26 @@ describe("hook output", () => {
     expect(interpretHookRun("PostToolUse", hook, run({ stdout }))).toEqual({ decision: "none", feedback: "tests broke\nsee CI" });
   });
 
+  it.each([
+    [true, "and was stopped"],
+    [false, "and could not confirm shutdown within 2.5 s. Check for running processes"],
+  ] as const)("identifies the timed out hook when stopConfirmed is %s", (stopConfirmed, status) => {
+    const verdict = interpretHookRun("PreToolUse", hook, run({ timedOut: true, exitCode: null, stopConfirmed }));
+    expect(verdict).toEqual({
+      decision: "none", error: `PreToolUse hook "./check.sh" from user hooks (/s/hooks.json) timed out after 60 s ${status}`,
+    });
+  });
+
+  it("identifies a cancelled plugin hook and masks credentials in its command", () => {
+    const plugin: HookCommand = {
+      ...hook, command: "API_KEY=example123456789 ./check.sh",
+      source: { kind: "plugin", plugin: "checks", root: "/plugin", data: "/data" },
+    };
+    expect(interpretHookRun("PostToolUse", plugin, run({ exitCode: null, spawnError: "cancelled" }))).toEqual({
+      decision: "none", error: 'PostToolUse hook "API_KEY=[redacted:secret] ./check.sh" from plugin checks cancelled. Shutdown requested',
+    });
+  });
+
   it("timeouts, crashes and broken JSON are non-blocking errors", () => {
     expect(interpretHookRun("PreToolUse", hook, run({ timedOut: true, exitCode: null })).error).toMatch(/timed out after 60 s/);
     expect(interpretHookRun("PreToolUse", hook, run({ exitCode: 1, stderr: "boom" }))).toMatchObject({ decision: "none", error: expect.stringMatching(/exit code 1: boom/) });

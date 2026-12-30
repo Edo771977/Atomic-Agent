@@ -12,12 +12,14 @@ export function stopHook(child: ChildProcess, root: Held | undefined, complete: 
   const held = new Map<number, Held>();
   let finished = false;
   let timer: NodeJS.Timeout | undefined;
+  let escalation: NodeJS.Timeout | undefined;
   const deadline = setTimeout(() => finish(false), LIMIT_MS);
   function finish(ok: boolean) {
     if (finished) return;
     finished = true;
     clearTimeout(deadline);
     clearTimeout(timer);
+    clearTimeout(escalation);
     process.removeListener("exit", forceGroup);
     for (const handle of held.values()) handle.close();
     complete(ok);
@@ -32,13 +34,16 @@ export function stopHook(child: ChildProcess, root: Held | undefined, complete: 
     else timer = setTimeout(checkGroup, 25);
   }
   function forceGroup() {
-    if (signal("SIGKILL") === "gone") finish(true);
-    else checkGroup();
+    // The group may have disappeared since the last poll. Never signal it
+    // again once we have seen ESRCH, even if the group ID gets reused.
+    process.removeListener("exit", forceGroup);
+    if (signal(0) === "gone" || signal("SIGKILL") === "gone") finish(true);
   }
   if (process.platform !== "win32") {
     if (signal("SIGTERM") === "gone") return finish(true);
     process.once("exit", forceGroup);
-    timer = setTimeout(forceGroup, 2000);
+    escalation = setTimeout(forceGroup, 2000);
+    checkGroup();
     return;
   }
 

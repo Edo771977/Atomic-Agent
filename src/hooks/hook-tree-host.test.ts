@@ -84,6 +84,18 @@ host.concurrent("preserves a background child after success", ({ expect }) => fi
   await expect.poll(() => readFile(join(cwd, "late"), "utf8").catch(() => undefined), { timeout: 5000 }).toBe("bad");
 }), 10000);
 
+host("returns within 500 ms of timeout for a cooperative hook", ({ expect }) => fixture(async cwd => {
+  const command = { ...hook("simple", 500), command: 'node -e "console.log(1); setTimeout(() => {}, 30000)"' };
+  const started = performance.now();
+  const result = await runHookCommand(command, {}, { cwd });
+  const latency = performance.now() - started - command.timeoutMs;
+  console.log("timeout-return-ms", latency);
+  expect(result.stdout.trim()).toBe("1");
+  expect(result.timedOut).toBe(true);
+  expect(result.stopConfirmed).toBe(true);
+  expect(latency).toBeLessThan(500);
+}));
+
 host("keeps decisions, output limits and exit codes", ({ expect }) => fixture(async cwd => {
   const json = await runHookCommand(hook("json"), {}, { cwd });
   console.log("normal-ms", json.durationMs);

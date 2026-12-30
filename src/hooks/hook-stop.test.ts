@@ -23,7 +23,7 @@ const rows = (...entries: typeof root[]) => new Map(entries.map(row => [row.pid,
 
 function simulate(platform = "win32", cwd = "D:\\my project\\sub") {
   vi.useFakeTimers();
-  const kill = vi.fn(() => true);
+  const kill = vi.fn((_pid: number, _signal: NodeJS.Signals | 0) => true);
   vi.stubGlobal("process", Object.create(process, { platform: { value: platform }, kill: { value: kill } }));
   const child = Object.assign(new EventEmitter(), {
     pid: 123, kill: vi.fn(), unref: vi.fn(), stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
@@ -37,6 +37,54 @@ function simulate(platform = "win32", cwd = "D:\\my project\\sub") {
   const result = runHookCommand(hook, {}, { cwd, signal: ac.signal });
   return { child, task, kill, ac, result, terminate };
 }
+
+function gone(): never {
+  throw Object.assign(new Error("no such group"), { code: "ESRCH" });
+}
+
+it.each(["linux", "darwin"])("returns promptly on %s and never signals an empty group again", async platform => {
+  const { child, kill, result } = simulate(platform);
+  kill.mockReturnValueOnce(true).mockImplementation(gone);
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(await result).toMatchObject({ timedOut: true, stopConfirmed: true, durationMs: 100 });
+  expect(kill.mock.calls).toEqual([[-123, "SIGTERM"], [-123, 0]]);
+});
+
+it("cancels escalation when the last child exits between polls", async () => {
+  const { child, kill, result } = simulate("linux");
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  kill.mockImplementationOnce(gone);
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(await result).toMatchObject({ timedOut: true, stopConfirmed: true, durationMs: 125 });
+  expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
+});
+
+it.each(["linux", "darwin"])("keeps checking a resistant group on %s and escalates at 2 s", async platform => {
+  const { child, kill, result } = simulate(platform);
+  await vi.advanceTimersByTimeAsync(100);
+  child.emit("close", null);
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(kill).toHaveBeenCalledWith(-123, 0);
+  expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(kill).toHaveBeenCalledWith(-123, "SIGKILL");
+  // A group containing zombies can still answer signal 0 after SIGKILL.
+  await vi.advanceTimersByTimeAsync(500);
+  expect(await result).toMatchObject({ timedOut: true, stopConfirmed: false, durationMs: 2600 });
+});
+
+it("checks for disappearance just before escalation", async () => {
+  const { child, kill, result } = simulate("linux");
+  await vi.advanceTimersByTimeAsync(2099);
+  child.emit("close", null);
+  kill.mockImplementation(gone);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(kill).not.toHaveBeenCalledWith(-123, "SIGKILL");
+  expect((await result).stopConfirmed).toBe(true);
+});
 
 it.each(["linux", "darwin"])("escalates on %s after cancellation and early shell close", async platform => {
   const { child, kill, ac, result } = simulate(platform);
@@ -60,7 +108,8 @@ it.each(["missing", "denied", "gone", "hung"])("does not claim a stop with taskk
   const verdict = interpretHookRun("PreToolUse", hook, await result);
   expect(verdict.decision).toBe("none");
   expect(verdict.error).toMatch(/could not confirm/i);
-  expect(verdict.error).not.toMatch(/SENTINEL|was stopped/);
+  expect(verdict.error).toContain('hook "SENTINEL" from user hooks (SENTINEL)');
+  expect(verdict.error).not.toContain("was stopped");
 });
 
 it.each(["E:\\alias link\\sub", "F:\\PROJEC~1\\sub", "D:\\work space\\sub"])("accepts normal completion in %s without a census", async cwd => {

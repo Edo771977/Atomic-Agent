@@ -24,7 +24,11 @@ User and plugin commands that run before and after a tool call, in the Claude Co
 }
 ```
 
-`timeout` and `defaultTimeout` are seconds (default 60, max 600). A timeout is logged without blocking the tool. Cancellation returns immediately. Cleanup has 2.5 seconds and survives shell close. POSIX signals the group with SIGTERM and then SIGKILL after 2 seconds. Windows holds the shell's process handle until close and only scans the process table on stop. It checks creation times before terminating descendants through their handles. A missing census falls back to taskkill on the live shell with an unconfirmed result. A normal exit leaves background work alone. An already missing intermediate parent can break ancestry evidence. No unverified orphan is targeted.
+`timeout` and `defaultTimeout` are seconds (default 60, max 600). A timeout is logged without blocking the tool. Timeout and cancellation messages identify the command (with detected secrets masked) and its source. Cancellation returns immediately while cleanup continues in the background.
+
+Cleanup has 2.5 seconds and survives shell close. POSIX sends SIGTERM to the group and probes it immediately and every 25 ms. Once the group disappears, cleanup cancels escalation. At 2 seconds it checks again before sending SIGKILL. A timeout reports a confirmed stop only when the group has disappeared and the shell's channels have closed. A group that remains visible, even because of a zombie, is unconfirmed at the deadline.
+
+Windows holds the shell's process handle until close and only scans the process table on stop. It checks creation times before terminating descendants through their handles. A missing census falls back to taskkill on the live shell with an unconfirmed result. A normal exit leaves background work alone. An already missing intermediate parent can break ancestry evidence. No unverified orphan is targeted.
 
 ## Matching
 
