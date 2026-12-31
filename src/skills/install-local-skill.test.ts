@@ -1,3 +1,4 @@
+import { itWithFileLink } from "../../test/helpers/symlinks.js";
 import { mkdir, mkdtemp, readlink, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -181,7 +182,7 @@ describe("installLocalSkill", () => {
     expect(await installed("bound")).toBe(true);
   });
 
-  it("installs the scanned staging copy, keeps relative links and cleans up", async () => {
+  itWithFileLink("installs the scanned staging copy, keeps relative links and cleans up", async () => {
     const tmpRoot = join(base, "tmp");
     await mkdir(tmpRoot);
     const src = await makeSkill("linked", { "docs/real.md": "notes" });

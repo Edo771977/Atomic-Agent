@@ -1,3 +1,4 @@
+import { directoryLinks } from "../../../test/helpers/symlinks.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,10 +21,10 @@ describe("Core host contract", () => {
     await expect(client.snapshot("/test")).rejects.toThrow("ownership changed");
     expect(request.mock.calls[0]?.[1]).toMatchObject({ redirect: "error", headers: { Authorization: "Bearer secret" } });
   });
-  it("accepts its own data folder reported through a symlinked path", async () => {
+  it.each(directoryLinks())("accepts its own data folder reported through a symlinked path (%s)", async kind => {
     const dir = fixture(), real = join(dir, "real"), link = join(dir, "link");
     mkdirSync(real);
-    symlinkSync(real, link, "dir");
+    symlinkSync(real, link, kind);
     const request = vi.fn<typeof fetch>(async () => Response.json({ ...snapshot, data_folder: link }));
     const client = new CoreControlClient("http://127.0.0.1:19000", "secret", CORE_VERSION, "owned", request);
     await expect(client.snapshot(realpathSync(real))).resolves.toMatchObject({ data_folder: link });

@@ -1,3 +1,4 @@
+import { directoryLinks } from "../../test/helpers/symlinks.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -131,9 +132,9 @@ describe("project folder trust (ATO-298 soft trust)", () => {
     expect(cloud().instructions.join("\n")).toContain("CLAUDE RULE");
   });
 
-  it("keys the answer by the real folder: a symlink alias or another letter case shares it", () => {
+  it.each(directoryLinks())("keys the answer by the real folder: a symlink alias or another letter case shares it (%s)", kind => {
     skill(".agents/skills", "alpha");
-    const alias = join(base, "alias"); symlinkSync(repo, alias);
+    const alias = join(base, "alias"); symlinkSync(repo, alias, kind);
     setProjectTrust(getConfig(), alias, true);
     expect(cloud().skills).toEqual(["alpha"]);
     expect(inspectProjectTrust(getConfig(), join(base, "alias", "..", "repo")).question).toBeNull();

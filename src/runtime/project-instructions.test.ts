@@ -1,3 +1,4 @@
+import { itWithFileLink } from "../../test/helpers/symlinks.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -32,18 +33,21 @@ describe("cloud project instructions", () => {
     expect(loadProjectInstructions(root).instructions.map(r => r.body).sort()).toEqual(["AGENTS.md", "tracked/AGENTS.md", "untracked/CLAUDE.md"]);
   });
 
-  it("expands relative imports once, reports cycles and skips external imports/symlinks", () => {
+  function checkImports(link: boolean) {
     put("CLAUDE.md", "@rules/a.md @rules/a.md @../missing.md @~/personal.md\n`@missing.md`\n```\n@missing.md\n```");
     put("rules/a.md", "@b.md\nFIRST"); put("rules/b.md", "@a.md\nSECOND");
     writeFileSync(join(base, "outside.md"), "OUTSIDE");
-    symlinkSync(join(base, "outside.md"), join(root, "AGENT.md"));
+    if (link) symlinkSync(join(base, "outside.md"), join(root, "AGENT.md"));
     const result = loadProjectInstructions(root);
     expect(result.instructions).toHaveLength(3);
     expect(result.instructions.every(r => r.scope === ".")).toBe(true);
     expect(result.diagnostics.join("\n")).toMatch(/cycle/);
     expect(result.diagnostics.join("\n")).toMatch(/external/);
     expect(result.instructions.some(r => r.body === "OUTSIDE")).toBe(false);
-  });
+  }
+
+  it("expands relative imports once, reports cycles and skips external imports", () => checkImports(false));
+  itWithFileLink("also excludes external file symlinks during expansion", () => checkImports(true));
 
   it("does not expand imports in fences or inline code", () => {
     expect(instructionImports("@real.md `@no.md` ``@also-no.md``\n~~~md\n@no.md\n~~~\n(@last.md)")).toEqual(["real.md", "last.md"]);
@@ -271,7 +275,7 @@ describe("cloud project instructions", () => {
     expect(result.diagnostics.join("\n")).not.toMatch(/deeper files were not loaded/);
   });
 
-  it("loads a rule file once when another tool's file links to an own root rule", () => {
+  itWithFileLink("loads a rule file once when another tool's file links to an own root rule", () => {
     put("AGENTS.md", "SHARED"); symlinkSync(join(root, "AGENTS.md"), join(root, "GEMINI.md"));
     const result = loadProjectInstructions(root);
     expect(result.instructions.map(r => [r.body, r.priority])).toEqual([["SHARED", 4]]);

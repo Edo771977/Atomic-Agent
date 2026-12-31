@@ -1,3 +1,4 @@
+import { canSymlink } from "../../../test/helpers/symlinks.js";
 import {
   existsSync,
   lstatSync,
@@ -238,6 +239,7 @@ describe("direct engine downloads from the stable turboquant repo (ATO-619)", ()
   });
 
   it("recreates the shared-library symlinks the stable Linux zips carry", async () => {
+    const links = canSymlink("file");
     onHost("linux", "x64");
     nvidiaSmi("550.54.14, 8.9");
     const zip = new JSZip();
@@ -254,8 +256,18 @@ describe("direct engine downloads from the stable turboquant repo (ATO-619)", ()
 
     const backend = resolveBackendDir(dir);
     expect(isBackendDownloaded(dir)).toBe(true);
-    expect(lstatSync(join(backend, "libcudart.so.12")).isSymbolicLink()).toBe(true);
-    expect(readlinkSync(join(backend, "libcudart.so.12"))).toBe("libcudart.so.12.4.127");
+    const library = join(backend, "libcudart.so.12");
+    expect(lstatSync(library).isSymbolicLink()).toBe(links);
+    if (links) {
+      expect(readlinkSync(library)).toBe("libcudart.so.12.4.127");
+      expect(readlinkSync(join(backend, "libcudart.so"))).toBe("libcudart.so.12");
+    } else {
+      // The installer copies the target bytes on hosts without link privilege.
+      for (const file of [library, join(backend, "libcudart.so")]) {
+        expect(lstatSync(file).isFile()).toBe(true);
+        expect(readFileSync(file, "utf8")).toBe("ELF cudart");
+      }
+    }
     expect(readFileSync(join(backend, "libcudart.so"), "utf-8")).toBe("ELF cudart");
     expect(existsSync(join(backend, "build"))).toBe(false);
   });

@@ -1,3 +1,4 @@
+import { directoryLinks, itWithFileLink } from "../../test/helpers/symlinks.js";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -179,16 +180,21 @@ describe("loadSkills", () => {
       expect(res.errors.filter(e => e.error.includes("the shared copy is ignored"))).toHaveLength(3);
     });
 
-    it("follows a symlinked skill folder but refuses a SKILL.md that resolves outside it", async () => {
+    it.each(directoryLinks())("follows a linked skill folder (%s)", async kind => {
       await writeSkill(join(base, "store"), "linked", "linked");
       await mkdir(shared, { recursive: true });
-      await symlink(join(base, "store", "linked"), join(shared, "linked"));
+      await symlink(join(base, "store", "linked"), join(shared, "linked"), kind);
+      const res = await loadSkills({ globalDir: global, projectDir: null, homeDir: home });
+      expect(res.skills.map(s => s.manifest.name)).toEqual(["linked"]);
+      expect(res.skills[0]!.rootDir).toBe(join(base, "store", "linked"));
+    });
+
+    itWithFileLink("refuses a SKILL.md that resolves outside its folder", async () => {
       await writeSkill(join(base, "outside"), "escape", "outside");
       await mkdir(join(shared, "escape"), { recursive: true });
       await symlink(join(base, "outside", "escape", "SKILL.md"), join(shared, "escape", "SKILL.md"));
       const res = await loadSkills({ globalDir: global, projectDir: null, homeDir: home });
-      expect(res.skills.map(s => s.manifest.name)).toEqual(["linked"]);
-      expect(res.skills[0]!.rootDir).toBe(join(base, "store", "linked"));
+      expect(res.skills).toEqual([]);
       expect(res.errors.some(e => e.error.includes("resolves outside its folder"))).toBe(true);
     });
 
