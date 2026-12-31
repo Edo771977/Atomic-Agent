@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { makeProviderPolicy, runWithProviderPolicy } from "../../llm/provider-policy.js";
@@ -65,15 +67,16 @@ describe("runtime egress guard (issue #33)", () => {
   });
 
   it("adds the write-out rule, exempting only a fusion worker's own temp copy", () => {
-    const policy = makeProviderPolicy({ key: "/work/secret", allowedProviders: ["local-llama"], matchedDir: "/work/secret" });
+    const root = resolve(tmpdir(), "guard work", "secret");
+    const policy = makeProviderPolicy({ key: root, allowedProviders: ["local-llama"], matchedDir: root });
     const guard = createRuntimeDispatchGuard({
       effectivePolicyForSession: () => policy,
       mcp: () => manager,
-      readConfig: () => ({ projects: { constraints: { "/work/secret": { allowedProviders: ["local-llama"] } } } }),
+      readConfig: () => ({ projects: { constraints: { [root]: { allowedProviders: ["local-llama"] } } } }),
     });
-    const copy = "/tmp/atag-fusion-abc123-x/task-1";
-    expect(guard("os.fs.write", { path: "/work/open/a" }, { sessionId: "s", workingDir: "/work/secret" })?.message).toContain("would write its content");
-    expect(guard("os.fs.write", { path: "a" }, { sessionId: "s", workingDir: "/work/secret" })).toBeNull();
+    const copy = resolve(tmpdir(), "atag-fusion-abc123-x", "task-1");
+    expect(guard("os.fs.write", { path: resolve(root, "..", "open", "a") }, { sessionId: "s", workingDir: root })?.message).toContain("would write its content");
+    expect(guard("os.fs.write", { path: "a" }, { sessionId: "s", workingDir: root })).toBeNull();
     expect(guard("os.fs.write", { path: "a" }, { sessionId: "w", workingDir: copy })).not.toBeNull();
     const inWorker = runWithProviderPolicy(policy, () => guard("os.fs.write", { path: "a" }, { sessionId: "w", workingDir: copy }), { role: "a fusion worker", sessionId: "w" });
     expect(inWorker).toBeNull();
