@@ -85,16 +85,24 @@ describe("atomic-agent memory backup (ATO-46)", () => {
     new MemoryStore({ dbFile, maxEntries: 10 }).close();
     const out = join(dir, "bk");
     await createMemoryBackup({ memoryDbFile: dbFile }, out);
+    // Keep pwsh's module path out of the Windows PowerShell ACL reader.
+    const system = join(process.env.SystemRoot!, "System32");
+    const shell = join(system, "WindowsPowerShell", "v1.0");
     for (const file of ["memory.sqlite", "RESTORE.txt"]) {
-      const result = execFileSync("powershell.exe", [
+      const result = execFileSync(join(shell, "powershell.exe"), [
         "-NoProfile", "-NonInteractive", "-Command",
-        `$acl = Get-Acl -LiteralPath $env:ATAG_BACKUP_ACL_TEST_PATH
+        `$ErrorActionPreference = 'Stop'
+         $acl = Get-Acl -LiteralPath $env:ATAG_BACKUP_ACL_TEST_PATH
          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
          $rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
          if (!$acl.AreAccessRulesProtected -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid) {
            exit 1
          }`,
-      ], { env: { ...process.env, ATAG_BACKUP_ACL_TEST_PATH: join(out, file) } });
+      ], { env: {
+        SystemRoot: process.env.SystemRoot, PATH: system, PSModulePath: join(shell, "Modules"),
+        TEMP: process.env.TEMP, TMP: process.env.TMP, USERPROFILE: process.env.USERPROFILE,
+        ATAG_BACKUP_ACL_TEST_PATH: join(out, file),
+      } });
       expect(result.toString()).toBe("");
     }
   });
@@ -423,6 +431,6 @@ describe("atomic-agent memory backup (ATO-46)", () => {
   it("no memory yet is a plain failure; the default folder sits under the state dir", async () => {
     expect(await runMemoryBackup(join(dir, "x"), { memoryDbFile: join(dir, "nope.sqlite"), stateDir: dir, ...quiet() })).toBe(1);
     expect(existsSync(join(dir, "x"))).toBe(false);
-    expect(defaultBackupDir("/s", new Date(2026, 10, 18, 9, 5, 7))).toBe("/s/backups/memory-20261118-090507");
+    expect(defaultBackupDir(dir, new Date(2026, 10, 18, 9, 5, 7))).toBe(join(dir, "backups", "memory-20261118-090507"));
   });
 });

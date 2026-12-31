@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import {
   buildOsSandboxPolicy,
@@ -31,6 +31,9 @@ const mountFixture = vi.hoisted(() => ({
   blocked: "",
   directoryReads: 0,
   fakeNix: false,
+  linuxAccounts: false,
+  gitInventoryRoot: "",
+  gitInventoryCalls: 0,
   timeOutFind: false,
   findTimeout: 0,
 }));
@@ -42,13 +45,13 @@ vi.mock("node:fs", async importOriginal => {
     statSync: (...args: unknown[]) => mountFixture.fakeNix && (args[0] === "/nix" || args[0] === "/nix/store")
       ? { uid: 0, mode: args[0] === "/nix" ? 0o755 : 0o1775, isDirectory: () => true }
       : Reflect.apply(fs.statSync, fs, args),
-    existsSync: (...args: unknown[]) => mountFixture.fakeNix && args[0] === "/nix/store" ||
+    existsSync: (...args: unknown[]) => mountFixture.linuxAccounts && args[0] === "/home" ? false : mountFixture.fakeNix && args[0] === "/nix/store" ||
       Reflect.apply(fs.existsSync, fs, args),
     readdirSync: (...args: unknown[]) => {
       if (args[0] === mountFixture.blocked) mountFixture.directoryReads++;
       return Reflect.apply(fs.readdirSync, fs, args);
     },
-    readFileSync: (...args: unknown[]) => args[0] === "/proc/self/mountinfo" && (mountFixture.contents !== undefined || !useHostSystemInventory)
+    readFileSync: (...args: unknown[]) => mountFixture.linuxAccounts && args[0] === "/etc/passwd" ? "" : args[0] === "/proc/self/mountinfo" && (mountFixture.contents !== undefined || !useHostSystemInventory)
       ? mountFixture.contents ?? ""
       : Reflect.apply(fs.readFileSync, fs, args),
   };
@@ -59,6 +62,13 @@ vi.mock("node:child_process", async importOriginal => {
   return {
     ...child,
     spawnSync: (...args: unknown[]) => {
+      if (mountFixture.gitInventoryRoot && args[0] === "/usr/bin/find" &&
+          Array.isArray(args[1]) && args[1].includes(".git")) {
+        expect(args[1]).toEqual(expect.arrayContaining(["-P", mountFixture.gitInventoryRoot, "-print0", "-prune"]));
+        mountFixture.gitInventoryCalls++;
+        // The renamed tree contains only empty numbered directories.
+        return { status: 0, stdout: "" };
+      }
       if (args[0] === "/usr/bin/find" && Array.isArray(args[1]) && args[1].includes("-perm")) {
         const findArgs = args[1] as string[];
         if (mountFixture.timeOutFind) {
@@ -80,12 +90,14 @@ vi.mock("node:child_process", async importOriginal => {
   };
 });
 
-const HOME = "/home/op";
-const TMP = "/var/tmp-op";
+const HOME = resolve("/home/op");
+const PROJECT = join(HOME, "project");
+const STATE = join(HOME, ".atomic-agent");
+const TMP = resolve("/var/tmp-op");
 
-function policy(network = false, stateDir = "/home/op/.atomic-agent") {
+function policy(network = false, stateDir = STATE) {
   return buildOsSandboxPolicy({
-    workspaceRoots: ["/home/op/project"],
+    workspaceRoots: [PROJECT],
     stateDir,
     network,
     home: HOME,
@@ -215,41 +227,41 @@ it("ignores a Bubblewrap executable supplied by the command PATH", () => {
 describe("buildOsSandboxPolicy", () => {
   it("writes go to the project and temp only", () => {
     const p = policy();
-    expect(p.writableRoots[0]).toBe("/home/op/project");
+    expect(p.writableRoots[0]).toBe(PROJECT);
     if (process.platform !== "linux") expect(p.writableRoots).toContain(TMP);
-    expect(p.writableRoots).not.toContain("/home/op/.npm/_cacache");
+    expect(p.writableRoots).not.toContain(join(HOME, ".npm", "_cacache"));
     expect(p.writableRoots).not.toContain(HOME);
   });
 
   it("hides credential folders and the agent's state", () => {
     const p = policy();
-    expect(p.denyRead).toContain("/home/op/.ssh");
-    expect(p.denyRead).toContain("/home/op/.aws");
-    expect(p.denyRead).toContain("/home/op/.atomic-agent");
+    expect(p.denyRead).toContain(join(HOME, ".ssh"));
+    expect(p.denyRead).toContain(join(HOME, ".aws"));
+    expect(p.denyRead).toContain(STATE);
   });
 
   it("protects a configured model key outside the state root", () => {
     const p = buildOsSandboxPolicy({
-      workspaceRoots: ["/home/op/project"],
-      stateDir: "/home/op/state",
-      protectedPaths: ["/srv/models/llama-server.key", "/home/op/state/serve-api.key"],
+      workspaceRoots: [PROJECT],
+      stateDir: join(HOME, "state"),
+      protectedPaths: [resolve("/srv/models/llama-server.key"), join(HOME, "state", "serve-api.key")],
       network: false,
       home: HOME,
       tmp: TMP,
     });
-    expect(p.denyRead).toContain("/srv/models/llama-server.key");
-    expect(p.denyRead).not.toContain("/home/op/state/serve-api.key");
+    expect(p.denyRead).toContain(resolve("/srv/models/llama-server.key"));
+    expect(p.denyRead).not.toContain(join(HOME, "state", "serve-api.key"));
   });
 
   it("keeps the state directory hidden when it contains the working folder", () => {
     const p = buildOsSandboxPolicy({
-      workspaceRoots: ["/home/op/.atomic-agent/workspace"],
-      stateDir: "/home/op/.atomic-agent",
+      workspaceRoots: [join(STATE, "workspace")],
+      stateDir: STATE,
       network: false,
       home: HOME,
       tmp: TMP,
     });
-    expect(p.denyRead).toContain("/home/op/.atomic-agent");
+    expect(p.denyRead).toContain(STATE);
     expect(buildSeatbeltProfile(p)).not.toContain("(param \"O0\")");
   });
 
@@ -309,7 +321,7 @@ describe("wrapWithOsSandbox", () => {
     expect(w.ok).toBe(true);
     if (!w.ok) return;
     expect(w.command).toBe(SANDBOX_EXEC);
-    expect(w.args).toContain("W0=/home/op/project");
+    expect(w.args).toContain("W0=" + PROJECT);
     expect(w.args.slice(-3)).toEqual(["/bin/sh", "-c", "ls"]);
   });
 
@@ -431,15 +443,25 @@ it("round 3 point 3: rejects a missing protected model file below a writable roo
 });
 
 it("round 3 point 4: refuses a workspace inside state and passes an explicit chdir", () => {
-  expect(wrapWithOsSandbox("true", [], policy(false, "/home/op"), { platform: "linux", bwrap: "/usr/bin/bwrap" }).ok).toBe(false);
+  expect(wrapWithOsSandbox("true", [], policy(false, HOME), { platform: "linux", bwrap: "/usr/bin/bwrap" }).ok).toBe(false);
   const wrapped = wrapWithOsSandbox("true", [], policy(), {
-    platform: "linux", bwrap: "/usr/bin/bwrap", cwd: "/home/op/project",
+    platform: "linux", bwrap: "/usr/bin/bwrap", cwd: PROJECT,
   });
-  expect(wrapped.ok && wrapped.args.join(" ")).toContain("--chdir /home/op/project");
+  expect(wrapped.ok && wrapped.args.join(" ")).toContain("--chdir " + PROJECT);
 });
 
 it("round 3 point 5: protects root home and privileged etc files", () => {
-  expect(policy().denyRead).toEqual(expect.arrayContaining(["/root", "/etc/shadow", "/etc/gshadow", "/etc/sudoers", "/etc/sudoers.d"]));
+  // The host account inventory is Linux-only. Supply an empty inventory
+  // on other hosts, leaving the built-in privileged paths under test.
+  const root = existsSync("/root") ? realpathSync.native("/root") : "/root";
+  mountFixture.linuxAccounts = process.platform !== "linux";
+  const platform = vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+  try {
+    expect(policy().denyRead).toEqual(expect.arrayContaining([root, "/etc/shadow", "/etc/gshadow", "/etc/sudoers", "/etc/sudoers.d"]));
+  } finally {
+    platform.mockRestore();
+    mountFixture.linuxAccounts = false;
+  }
 });
 
 it("round 3 point 6: disables nested user namespaces when Bubblewrap supports it", () => {
@@ -479,7 +501,7 @@ it("round 4 point 4: mounts a workspace toolchain read-only after the writable w
     const toolchain = join(root, "toolchain");
     mkdirSync(toolchain);
     const wrapped = wrapWithOsSandbox("true", [], buildOsSandboxPolicy({
-      workspaceRoots: [root], network: false, toolchainDirectories: [toolchain],
+      workspaceRoots: [root], tmp: TMP, network: false, toolchainDirectories: [toolchain],
     }), { platform: "linux", bwrap: "/usr/bin/bwrap" });
     if (!wrapped.ok) throw new Error(wrapped.reason);
     expect(wrapped.args.lastIndexOf(toolchain)).toBeGreaterThan(wrapped.args.lastIndexOf(root));
@@ -518,16 +540,28 @@ it("round 4 point 5: a large dependency tree stays read-only without blocking sh
     mkdirSync(deps);
     for (let i = 0; i < 60_001; i++) mkdirSync(join(deps, String(i)));
     const wrapped = wrapWithOsSandbox("true", [], buildOsSandboxPolicy({
-      workspaceRoots: [root], network: false,
+      workspaceRoots: [root], tmp: TMP, network: false,
     }), { platform: "linux", bwrap: "/usr/bin/bwrap" });
     if (!wrapped.ok) throw new Error(wrapped.reason);
     expect(wrapped.args.join(" ")).toContain(`--ro-bind ${deps} ${deps}`);
 
     renameSync(deps, join(root, "large-tree"));
     const started = performance.now();
-    const large = wrapWithOsSandbox("true", [], buildOsSandboxPolicy({
-      workspaceRoots: [root], network: false,
-    }), { platform: "linux", bwrap: "/usr/bin/bwrap" });
+    const largePolicy = buildOsSandboxPolicy({ workspaceRoots: [root], tmp: TMP, network: false });
+    // The fast Git inventory checks the host platform separately from
+    // the wrapper. Only emulate its find subprocess off Linux.
+    const simulated = process.platform !== "linux";
+    if (simulated) mountFixture.gitInventoryRoot = root;
+    const platform = vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+    let large: ReturnType<typeof wrapWithOsSandbox>;
+    try {
+      large = wrapWithOsSandbox("true", [], largePolicy, { platform: "linux", bwrap: "/usr/bin/bwrap" });
+      if (simulated) expect(mountFixture.gitInventoryCalls).toBe(1);
+    } finally {
+      platform.mockRestore();
+      mountFixture.gitInventoryRoot = "";
+      mountFixture.gitInventoryCalls = 0;
+    }
     if (!large.ok) throw new Error(large.reason);
     expect(large.args.join(" ")).not.toContain(`--ro-bind ${root} ${root}`);
     expect(performance.now() - started).toBeLessThan(5000);

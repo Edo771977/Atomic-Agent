@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   ToolRegistry,
@@ -12,7 +13,7 @@ import {
 } from "./coerce-tool-args.js";
 
 const ctx: ToolContext = {
-  workingDir: "/w",
+  workingDir: resolve("/w"),
   sessionId: "s1",
   stepIndex: 0,
   signal: new AbortController().signal,
@@ -51,14 +52,12 @@ async function invokeWith(
 
 describe("coerceToolArgs — real failing calls from the campaign", () => {
   it("unwraps a stringified string[] for vision.describe (26 occurrences)", async () => {
+    const paths = [resolve("/var/crops/num_04.png"), resolve("/var/crops/num_05.png")];
     const seen = await invokeWith("vision.describe", {
       prompt: "read the numbers",
-      paths: '["/var/crops/num_04.png", "/var/crops/num_05.png"]',
+      paths: JSON.stringify(paths),
     });
-    expect(seen.paths).toEqual([
-      "/var/crops/num_04.png",
-      "/var/crops/num_05.png",
-    ]);
+    expect(seen.paths).toEqual(paths);
     expect(seen.prompt).toBe("read the numbers");
   });
 
@@ -235,7 +234,7 @@ describe("ToolRegistry.invoke integration", () => {
     });
     const result = await registry.invoke(
       "vision.describe",
-      { prompt: "p", paths: '["/a.png"]' },
+      { prompt: "p", paths: JSON.stringify([resolve("/a.png")]) },
       ctx,
     );
     expect(result.status).toBe("ok");

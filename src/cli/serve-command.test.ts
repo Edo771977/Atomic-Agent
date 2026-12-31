@@ -5,7 +5,8 @@ import { maskSecrets } from "../error-reporting/secret-detector.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { getConfig } from "../config/index.js";
 import { serveApiKeyPath } from "./serve-api-key.js";
-import { describe, expect, it, vi } from "vitest";
+import * as cloudflared from "./cloudflared.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveBootApprovalLevel } from "../approval/approval-level.js";
 import type { CreateAgentRuntimeOptions } from "../runtime/bootstrap.js";
@@ -20,6 +21,10 @@ const boot = vi.hoisted(() => ({
   keyFilePresent: null as boolean | null,
   options: null as CreateAgentRuntimeOptions | null,
 }));
+
+beforeEach(() => {
+  boot.options = boot.known = boot.keyFile = boot.keyFilePresent = null;
+});
 
 // `serveCommand` runs for real up to the runtime it would boot. The
 // stand-in keeps the options serve built and refuses, so serve takes its
@@ -159,20 +164,19 @@ describe("serveConstraintNote (issue #33)", () => {
 // boots: no cloudflared on PATH is an error with how to install it.
 describe("serve --tunnel without cloudflared", () => {
   it("exits 1 with an install hint, and never boots a runtime", async () => {
-    vi.stubEnv("PATH", "");
-    vi.stubEnv("Path", "");
-    boot.options = null;
+    const lookup = vi.spyOn(cloudflared, "findOnPath").mockReturnValue(null);
     const stderr = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
     try {
       expect(await serveCommand(["--tunnel"])).toBe(1);
       const written = stderr.mock.calls.map((c) => String(c[0])).join("");
+      expect(lookup).toHaveBeenCalledWith("cloudflared");
       expect(written).toContain("cloudflared");
       expect(written).toContain("never downloads");
     } finally {
       stderr.mockRestore();
-      vi.unstubAllEnvs();
+      lookup.mockRestore();
     }
     expect(boot.options).toBeNull();
   });
@@ -230,6 +234,7 @@ it.each(["plainlowercasesynthetickey", undefined])("registers the active serve k
   try {
     await serveCommand([]);
     const key = given ?? readFileSync(serveApiKeyPath(getConfig().paths.stateDir), "utf8").trim();
+    expect(boot.known).not.toBeNull();
     expect(maskSecrets("tool output: " + key, boot.known ?? [])).toBe("tool output: [redacted:serve-api-key]");
     expect(runtimeKnownSecrets({}).some(secret => secret.value === key)).toBe(false);
   } finally {
