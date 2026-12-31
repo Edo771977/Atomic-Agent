@@ -1,5 +1,6 @@
+import { directoryLinks, itWithFileLink } from "../../test/helpers/symlinks.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { installPluginFromDir, PluginInstallError, removePlugin, setPluginEnabled, setPluginPartEnabled } from "./plugin-install.js";
@@ -49,13 +50,25 @@ describe("plugin install", () => {
     expect(installPluginFromDir(stateDir, src, { force: true }).runsCodeAccepted).toBeUndefined();
   });
 
-  it("drops symlinks while copying", () => {
+  it.each(directoryLinks())("drops linked directories while copying (%s)", kind => {
     const src = writeClaudePlugin(join(base, "src"));
-    symlinkSync("/etc", join(src, "skills", "review", "etc-link"));
-    symlinkSync("/etc/hosts", join(src, "skills", "review", "hosts-link"));
+    const outside = join(base, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "notes"), "external");
+    symlinkSync(outside, join(src, "skills", "review", "etc-link"), kind);
     installPluginFromDir(stateDir, src);
-    expect(existsSync(join(installedPluginDir(stateDir, "demo"), "skills", "review", "etc-link"))).toBe(false);
-    expect(existsSync(join(installedPluginDir(stateDir, "demo"), "skills", "review", "hosts-link"))).toBe(false);
+    const review = join(installedPluginDir(stateDir, "demo"), "skills", "review");
+    expect(readdirSync(review)).not.toContain("etc-link");
+    expect(existsSync(join(review, "SKILL.md"))).toBe(true);
+  });
+
+  itWithFileLink("drops file symlinks while copying", () => {
+    const src = writeClaudePlugin(join(base, "src"));
+    const outside = join(base, "hosts");
+    writeFileSync(outside, "external");
+    symlinkSync(outside, join(src, "skills", "review", "hosts-link"), "file");
+    installPluginFromDir(stateDir, src);
+    expect(readdirSync(join(installedPluginDir(stateDir, "demo"), "skills", "review"))).not.toContain("hosts-link");
   });
 
   it("disabling the plugin or one skill hides it; remove deletes files", () => {

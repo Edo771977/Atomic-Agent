@@ -1,3 +1,4 @@
+import { directoryLinks } from "../../test/helpers/symlinks.js";
 import { learnedSkillScope } from "./learning/learn-scope.js";
 import { hashSkillText } from "./learning/pending-drafts.js";
 import { readFileSync } from "node:fs";
@@ -140,8 +141,8 @@ describe("session workspace skills and live policy", () => {
     expect(load(b, false).entries[0]?.disabledReasons).toContain("disabled globally");
   });
 
-  it("stores canonical workspace policy without modifying the project", () => {
-    const alias = join(base, "alias"); symlinkSync(a, alias);
+  it.each(directoryLinks())("stores canonical workspace policy without modifying the project (%s)", kind => {
+    const alias = join(base, "alias"); symlinkSync(a, alias, kind);
     setSkillDisabled("x", true, alias);
     expect(readUserConfigFileSync(getConfig().paths.userConfigFile)?.skills.cloudWorkspaces).toEqual([{ workingDir: a, projectSkillsEnabled: true, disabled: ["x"] }]);
     expect(existsSync(join(a, ".atomic-agent"))).toBe(false);
@@ -197,12 +198,12 @@ describe("session workspace skills and live policy", () => {
     expect(found.assertAvailable("example").record.manifestPath).toBe(global);
   });
 
-  it("reads a global skill symlinked to a folder elsewhere but keeps project skills confined", () => {
+  it.each(directoryLinks())("reads a global skill symlinked to a folder elsewhere but keeps project skills confined (%s)", kind => {
     const globalDir = getConfig().paths.globalSkillsDir; mkdirSync(globalDir, { recursive: true });
     const target = dirname(put(join(base, "elsewhere"), "linked", "LINKED BODY"));
-    symlinkSync(target, join(globalDir, "linked"));
+    symlinkSync(target, join(globalDir, "linked"), kind);
     const projectTarget = dirname(put(join(base, "outside-project"), "external", "EXTERNAL BODY"));
-    mkdirSync(join(a, ".agents/skills"), { recursive: true }); symlinkSync(projectTarget, join(a, ".agents/skills/external"));
+    mkdirSync(join(a, ".agents/skills"), { recursive: true }); symlinkSync(projectTarget, join(a, ".agents/skills/external"), kind);
     const found = load();
     const linked = found.entries.find(e => e.record.manifest.name === "linked");
     expect(linked?.record.source).toBe("global");
@@ -213,15 +214,15 @@ describe("session workspace skills and live policy", () => {
     expect(found.diagnostics.join("\n")).not.toMatch(/linked.*outside workspace/);
   });
 
-  it("never imports project symlinks outside the workspace", () => {
+  it.each(directoryLinks())("never imports project symlinks outside the workspace (%s)", kind => {
     const outside = join(base, "outside"); put(outside);
-    mkdirSync(join(a, ".agents")); symlinkSync(outside, join(a, ".agents/skills"));
+    mkdirSync(join(a, ".agents")); symlinkSync(outside, join(a, ".agents/skills"), kind);
     expect(load().entries).toEqual([]); expect(load().diagnostics.join()).toContain("outside workspace");
   });
 
-  it("keeps a shared Atomic/global directory global even through a path alias", () => {
+  it.each(directoryLinks())("keeps a shared Atomic/global directory global even through a path alias (%s)", kind => {
     const c = getConfig(); put(c.paths.globalSkillsDir);
-    const alias = join(base, "state-alias"); symlinkSync(c.paths.stateDir, alias);
+    const alias = join(base, "state-alias"); symlinkSync(c.paths.stateDir, alias, kind);
     setProjectSkillsEnabled(c.paths.stateDir, false);
     const found = loadWorkspaceSkills(c.paths.stateDir, { globalDir: join(alias, "skills"), projectDirName: "skills", configFile: c.paths.userConfigFile, defaults: c.skills });
     expect(found.entries[0]?.record.source).toBe("global"); expect(found.entries[0]?.disabledReasons).toEqual([]);
@@ -349,9 +350,9 @@ describe("session workspace skills and live policy", () => {
     expect(found.entries[0]?.disabledReasons).toEqual([]);
   });
 
-  it("confines a symlinked shared skill to its own resolved folder", () => {
+  it.each(directoryLinks())("confines a symlinked shared skill to its own resolved folder (%s)", kind => {
     const target = dirname(put(join(base, "store"), "linked", "LINKED BODY"));
-    mkdirSync(shared(), { recursive: true }); symlinkSync(target, join(shared(), "linked"));
+    mkdirSync(shared(), { recursive: true }); symlinkSync(target, join(shared(), "linked"), kind);
     const entry = load().entries.find(e => e.record.manifest.name === "linked");
     expect(entry?.record.rootDir).toBe(target); expect(entry?.shared).toBe(true);
   });

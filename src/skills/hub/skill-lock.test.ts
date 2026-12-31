@@ -1,3 +1,4 @@
+import { itWithFileLink } from "../../../test/helpers/symlinks.js";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,7 +70,7 @@ describe("skill lock", () => {
     expect(await computeSkillDigest(dir)).not.toBe(before);
   });
 
-  it("covers symlinks by their link text", async () => {
+  itWithFileLink("covers symlinks by their link text", async () => {
     const a = await makeDir("la", { "SKILL.md": "a" });
     const b = await makeDir("lb", { "SKILL.md": "a" });
     await symlink("SKILL.md", join(a, "link"));
